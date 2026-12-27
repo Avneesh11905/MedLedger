@@ -70,6 +70,7 @@ jobs:
           --packVersion ${{ steps.version.outputs.version }}
           --packDir publish
           --mainExe MedLedger.Desktop.exe
+          --icon src/MedLedger.Desktop/Assets/medledger.ico
           --outputDir Releases
 
       - name: Upload & publish GitHub Release
@@ -81,3 +82,98 @@ jobs:
           --token "${{ secrets.GITHUB_TOKEN }}"
           --outputDir Releases
           --publish
+
+  release-macos:
+    runs-on: macos-latest
+    needs: release-windows
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore dependencies
+        run: dotnet restore MedLedger.sln
+
+      - name: Build solution
+        run: dotnet build MedLedger.sln --no-restore --configuration Release
+
+      - name: Run tests
+        run: dotnet test tests/MedLedger.Tests/MedLedger.Tests.csproj --no-build --configuration Release --verbosity normal
+
+      - name: Resolve release version
+        id: version
+        shell: bash
+        run: |
+          ver="${GITHUB_REF_NAME#v}"
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+          echo "Packing MedLedger version $ver for macOS (osx-arm64)"
+
+      - name: Publish self-contained osx-arm64 build
+        run: >
+          dotnet publish src/MedLedger.Desktop/MedLedger.Desktop.csproj
+          -c Release
+          -r osx-arm64
+          --self-contained true
+          -p:Version=${{ steps.version.outputs.version }}
+          -o publish
+
+      - name: Install Velopack CLI (vpk)
+        run: dotnet tool install -g vpk
+
+      - name: Download previous macOS release (for delta packages)
+        shell: bash
+        run: |
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          mkdir -p Releases
+          vpk download github \
+            --repoUrl "https://github.com/${{ github.repository }}" \
+            --token "${{ secrets.GITHUB_TOKEN }}" \
+            --outputDir Releases || echo "No previous macOS release found; building full package only."
+
+      - name: Build macOS .icns icon
+        shell: bash
+        run: |
+          mkdir -p icon.iconset
+          src="src/MedLedger.Desktop/Assets/medledger.png"
+          sips -z 16 16     "$src" --out icon.iconset/icon_16x16.png
+          sips -z 32 32     "$src" --out icon.iconset/icon_16x16@2x.png
+          sips -z 32 32     "$src" --out icon.iconset/icon_32x32.png
+          sips -z 64 64     "$src" --out icon.iconset/icon_32x32@2x.png
+          sips -z 128 128   "$src" --out icon.iconset/icon_128x128.png
+          sips -z 256 256   "$src" --out icon.iconset/icon_128x128@2x.png
+          sips -z 256 256   "$src" --out icon.iconset/icon_256x256.png
+          sips -z 512 512   "$src" --out icon.iconset/icon_256x256@2x.png
+          sips -z 512 512   "$src" --out icon.iconset/icon_512x512.png
+          sips -z 1024 1024 "$src" --out icon.iconset/icon_512x512@2x.png
+          iconutil -c icns icon.iconset -o medledger.icns
+          rm -rf icon.iconset
+
+      - name: Pack Velopack macOS package
+        shell: bash
+        run: |
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          vpk pack \
+            --packId MedLedger \
+            --packVersion "${{ steps.version.outputs.version }}" \
+            --packDir publish \
+            --mainExe MedLedger.Desktop \
+            --runtime osx-arm64 \
+            --icon medledger.icns \
+            --outputDir Releases
+
+      - name: Merge macOS assets into GitHub Release
+        shell: bash
+        run: |
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          vpk upload github \
+            --repoUrl "https://github.com/${{ github.repository }}" \
+            --tag "${{ github.ref_name }}" \
+            --releaseName "MedLedger ${{ github.ref_name }}" \
+            --token "${{ secrets.GITHUB_TOKEN }}" \
+            --outputDir Releases \
+            --merge

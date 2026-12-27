@@ -21,7 +21,8 @@ public partial class MainWindow : Window
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
-        if (!e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Alt))
+        var zoomMod = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
+        if (!e.KeyModifiers.HasFlag(zoomMod) || e.KeyModifiers.HasFlag(KeyModifiers.Alt))
             return;
 
         if (DataContext is not MainWindowViewModel vm)

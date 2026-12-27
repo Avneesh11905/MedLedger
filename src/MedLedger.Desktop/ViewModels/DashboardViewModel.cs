@@ -46,7 +46,6 @@ public partial class DashboardViewModel : ViewModelBase
     [RelayCommand]
     public async Task LoadAsync()
     {
-        IsBusy = true;
         try
         {
             TodayLabel = DateTime.Now.ToString("dddd, dd MMM yyyy");
@@ -107,10 +106,6 @@ public partial class DashboardViewModel : ViewModelBase
         catch (Exception ex)
         {
             SetError($"Failed to load dashboard: {ex.Message}");
-        }
-        finally
-        {
-            IsBusy = false;
         }
     }
 

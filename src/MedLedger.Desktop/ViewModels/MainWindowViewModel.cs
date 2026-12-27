@@ -28,6 +28,7 @@ public partial class MainWindowViewModel : ViewModelBase
     public ToastHostViewModel Toasts { get; } = new();
     public ConfirmDialogViewModel ConfirmDialog { get; } = new();
     public WalkInDialogViewModel WalkInDialog { get; }
+    public SetupWizardDialogViewModel SetupWizard { get; }
 
     [ObservableProperty] private string _activeSection = "Dashboard";
     [ObservableProperty] private ViewModelBase _currentView;
@@ -61,6 +62,7 @@ public partial class MainWindowViewModel : ViewModelBase
         IPatientService patients,
         IAppointmentService appointments,
         IAppPaths paths,
+        IFileDialogService dialogs,
         AppUpdateService updates,
         DashboardViewModel dashboard,
         AppointmentsViewModel appointmentsVm,
@@ -74,6 +76,7 @@ public partial class MainWindowViewModel : ViewModelBase
         _paths = paths;
         _updates = updates;
         AppVersionLabel = $"Local SQLite • v{updates.CurrentVersion}";
+        AppWindowIcon = ClinicIconHelper.LoadDefaultWindowIcon();
         _updates.StateChanged += OnUpdateStateChanged;
         Dashboard = dashboard;
         Appointments = appointmentsVm;
@@ -83,6 +86,7 @@ public partial class MainWindowViewModel : ViewModelBase
         Analytics = analytics;
         Settings = settingsVm;
         WalkInDialog = new WalkInDialogViewModel(patients, appointments, settings);
+        SetupWizard = new SetupWizardDialogViewModel(settings, paths, dialogs);
         _currentView = dashboard;
 
         Dashboard.OpenConsultationRequested += async apptId => await OpenConsultationAsync(apptId);
@@ -92,10 +96,15 @@ public partial class MainWindowViewModel : ViewModelBase
         Appointments.WalkInRequested += async () => await WalkInDialog.OpenAsync();
         Patients.OpenConsultationRequested += async apptId => await OpenConsultationAsync(apptId);
         WalkInDialog.OpenConsultationRequested += async apptId => await OpenConsultationAsync(apptId);
+        SetupWizard.Completed += async () =>
+        {
+            await RefreshHeaderAsync();
+            await Dashboard.LoadAsync();
+        };
         Consultation.BackRequested += async () => await NavigateAsync("Appointments");
         Settings.SettingsChanged += async () => await RefreshHeaderAsync();
 
-        foreach (var vm in new ViewModelBase[] { this, dashboard, appointmentsVm, patientsVm, consultation, inventory, analytics, settingsVm, WalkInDialog })
+        foreach (var vm in new ViewModelBase[] { this, dashboard, appointmentsVm, patientsVm, consultation, inventory, analytics, settingsVm, WalkInDialog, SetupWizard })
         {
             vm.NotificationRaised += (msg, isError) => Toasts.Show(msg, isError);
             vm.ConfirmationHandler = req => ConfirmDialog.ShowAsync(req);
@@ -110,7 +119,36 @@ public partial class MainWindowViewModel : ViewModelBase
 
         await RefreshHeaderAsync();
         await Dashboard.LoadAsync();
+        await CheckFirstRunSetupAsync();
         _ = _updates.CheckAndDownloadAsync(silent: true);
+    }
+
+    private async Task CheckFirstRunSetupAsync()
+    {
+        var all = await _settings.GetAllAsync();
+        string Get(string key) => all.TryGetValue(key, out var v) ? v : "";
+
+        if (string.Equals(Get(SettingsKeys.OnboardingCompleted), "true", StringComparison.OrdinalIgnoreCase))
+            return;
+
+        // Avoid prompting existing clinics that already configured their profile before onboarding existed.
+        var name = Get(SettingsKeys.ClinicName);
+        var doctor = Get(SettingsKeys.DoctorName);
+        var logo = Get(SettingsKeys.ClinicLogoPath);
+        var looksConfigured =
+            (!string.IsNullOrWhiteSpace(name) && !string.Equals(name, "MedLedger Clinic", StringComparison.OrdinalIgnoreCase)) ||
+            !string.IsNullOrWhiteSpace(doctor) ||
+            !string.IsNullOrWhiteSpace(logo);
+
+        if (looksConfigured)
+        {
+            await _settings.SaveAsync(new Dictionary<string, string> { [SettingsKeys.OnboardingCompleted] = "true" });
+            return;
+        }
+
+        var fee = decimal.TryParse(Get(SettingsKeys.DefaultConsultationFee), out var parsedFee) ? parsedFee : 0m;
+        var initialName = string.Equals(name, "MedLedger Clinic", StringComparison.OrdinalIgnoreCase) ? "" : name;
+        SetupWizard.Open(initialName, doctor, fee);
     }
 
     private void OnUpdateStateChanged(UpdateState state)
@@ -185,22 +223,28 @@ public partial class MainWindowViewModel : ViewModelBase
         var logoRel = await _settings.GetAsync(SettingsKeys.ClinicLogoPath, "");
         ClinicLogoBitmap?.Dispose();
         ClinicLogoBitmap = null;
-        AppWindowIcon = null;
-        if (!string.IsNullOrWhiteSpace(logoRel))
+        WindowIcon? nextIcon = null;
+        string? customIcoPath = null;
+        var abs = _paths.ResolveExistingPath(logoRel);
+        if (abs is not null)
         {
-            var abs = Path.IsPathRooted(logoRel) ? logoRel : _paths.ResolveRelative(logoRel);
-            if (File.Exists(abs))
+            try
             {
-                try
-                {
-                    using var s1 = File.OpenRead(abs);
-                    var bmp = new Bitmap(s1);
-                    ClinicLogoBitmap = bmp;
-                    AppWindowIcon = new WindowIcon(bmp);
-                }
-                catch { }
+                using var s1 = File.OpenRead(abs);
+                var bmp = new Bitmap(s1);
+                ClinicLogoBitmap = bmp;
+                nextIcon = ClinicIconHelper.CreateWindowIcon(bmp);
+
+                var icoPath = ClinicIconHelper.GetCustomIconPath(_paths);
+                if (!File.Exists(icoPath))
+                    ClinicIconHelper.WriteMultiSizeIco(bmp, icoPath);
+                if (File.Exists(icoPath))
+                    customIcoPath = icoPath;
             }
+            catch { }
         }
+        AppWindowIcon = nextIcon ?? ClinicIconHelper.LoadDefaultWindowIcon();
+        ClinicIconHelper.SyncWindowsShortcutIcons(customIcoPath);
         OnPropertyChanged(nameof(HasClinicLogo));
 
         var dismissed = await _settings.GetAsync("backup_banner_dismissed", "false");

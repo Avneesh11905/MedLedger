@@ -104,9 +104,10 @@
                   <StackPanel Grid.Column="0"><TextBlock Classes="label" Text="smtp_username"/><TextBox Text="{Binding SmtpUsername}"/></StackPanel>
                   <StackPanel Grid.Column="1"><TextBlock Classes="label" Text="smtp_password (encrypted at rest)"/><TextBox Text="{Binding SmtpPassword}" PasswordChar="•"/></StackPanel>
                 </Grid>
-                <Grid ColumnDefinitions="*,*">
+                <Grid ColumnDefinitions="*,*,*">
                   <StackPanel Grid.Column="0"><TextBlock Classes="label" Text="smtp_from_name"/><TextBox Text="{Binding SmtpFromName}"/></StackPanel>
                   <StackPanel Grid.Column="1"><TextBlock Classes="label" Text="smtp_from_address"/><TextBox Text="{Binding SmtpFromAddress}"/></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="smtp_reply_to (optional)"/><TextBox Text="{Binding SmtpReplyTo}"/></StackPanel>
                 </Grid>
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <TextBox Width="240" Watermark="Test recipient email..." Text="{Binding TestEmailTo}"/>
@@ -125,6 +126,16 @@
                 </Grid>
                 <TextBlock Classes="label" Text="wa_access_token (encrypted at rest, optional Meta Cloud API)"/>
                 <TextBox Text="{Binding WaAccessToken}" PasswordChar="•"/>
+                <Expander Header="Advanced: WhatsApp Template Names (Meta Cloud API)" HorizontalAlignment="Stretch">
+                  <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="8" Margin="0,8,0,0">
+                    <StackPanel Grid.Row="0" Grid.Column="0"><TextBlock Classes="label" Text="wa_template_booked"/><TextBox Text="{Binding WaTemplateBooked}" Watermark="appt_booked"/></StackPanel>
+                    <StackPanel Grid.Row="0" Grid.Column="1"><TextBlock Classes="label" Text="wa_template_confirmed"/><TextBox Text="{Binding WaTemplateConfirmed}" Watermark="appt_confirmed"/></StackPanel>
+                    <StackPanel Grid.Row="1" Grid.Column="0"><TextBlock Classes="label" Text="wa_template_rescheduled"/><TextBox Text="{Binding WaTemplateRescheduled}" Watermark="appt_rescheduled"/></StackPanel>
+                    <StackPanel Grid.Row="1" Grid.Column="1"><TextBlock Classes="label" Text="wa_template_cancelled"/><TextBox Text="{Binding WaTemplateCancelled}" Watermark="appt_cancelled"/></StackPanel>
+                    <StackPanel Grid.Row="2" Grid.Column="0"><TextBlock Classes="label" Text="wa_template_reminder"/><TextBox Text="{Binding WaTemplateReminder}" Watermark="appt_reminder"/></StackPanel>
+                    <StackPanel Grid.Row="2" Grid.Column="1"><TextBlock Classes="label" Text="wa_template_report_pdf"/><TextBox Text="{Binding WaTemplateReportPdf}" Watermark="report_pdf"/></StackPanel>
+                  </Grid>
+                </Expander>
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <TextBox Width="240" Watermark="+9198..." Text="{Binding TestWaTo}"/>
                   <Button Classes="secondary" Content="Send Test WhatsApp" Command="{Binding SendTestWhatsAppCommand}"/>

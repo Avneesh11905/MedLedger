@@ -87,7 +87,6 @@ public partial class AnalyticsViewModel : ViewModelBase
     [RelayCommand]
     public async Task LoadAsync()
     {
-        IsBusy = true;
         try
         {
             var start = DateOnly.FromDateTime(StartDate ?? DateTime.Today);
@@ -144,10 +143,6 @@ public partial class AnalyticsViewModel : ViewModelBase
         catch (Exception ex)
         {
             SetError($"Failed to load analytics: {ex.Message}");
-        }
-        finally
-        {
-            IsBusy = false;
         }
     }
 

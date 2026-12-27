@@ -157,8 +157,6 @@
                         <StackPanel Grid.Column="1" Spacing="2">
                           <TextBlock Classes="label" Text="Address"/>
                           <TextBlock Text="{Binding SelectedPatientDetail.Address, Converter={x:Static conv:EmptyFallbackConverter.Instance}}" TextWrapping="Wrap" FontSize="13"/>
-                          <TextBlock Classes="label" Text="Emergency Contact" Margin="0,8,0,0"/>
-                          <TextBlock Text="{Binding SelectedEmergencyContactText}" FontSize="13"/>
                           <TextBlock Classes="label" Text="Notification Consent" Margin="0,8,0,0"/>
                           <TextBlock FontSize="12" Foreground="#475569">
                             <Run Text="WA: "/>

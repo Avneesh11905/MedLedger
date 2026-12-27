@@ -4,8 +4,6 @@ namespace MedLedger.Desktop.ViewModels;
 
 public abstract partial class ViewModelBase : ObservableObject
 {
-    [ObservableProperty] private bool _isBusy;
-
     public event Action<string, bool>? NotificationRaised;
     public Func<ConfirmRequest, Task<bool>>? ConfirmationHandler { get; set; }
 

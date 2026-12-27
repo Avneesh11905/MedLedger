@@ -61,15 +61,6 @@ public partial class PatientsViewModel : ViewModelBase
     partial void OnOnlyUnpaidChanged(bool value) => _ = LoadAsync();
     partial void OnIncludeInactiveChanged(bool value) => _ = LoadAsync();
     [ObservableProperty] private Patient? _selectedPatientDetail;
-    public string SelectedEmergencyContactText
-    {
-        get
-        {
-            var combined = $"{SelectedPatientDetail?.EmergencyContactName} {SelectedPatientDetail?.EmergencyContactPhone}".Trim();
-            return string.IsNullOrWhiteSpace(combined) ? "None" : combined;
-        }
-    }
-    partial void OnSelectedPatientDetailChanged(Patient? value) => OnPropertyChanged(nameof(SelectedEmergencyContactText));
     [ObservableProperty] private bool _hasSelectedPatient;
     [ObservableProperty] private bool _isEditorOpen;
     [ObservableProperty] private bool _isEditing;
@@ -85,8 +76,6 @@ public partial class PatientsViewModel : ViewModelBase
     [ObservableProperty] private string _alternatePhone = "";
     [ObservableProperty] private string _email = "";
     [ObservableProperty] private string _address = "";
-    [ObservableProperty] private string _emergencyContactName = "";
-    [ObservableProperty] private string _emergencyContactPhone = "";
     [ObservableProperty] private string _allergies = "";
     [ObservableProperty] private string _chronicConditions = "";
     [ObservableProperty] private string _medicalNotes = "";
@@ -115,7 +104,6 @@ public partial class PatientsViewModel : ViewModelBase
     [RelayCommand]
     public async Task LoadAsync()
     {
-        IsBusy = true;
         try
         {
             var prevId = SelectedPatient?.Id;
@@ -137,10 +125,6 @@ public partial class PatientsViewModel : ViewModelBase
         catch (Exception ex)
         {
             SetError($"Failed to load patients: {ex.Message}");
-        }
-        finally
-        {
-            IsBusy = false;
         }
     }
 
@@ -279,8 +263,6 @@ public partial class PatientsViewModel : ViewModelBase
         AlternatePhone = "";
         Email = "";
         Address = "";
-        EmergencyContactName = "";
-        EmergencyContactPhone = "";
         Allergies = "";
         ChronicConditions = "";
         MedicalNotes = "";
@@ -308,8 +290,6 @@ public partial class PatientsViewModel : ViewModelBase
         AlternatePhone = p.AlternatePhone ?? "";
         Email = p.Email ?? "";
         Address = p.Address ?? "";
-        EmergencyContactName = p.EmergencyContactName ?? "";
-        EmergencyContactPhone = p.EmergencyContactPhone ?? "";
         Allergies = p.Allergies ?? "";
         ChronicConditions = p.ChronicConditions ?? "";
         MedicalNotes = p.MedicalNotes ?? "";
@@ -358,8 +338,8 @@ public partial class PatientsViewModel : ViewModelBase
             string.IsNullOrWhiteSpace(AlternatePhone) ? null : AlternatePhone.Trim(),
             string.IsNullOrWhiteSpace(Email) ? null : Email.Trim(),
             string.IsNullOrWhiteSpace(Address) ? null : Address.Trim(),
-            string.IsNullOrWhiteSpace(EmergencyContactName) ? null : EmergencyContactName.Trim(),
-            string.IsNullOrWhiteSpace(EmergencyContactPhone) ? null : EmergencyContactPhone.Trim(),
+            IsEditing ? SelectedPatientDetail?.EmergencyContactName : null,
+            IsEditing ? SelectedPatientDetail?.EmergencyContactPhone : null,
             string.IsNullOrWhiteSpace(Allergies) ? null : Allergies.Trim(),
             string.IsNullOrWhiteSpace(ChronicConditions) ? null : ChronicConditions.Trim(),
             string.IsNullOrWhiteSpace(MedicalNotes) ? null : MedicalNotes.Trim(),
@@ -445,11 +425,7 @@ public partial class PatientsViewModel : ViewModelBase
             }
         }
 
-        var logoRel = GetOpt(SettingsKeys.ClinicLogoPath);
-        var logoAbs = !string.IsNullOrWhiteSpace(logoRel)
-            ? (Path.IsPathRooted(logoRel) ? logoRel : _paths.ResolveRelative(logoRel))
-            : null;
-        if (logoAbs is not null && !File.Exists(logoAbs)) logoAbs = null;
+        var logoAbs = _paths.ResolveExistingPath(GetOpt(SettingsKeys.ClinicLogoPath));
 
         var model = new PatientHistoryPdfModel(
             cfg.GetValueOrDefault(SettingsKeys.ClinicName, "MedLedger Clinic"),

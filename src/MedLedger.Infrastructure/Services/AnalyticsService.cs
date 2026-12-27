@@ -275,11 +275,7 @@ public sealed class AnalyticsService(
     public async Task<Result<string>> ExportPdfAsync(string tab, DateOnly startDate, DateOnly endDate, string destPath, string? currencyCode = null, CancellationToken ct = default)
     {
         var clinic = await settings.GetAsync(SettingsKeys.ClinicName, "MedLedger Clinic", ct);
-        var logoRel = await settings.GetAsync(SettingsKeys.ClinicLogoPath, "", ct);
-        string? logoAbs = !string.IsNullOrWhiteSpace(logoRel)
-            ? (Path.IsPathRooted(logoRel) ? logoRel : paths.ResolveRelative(logoRel))
-            : null;
-        if (logoAbs is not null && !File.Exists(logoAbs)) logoAbs = null;
+        var logoAbs = paths.ResolveExistingPath(await settings.GetAsync(SettingsKeys.ClinicLogoPath, "", ct));
 
         var range = $"{startDate:yyyy-MM-dd} to {endDate:yyyy-MM-dd}";
         AnalyticsPdfModel model;

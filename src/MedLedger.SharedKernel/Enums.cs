@@ -88,6 +88,7 @@ public static class SettingsKeys
     public const string WaTemplateReportPdf = "wa_template_report_pdf";
 
     public const string UpdateGitHubToken = "update_github_token";
+    public const string OnboardingCompleted = "onboarding_completed";
 
     public static readonly HashSet<string> EncryptedKeys = new(StringComparer.Ordinal)
     {

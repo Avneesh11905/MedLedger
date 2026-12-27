@@ -6,6 +6,7 @@ using MedLedger.Core.Ports;
 using MedLedger.Infrastructure.Persistence;
 using MedLedger.SharedKernel;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace MedLedger.Infrastructure.Services;
 
@@ -14,7 +15,8 @@ public sealed class ReportPdfService(
     ISettingsService settings,
     IPdfGenerator pdfGenerator,
     IAppPaths paths,
-    IOutboxService outbox) : IReportPdfService
+    IOutboxService outbox,
+    ILogger<ReportPdfService>? logger = null) : IReportPdfService
 {
     private sealed record TreatmentLine(string Name, decimal Fee);
     public async Task<Result<ClinicalReport>> GeneratePdfAsync(Guid consultationId, string paperSize = "A4", CancellationToken ct = default)
@@ -60,8 +62,7 @@ public sealed class ReportPdfService(
         var reportCode = await CounterHelper.NextReportCodeAsync(db, ct);
         var nowLocal = DateTime.Now;
         var visitLocal = c.FinalizedAt is not null ? TimeZoneInfo.ConvertTime(UtcTime.ParseUtc(c.FinalizedAt), TimeZoneInfo.Local).ToString("dd MMM yyyy") : nowLocal.ToString("dd MMM yyyy");
-        var logoRel = cfg.GetValueOrDefault(SettingsKeys.ClinicLogoPath, "");
-        var logoAbs = string.IsNullOrWhiteSpace(logoRel) ? null : paths.ResolveRelative(logoRel);
+        var logoAbs = paths.ResolveExistingPath(cfg.GetValueOrDefault(SettingsKeys.ClinicLogoPath, ""));
 
         var ageText = "—";
         if (c.Patient?.DateOfBirth is not null && DateOnly.TryParse(c.Patient.DateOfBirth, out var dob))
@@ -88,7 +89,10 @@ public sealed class ReportPdfService(
                     treatmentLabel = string.Join(", ", parsed.Select(t => $"{t.Name} ({ScaledMath.FormatMoney(ScaledMath.ToMinorUnits(t.Fee), cur)})"));
                 }
             }
-            catch { }
+            catch (JsonException ex)
+            {
+                logger?.LogWarning(ex, "Failed to parse treatments_json for consultation {ConsultationId}", consultationId);
+            }
         }
         var baseConsult = Math.Max(0, combinedConsult - treatmentTotal);
         var medCharge = c.MedicineChargeMinor ?? 0;
@@ -172,7 +176,10 @@ public sealed class ReportPdfService(
             {
                 parsedTreatments = JsonSerializer.Deserialize<List<TreatmentLine>>(c.TreatmentsJson) ?? [];
             }
-            catch { }
+            catch (JsonException ex)
+            {
+                logger?.LogWarning(ex, "Failed to parse treatments_json for consultation {ConsultationId}", consultationId);
+            }
         }
         var treatmentTotal = parsedTreatments.Sum(t => ScaledMath.ToMinorUnits(t.Fee));
         var baseConsult = Math.Max(0, combinedConsult - treatmentTotal);
@@ -227,8 +234,7 @@ public sealed class ReportPdfService(
         var paidAtLocal = !string.IsNullOrWhiteSpace(c.PaidAt)
             ? TimeZoneInfo.ConvertTime(UtcTime.ParseUtc(c.PaidAt), TimeZoneInfo.Local).ToString("dd MMM yyyy, hh:mm tt")
             : null;
-        var logoRel = cfg.GetValueOrDefault(SettingsKeys.ClinicLogoPath, "");
-        var logoAbs = string.IsNullOrWhiteSpace(logoRel) ? null : paths.ResolveRelative(logoRel);
+        var logoAbs = paths.ResolveExistingPath(cfg.GetValueOrDefault(SettingsKeys.ClinicLogoPath, ""));
 
         var model = new InvoicePdfModel(
             invoiceCode,

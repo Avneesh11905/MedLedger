@@ -141,4 +141,41 @@ public class DesktopHelpersAndVmTests
         var label = AppointmentTiming.GetOverdueLabel(status, UtcTime.FormatUtc(endUtc), nowUtc);
         Assert.Equal(expected, label);
     }
+
+    [Fact]
+    public void ClinicIconHelper_WriteIcoBytes_Writes_Valid_MultiSize_Header()
+    {
+        var tmp = Path.Combine(Path.GetTempPath(), $"medledger-ico-{Guid.NewGuid():N}.ico");
+        try
+        {
+            var entries = new[]
+            {
+                (16, 16, new byte[] { 1, 2, 3 }),
+                (256, 128, new byte[] { 4, 5, 6, 7 })
+            };
+            ClinicIconHelper.WriteIcoBytes(entries, tmp);
+
+            var data = File.ReadAllBytes(tmp);
+            Assert.Equal(6 + 32 + 3 + 4, data.Length);
+            Assert.Equal(0, BitConverter.ToUInt16(data, 0)); // reserved
+            Assert.Equal(1, BitConverter.ToUInt16(data, 2)); // ICO type
+            Assert.Equal(2, BitConverter.ToUInt16(data, 4)); // image count
+
+            // Entry 1: 16x16 at offset 38, length 3
+            Assert.Equal(16, data[6]);
+            Assert.Equal(16, data[7]);
+            Assert.Equal(3u, BitConverter.ToUInt32(data, 6 + 8));
+            Assert.Equal(38u, BitConverter.ToUInt32(data, 6 + 12));
+
+            // Entry 2: 256 encoded as 0, height 128 at offset 41, length 4
+            Assert.Equal(0, data[22]);
+            Assert.Equal(128, data[23]);
+            Assert.Equal(4u, BitConverter.ToUInt32(data, 22 + 8));
+            Assert.Equal(41u, BitConverter.ToUInt32(data, 22 + 12));
+        }
+        finally
+        {
+            if (File.Exists(tmp)) File.Delete(tmp);
+        }
+    }
 }

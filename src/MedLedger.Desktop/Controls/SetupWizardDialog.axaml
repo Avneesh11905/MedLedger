@@ -1,0 +1,79 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MedLedger.Desktop.ViewModels"
+             xmlns:conv="using:MedLedger.Desktop.Converters"
+             x:Class="MedLedger.Desktop.Controls.SetupWizardDialog"
+             x:DataType="vm:SetupWizardDialogViewModel"
+             IsVisible="{Binding IsOpen}">
+  <UserControl.Styles>
+    <Style Selector="Border.setup-card">
+      <Setter Property="Background" Value="#FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#E2E8F0"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="Width" Value="460"/>
+      <Setter Property="Padding" Value="24"/>
+      <Setter Property="BoxShadow" Value="0 20 40 -10 #400F172A, 0 4 12 -2 #200F172A"/>
+    </Style>
+  </UserControl.Styles>
+
+  <Panel Background="#660F172A">
+    <Border Classes="setup-card"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center">
+      <StackPanel Spacing="14">
+        <StackPanel Spacing="3">
+          <TextBlock Text="Welcome to MedLedger" FontSize="20" FontWeight="Bold" Foreground="#0F172A"/>
+          <TextBlock Classes="muted" Text="Set up your clinic branding once — you can change anything later in Settings."/>
+        </StackPanel>
+
+        <!-- Logo picker -->
+        <StackPanel Orientation="Horizontal" Spacing="14">
+          <Border Width="68" Height="68" CornerRadius="10" Background="#F8FAFC"
+                  BorderBrush="#CBD5E1" BorderThickness="1" ClipToBounds="True">
+            <Panel>
+              <Image Source="{Binding LogoPreview}" Stretch="Uniform" IsVisible="{Binding HasLogoPreview}"/>
+              <TextBlock Text="Logo" FontSize="11" Foreground="#94A3B8"
+                         HorizontalAlignment="Center" VerticalAlignment="Center"
+                         IsVisible="{Binding !HasLogoPreview}"/>
+            </Panel>
+          </Border>
+          <StackPanel VerticalAlignment="Center" Spacing="6">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Classes="secondary" Content="Choose Clinic Logo..." Command="{Binding PickLogoCommand}"/>
+              <Button Classes="danger" Content="Remove" IsVisible="{Binding HasLogoPreview}" Command="{Binding RemoveLogoCommand}"/>
+            </StackPanel>
+            <TextBlock Classes="muted" FontSize="11" Text="PNG, JPG, or WebP. Used on sidebar, PDFs, and app shortcut."/>
+          </StackPanel>
+        </StackPanel>
+
+        <StackPanel>
+          <TextBlock Classes="label" Text="Clinic Name *"/>
+          <TextBox Text="{Binding ClinicName}" Watermark="e.g., Sunrise Clinic"/>
+        </StackPanel>
+
+        <Grid ColumnDefinitions="*,150" ColumnSpacing="10">
+          <StackPanel Grid.Column="0">
+            <TextBlock Classes="label" Text="Doctor Name (optional)"/>
+            <TextBox Text="{Binding DoctorName}" Watermark="e.g., Dr. A. Sharma"/>
+          </StackPanel>
+          <StackPanel Grid.Column="1">
+            <TextBlock Classes="label" Text="Default Consult Fee"/>
+            <NumericUpDown Value="{Binding DefaultConsultationFee, Converter={x:Static conv:SafeDecimalConverter.Instance}}"
+                           Minimum="0" FormatString="N2"/>
+          </StackPanel>
+        </Grid>
+
+        <Border IsVisible="{Binding InlineError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="6" Padding="10,7">
+          <TextBlock Text="{Binding InlineError}" Foreground="#991B1B" FontSize="12" TextWrapping="Wrap"/>
+        </Border>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,4,0,0">
+          <Button Classes="secondary" Content="Skip for now" Command="{Binding SkipCommand}"/>
+          <Button Classes="primary" Content="Save &amp; Get Started" Command="{Binding SaveAndStartCommand}"/>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Panel>
+</UserControl>

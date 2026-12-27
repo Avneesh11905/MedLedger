@@ -56,12 +56,19 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty] private string _smtpPassword = "";
     [ObservableProperty] private string _smtpFromName = "MedLedger Clinic";
     [ObservableProperty] private string _smtpFromAddress = "";
+    [ObservableProperty] private string _smtpReplyTo = "";
     [ObservableProperty] private string _testEmailTo = "";
 
     [ObservableProperty] private string _waProviderMode = "WA_ME_LINK";
     [ObservableProperty] private string _waPhoneNumberId = "";
     [ObservableProperty] private string _waAccessToken = "";
     [ObservableProperty] private string _waApiVersion = "v21.0";
+    [ObservableProperty] private string _waTemplateBooked = "";
+    [ObservableProperty] private string _waTemplateConfirmed = "";
+    [ObservableProperty] private string _waTemplateRescheduled = "";
+    [ObservableProperty] private string _waTemplateCancelled = "";
+    [ObservableProperty] private string _waTemplateReminder = "";
+    [ObservableProperty] private string _waTemplateReportPdf = "";
     [ObservableProperty] private string _testWaTo = "+91";
 
     // Backup
@@ -149,11 +156,18 @@ public partial class SettingsViewModel : ViewModelBase
         SmtpPassword = Get(SettingsKeys.SmtpPassword);
         SmtpFromName = Get(SettingsKeys.SmtpFromName, "MedLedger Clinic");
         SmtpFromAddress = Get(SettingsKeys.SmtpFromAddress);
+        SmtpReplyTo = Get(SettingsKeys.SmtpReplyTo);
 
         WaProviderMode = Get(SettingsKeys.WaProviderMode, "WA_ME_LINK");
         WaPhoneNumberId = Get(SettingsKeys.WaPhoneNumberId);
         WaAccessToken = Get(SettingsKeys.WaAccessToken);
         WaApiVersion = Get(SettingsKeys.WaApiVersion, "v21.0");
+        WaTemplateBooked = Get(SettingsKeys.WaTemplateBooked);
+        WaTemplateConfirmed = Get(SettingsKeys.WaTemplateConfirmed);
+        WaTemplateRescheduled = Get(SettingsKeys.WaTemplateRescheduled);
+        WaTemplateCancelled = Get(SettingsKeys.WaTemplateCancelled);
+        WaTemplateReminder = Get(SettingsKeys.WaTemplateReminder);
+        WaTemplateReportPdf = Get(SettingsKeys.WaTemplateReportPdf);
 
         var last = Get(SettingsKeys.LastBackupAt);
         LastBackupText = string.IsNullOrWhiteSpace(last) ? "Never" : last;
@@ -177,18 +191,15 @@ public partial class SettingsViewModel : ViewModelBase
         ClinicLogoPreview?.Dispose();
         ClinicLogoPreview = null;
 
-        if (!string.IsNullOrWhiteSpace(ClinicLogoPath))
+        var abs = _paths.ResolveExistingPath(ClinicLogoPath);
+        if (abs is not null)
         {
-            var abs = Path.IsPathRooted(ClinicLogoPath) ? ClinicLogoPath : _paths.ResolveRelative(ClinicLogoPath);
-            if (File.Exists(abs))
+            try
             {
-                try
-                {
-                    using var stream = File.OpenRead(abs);
-                    ClinicLogoPreview = new Bitmap(stream);
-                }
-                catch { }
+                using var stream = File.OpenRead(abs);
+                ClinicLogoPreview = new Bitmap(stream);
             }
+            catch { }
         }
         OnPropertyChanged(nameof(HasClinicLogo));
     }
@@ -196,24 +207,16 @@ public partial class SettingsViewModel : ViewModelBase
     [RelayCommand]
     public async Task UploadClinicLogoAsync()
     {
-        var src = await _dialogs.PickOpenFileAsync("Select Clinic Logo", "Image Files", "*.png", "*.jpg", "*.jpeg", "*.webp");
+        var src = await ClinicIconHelper.PickLogoFileAsync(_dialogs);
         if (string.IsNullOrWhiteSpace(src) || !File.Exists(src)) return;
 
-        var ext = Path.GetExtension(src).ToLowerInvariant();
-        if (string.IsNullOrWhiteSpace(ext)) ext = ".png";
-        Directory.CreateDirectory(_paths.AssetsDirectory);
-
-        var fileName = $"clinic-logo{ext}";
-        var destAbs = Path.Combine(_paths.AssetsDirectory, fileName);
-        File.Copy(src, destAbs, overwrite: true);
-
-        ClinicLogoPath = $"assets/{fileName}";
+        ClinicLogoPath = ClinicIconHelper.SaveClinicLogo(src, _paths);
         await _settings.SaveAsync(new Dictionary<string, string>
         {
             [SettingsKeys.ClinicLogoPath] = ClinicLogoPath
         });
         LoadLogoPreview();
-        SetInfo("Clinic logo uploaded & saved.");
+        SetInfo("Clinic logo uploaded & taskbar shortcut icon synced.");
         if (SettingsChanged != null) await SettingsChanged();
     }
 
@@ -221,12 +224,13 @@ public partial class SettingsViewModel : ViewModelBase
     public async Task RemoveClinicLogoAsync()
     {
         ClinicLogoPath = "";
+        ClinicIconHelper.RemoveClinicLogo(_paths);
         await _settings.SaveAsync(new Dictionary<string, string>
         {
             [SettingsKeys.ClinicLogoPath] = ""
         });
         LoadLogoPreview();
-        SetInfo("Clinic logo removed.");
+        SetInfo("Clinic logo removed (reverted to default icon).");
         if (SettingsChanged != null) await SettingsChanged();
     }
 
@@ -283,11 +287,18 @@ public partial class SettingsViewModel : ViewModelBase
             [SettingsKeys.SmtpPassword] = SmtpPassword,
             [SettingsKeys.SmtpFromName] = SmtpFromName.Trim(),
             [SettingsKeys.SmtpFromAddress] = SmtpFromAddress.Trim(),
+            [SettingsKeys.SmtpReplyTo] = SmtpReplyTo.Trim(),
 
             [SettingsKeys.WaProviderMode] = WaProviderMode,
             [SettingsKeys.WaPhoneNumberId] = WaPhoneNumberId.Trim(),
             [SettingsKeys.WaAccessToken] = WaAccessToken,
             [SettingsKeys.WaApiVersion] = WaApiVersion.Trim(),
+            [SettingsKeys.WaTemplateBooked] = WaTemplateBooked.Trim(),
+            [SettingsKeys.WaTemplateConfirmed] = WaTemplateConfirmed.Trim(),
+            [SettingsKeys.WaTemplateRescheduled] = WaTemplateRescheduled.Trim(),
+            [SettingsKeys.WaTemplateCancelled] = WaTemplateCancelled.Trim(),
+            [SettingsKeys.WaTemplateReminder] = WaTemplateReminder.Trim(),
+            [SettingsKeys.WaTemplateReportPdf] = WaTemplateReportPdf.Trim(),
 
             [SettingsKeys.UpdateGitHubToken] = UpdateGitHubToken.Trim()
         });

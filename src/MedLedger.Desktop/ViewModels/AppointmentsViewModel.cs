@@ -71,7 +71,6 @@ public partial class AppointmentsViewModel : ViewModelBase
     [RelayCommand]
     public async Task LoadAsync()
     {
-        IsBusy = true;
         try
         {
             var date = DateOnly.FromDateTime(SelectedDate ?? DateTime.Today);
@@ -116,10 +115,6 @@ public partial class AppointmentsViewModel : ViewModelBase
         catch (Exception ex)
         {
             SetError($"Failed to load appointments: {ex.Message}");
-        }
-        finally
-        {
-            IsBusy = false;
         }
     }
 

@@ -111,7 +111,6 @@ public partial class InventoryViewModel : ViewModelBase
     [RelayCommand]
     public async Task LoadAsync()
     {
-        IsBusy = true;
         try
         {
             var prevId = SelectedMedicine?.Id;
@@ -139,10 +138,6 @@ public partial class InventoryViewModel : ViewModelBase
         catch (Exception ex)
         {
             SetError($"Failed to load inventory: {ex.Message}");
-        }
-        finally
-        {
-            IsBusy = false;
         }
     }
 

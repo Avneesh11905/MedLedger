@@ -92,7 +92,6 @@ public sealed partial class WalkInDialogViewModel : ViewModelBase
     public async Task StartWalkInAsync()
     {
         InlineError = null;
-        IsBusy = true;
         try
         {
             Guid patientId;
@@ -170,10 +169,6 @@ public sealed partial class WalkInDialogViewModel : ViewModelBase
         catch (Exception ex)
         {
             InlineError = ex.Message;
-        }
-        finally
-        {
-            IsBusy = false;
         }
     }
 }

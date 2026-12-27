@@ -188,6 +188,11 @@
                           ZIndex="100"/>
     </Grid>
 
+    <!-- First-Run Clinic Setup Modal -->
+    <controls:SetupWizardDialog Grid.Column="0" Grid.ColumnSpan="2"
+                                DataContext="{Binding SetupWizard}"
+                                ZIndex="190"/>
+
     <!-- Quick Walk-In Modal -->
     <controls:WalkInDialog Grid.Column="0" Grid.ColumnSpan="2"
                            DataContext="{Binding WalkInDialog}"

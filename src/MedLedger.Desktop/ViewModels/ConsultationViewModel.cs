@@ -144,7 +144,6 @@ public partial class ConsultationViewModel : ViewModelBase
 
     public async Task OpenAppointmentAsync(Guid appointmentId)
     {
-        IsBusy = true;
         try
         {
             AppointmentId = appointmentId;
@@ -159,10 +158,6 @@ public partial class ConsultationViewModel : ViewModelBase
         catch (Exception ex)
         {
             SetError($"Failed to open consultation: {ex.Message}");
-        }
-        finally
-        {
-            IsBusy = false;
         }
     }
 
