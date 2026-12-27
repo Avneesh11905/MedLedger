@@ -195,6 +195,34 @@
             </StackPanel>
           </Border>
         </TabItem>
+
+        <!-- Updates -->
+        <TabItem Header="Updates">
+          <Border Classes="card" Margin="0,12,0,0">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="h2" Text="Application Updates"/>
+              <TextBlock Classes="muted" Text="{Binding AppVersionText, StringFormat='Current version: {0}'}"/>
+              <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="12,10">
+                <TextBlock Text="{Binding UpdateStatusText}" FontSize="13" Foreground="#334155" TextWrapping="Wrap"/>
+              </Border>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Classes="secondary" Content="Check for Updates"
+                        IsEnabled="{Binding !IsUpdateBusy}"
+                        Command="{Binding CheckForUpdatesCommand}"/>
+                <Button Classes="primary" Content="Restart to Update"
+                        IsVisible="{Binding IsUpdateReadyToRestart}"
+                        Command="{Binding ApplyUpdateAndRestartCommand}"/>
+              </StackPanel>
+              <Separator/>
+              <TextBlock Classes="label" Text="GitHub Access Token (optional, private repository only)"/>
+              <TextBlock Classes="muted" Text="Leave blank if the GitHub repository is public. Encrypted at rest via OS secret protector."/>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBox Width="440" PasswordChar="•" Watermark="github_pat_..." Text="{Binding UpdateGitHubToken}"/>
+                <Button Classes="secondary" Content="Save Token" Command="{Binding SaveUpdateTokenCommand}"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </TabItem>
       </TabControl>
     </StackPanel>
   </ScrollViewer>

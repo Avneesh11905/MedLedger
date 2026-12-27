@@ -89,7 +89,7 @@
         </StackPanel>
 
         <StackPanel DockPanel.Dock="Bottom" Spacing="2" Margin="4,16,0,0">
-          <TextBlock Text="Local SQLite • v1.0" FontSize="11" Foreground="#64748B"/>
+          <TextBlock Text="{Binding AppVersionLabel}" FontSize="11" Foreground="#64748B"/>
           <TextBlock Text="Zero-backend desktop" FontSize="11" Foreground="#475569"/>
         </StackPanel>
 
@@ -144,22 +144,41 @@
         </DockPanel>
       </Border>
 
-      <!-- Weekly backup reminder banner -->
-      <Border Grid.Row="1" IsVisible="{Binding ShowBackupBanner}"
-              Background="#FEF9C3" BorderBrush="#FDE047" BorderThickness="0,0,0,1"
-              Padding="16,8">
-        <DockPanel>
-          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
-            <Button Classes="secondary" Content="Open Backup"
-                    Padding="10,4" FontSize="12"
-                    Command="{Binding NavigateCommand}" CommandParameter="Settings"/>
-            <Button Classes="secondary" Content="Dismiss"
-                    Padding="10,4" FontSize="12"
-                    Command="{Binding DismissBackupBannerCommand}"/>
-          </StackPanel>
-          <TextBlock Text="{Binding BackupBannerText}" Foreground="#854D0E" FontSize="12" VerticalAlignment="Center"/>
-        </DockPanel>
-      </Border>
+      <!-- Notification banners (backup reminder + auto-update) -->
+      <StackPanel Grid.Row="1">
+        <Border IsVisible="{Binding ShowUpdateBanner}"
+                Background="#F0FDFA" BorderBrush="#99F6E4" BorderThickness="0,0,0,1"
+                Padding="16,8">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+              <Button Classes="primary" Content="Restart &amp; Update"
+                      Padding="10,4" FontSize="12"
+                      IsVisible="{Binding IsUpdateReadyToRestart}"
+                      Command="{Binding ApplyUpdateAndRestartCommand}"/>
+              <Button Classes="secondary" Content="Later"
+                      Padding="10,4" FontSize="12"
+                      Command="{Binding DismissUpdateBannerCommand}"/>
+            </StackPanel>
+            <TextBlock Text="{Binding UpdateBannerText}" Foreground="#0F766E" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          </DockPanel>
+        </Border>
+
+        <Border IsVisible="{Binding ShowBackupBanner}"
+                Background="#FEF9C3" BorderBrush="#FDE047" BorderThickness="0,0,0,1"
+                Padding="16,8">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+              <Button Classes="secondary" Content="Open Backup"
+                      Padding="10,4" FontSize="12"
+                      Command="{Binding NavigateCommand}" CommandParameter="Settings"/>
+              <Button Classes="secondary" Content="Dismiss"
+                      Padding="10,4" FontSize="12"
+                      Command="{Binding DismissBackupBannerCommand}"/>
+            </StackPanel>
+            <TextBlock Text="{Binding BackupBannerText}" Foreground="#854D0E" FontSize="12" VerticalAlignment="Center"/>
+          </DockPanel>
+        </Border>
+      </StackPanel>
 
       <ContentControl Grid.Row="2" Content="{Binding CurrentView}" Margin="22,18"/>
 

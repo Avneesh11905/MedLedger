@@ -1,9 +1,11 @@
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MedLedger.Core.Contracts;
 using MedLedger.Core.Ports;
+using MedLedger.Desktop.Helpers;
 using MedLedger.SharedKernel;
 
 namespace MedLedger.Desktop.ViewModels;
@@ -12,6 +14,9 @@ public partial class MainWindowViewModel : ViewModelBase
 {
     private readonly ISettingsService _settings;
     private readonly IAppPaths _paths;
+    private readonly AppUpdateService _updates;
+    private bool _updateBannerDismissed;
+    private string? _notifiedReadyVersion;
 
     public DashboardViewModel Dashboard { get; }
     public AppointmentsViewModel Appointments { get; }
@@ -31,6 +36,10 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty] private WindowIcon? _appWindowIcon;
     [ObservableProperty] private bool _showBackupBanner;
     [ObservableProperty] private string _backupBannerText = "";
+    [ObservableProperty] private string _appVersionLabel = "Local SQLite • v1.0.0";
+    [ObservableProperty] private bool _showUpdateBanner;
+    [ObservableProperty] private string _updateBannerText = "";
+    [ObservableProperty] private bool _isUpdateReadyToRestart;
     [ObservableProperty] private double _zoomScale = 1.0;
 
     private const double MinZoom = 0.8;
@@ -52,6 +61,7 @@ public partial class MainWindowViewModel : ViewModelBase
         IPatientService patients,
         IAppointmentService appointments,
         IAppPaths paths,
+        AppUpdateService updates,
         DashboardViewModel dashboard,
         AppointmentsViewModel appointmentsVm,
         PatientsViewModel patientsVm,
@@ -62,6 +72,9 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         _settings = settings;
         _paths = paths;
+        _updates = updates;
+        AppVersionLabel = $"Local SQLite • v{updates.CurrentVersion}";
+        _updates.StateChanged += OnUpdateStateChanged;
         Dashboard = dashboard;
         Appointments = appointmentsVm;
         Patients = patientsVm;
@@ -97,6 +110,52 @@ public partial class MainWindowViewModel : ViewModelBase
 
         await RefreshHeaderAsync();
         await Dashboard.LoadAsync();
+        _ = _updates.CheckAndDownloadAsync(silent: true);
+    }
+
+    private void OnUpdateStateChanged(UpdateState state)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            AppVersionLabel = $"Local SQLite • v{state.CurrentVersion}";
+            IsUpdateReadyToRestart = state.IsReadyToRestart;
+
+            if (state.IsReadyToRestart)
+            {
+                UpdateBannerText = state.StatusText;
+                if (_notifiedReadyVersion != state.TargetVersion)
+                {
+                    _notifiedReadyVersion = state.TargetVersion;
+                    _updateBannerDismissed = false;
+                    ShowUpdateBanner = true;
+                    SetInfo($"Update v{state.TargetVersion} is ready — click Restart & Update.");
+                }
+                else if (!_updateBannerDismissed)
+                {
+                    ShowUpdateBanner = true;
+                }
+            }
+            else if (state.IsUpdateAvailable)
+            {
+                UpdateBannerText = state.StatusText;
+                if (!_updateBannerDismissed)
+                    ShowUpdateBanner = true;
+            }
+            else
+            {
+                ShowUpdateBanner = false;
+            }
+        });
+    }
+
+    [RelayCommand]
+    public void ApplyUpdateAndRestart() => _updates.ApplyAndRestart();
+
+    [RelayCommand]
+    public void DismissUpdateBanner()
+    {
+        _updateBannerDismissed = true;
+        ShowUpdateBanner = false;
     }
 
     public async Task AdjustZoomAsync(double delta)

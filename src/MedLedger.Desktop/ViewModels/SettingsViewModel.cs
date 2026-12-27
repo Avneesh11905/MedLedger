@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Text.Json;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MedLedger.Core.Contracts;
@@ -23,6 +24,7 @@ public partial class SettingsViewModel : ViewModelBase
     private readonly IBackupService _backup;
     private readonly IAppPaths _paths;
     private readonly IFileDialogService _dialogs;
+    private readonly AppUpdateService _updates;
 
     // Clinic Profile & Doctor
     [ObservableProperty] private string _clinicName = "";
@@ -68,21 +70,40 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty] private string _lastBackupText = "Never";
     [ObservableProperty] private string _dataFolderPath = "";
 
+    // Updates
+    [ObservableProperty] private string _appVersionText = "";
+    [ObservableProperty] private string _updateStatusText = "";
+    [ObservableProperty] private string _updateGitHubToken = "";
+    [ObservableProperty] private bool _isUpdateBusy;
+    [ObservableProperty] private bool _isUpdateReadyToRestart;
+
     public string[] EmailModes { get; } = ["MOCK_LOG", "SMTP", "DISABLED"];
     public string[] WaModes { get; } = ["WA_ME_LINK", "META_CLOUD_API", "MOCK_LOG", "DISABLED"];
     public ObservableCollection<NotificationOutbox> OutboxItems { get; } = [];
 
     public event Func<Task>? SettingsChanged;
 
-    public SettingsViewModel(ISettingsService settings, IOutboxService outbox, IBackupService backup, IAppPaths paths, IFileDialogService dialogs)
+    public SettingsViewModel(ISettingsService settings, IOutboxService outbox, IBackupService backup, IAppPaths paths, IFileDialogService dialogs, AppUpdateService updates)
     {
         _settings = settings;
         _outbox = outbox;
         _backup = backup;
         _paths = paths;
         _dialogs = dialogs;
+        _updates = updates;
         DataFolderPath = paths.RootDirectory;
         BackupPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), $"MedLedger_Backup_{DateTime.Now:yyyyMMdd_HHmm}.zip");
+
+        ApplyUpdateState(updates.CurrentState);
+        _updates.StateChanged += state => Dispatcher.UIThread.Post(() => ApplyUpdateState(state));
+    }
+
+    private void ApplyUpdateState(UpdateState state)
+    {
+        AppVersionText = $"v{state.CurrentVersion}";
+        UpdateStatusText = state.StatusText;
+        IsUpdateBusy = state.IsCheckingOrDownloading;
+        IsUpdateReadyToRestart = state.IsReadyToRestart;
     }
 
     [RelayCommand]
@@ -136,6 +157,9 @@ public partial class SettingsViewModel : ViewModelBase
 
         var last = Get(SettingsKeys.LastBackupAt);
         LastBackupText = string.IsNullOrWhiteSpace(last) ? "Never" : last;
+
+        UpdateGitHubToken = Get(SettingsKeys.UpdateGitHubToken);
+        ApplyUpdateState(_updates.CurrentState);
 
         await LoadOutboxAsync();
     }
@@ -263,7 +287,9 @@ public partial class SettingsViewModel : ViewModelBase
             [SettingsKeys.WaProviderMode] = WaProviderMode,
             [SettingsKeys.WaPhoneNumberId] = WaPhoneNumberId.Trim(),
             [SettingsKeys.WaAccessToken] = WaAccessToken,
-            [SettingsKeys.WaApiVersion] = WaApiVersion.Trim()
+            [SettingsKeys.WaApiVersion] = WaApiVersion.Trim(),
+
+            [SettingsKeys.UpdateGitHubToken] = UpdateGitHubToken.Trim()
         });
 
         SetInfo("Settings saved (secrets encrypted via OS protector).");
@@ -351,4 +377,23 @@ public partial class SettingsViewModel : ViewModelBase
 
     [RelayCommand]
     public void OpenLogsFolder() => DesktopShell.OpenUrlOrFile(_paths.LogsDirectory);
+
+    [RelayCommand]
+    public async Task CheckForUpdatesAsync()
+    {
+        await _updates.CheckAndDownloadAsync(silent: false);
+    }
+
+    [RelayCommand]
+    public void ApplyUpdateAndRestart() => _updates.ApplyAndRestart();
+
+    [RelayCommand]
+    public async Task SaveUpdateTokenAsync()
+    {
+        await _settings.SaveAsync(new Dictionary<string, string>
+        {
+            [SettingsKeys.UpdateGitHubToken] = UpdateGitHubToken.Trim()
+        });
+        SetInfo("GitHub update token saved (encrypted via OS protector).");
+    }
 }

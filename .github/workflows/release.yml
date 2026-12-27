@@ -1,0 +1,83 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore dependencies
+        run: dotnet restore MedLedger.sln
+
+      - name: Build solution
+        run: dotnet build MedLedger.sln --no-restore --configuration Release
+
+      - name: Run tests
+        run: dotnet test tests/MedLedger.Tests/MedLedger.Tests.csproj --no-build --configuration Release --verbosity normal
+
+      - name: Resolve release version
+        id: version
+        shell: pwsh
+        run: |
+          $ver = "${{ github.ref_name }}".TrimStart('v')
+          "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Packing MedLedger version $ver"
+
+      - name: Publish self-contained win-x64 build
+        run: >
+          dotnet publish src/MedLedger.Desktop/MedLedger.Desktop.csproj
+          -c Release
+          -r win-x64
+          --self-contained true
+          -p:Version=${{ steps.version.outputs.version }}
+          -o publish
+
+      - name: Install Velopack CLI (vpk)
+        run: dotnet tool install -g vpk
+
+      - name: Download previous release (for delta packages)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path Releases | Out-Null
+          vpk download github `
+            --repoUrl "https://github.com/${{ github.repository }}" `
+            --token "${{ secrets.GITHUB_TOKEN }}" `
+            --outputDir Releases
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "No previous GitHub release found (or download skipped); building full package only."
+            $global:LASTEXITCODE = 0
+          }
+
+      - name: Pack Velopack installer & delta
+        run: >
+          vpk pack
+          --packId MedLedger
+          --packVersion ${{ steps.version.outputs.version }}
+          --packDir publish
+          --mainExe MedLedger.Desktop.exe
+          --outputDir Releases
+
+      - name: Upload & publish GitHub Release
+        run: >
+          vpk upload github
+          --repoUrl "https://github.com/${{ github.repository }}"
+          --tag "${{ github.ref_name }}"
+          --releaseName "MedLedger ${{ github.ref_name }}"
+          --token "${{ secrets.GITHUB_TOKEN }}"
+          --outputDir Releases
+          --publish

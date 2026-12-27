@@ -13,6 +13,7 @@ using MedLedger.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Velopack;
 
 namespace MedLedger.Desktop;
 
@@ -23,6 +24,9 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        // Must execute first so Velopack handles install/update/uninstall hooks cleanly.
+        VelopackApp.Build().Run();
+
         var appPaths = new AppPaths();
         var services = new ServiceCollection();
 
@@ -44,6 +48,7 @@ internal static class Program
             sp.GetRequiredService<IDbContextFactory<MedLedgerDbContext>>().CreateDbContext());
 
         services.AddSingleton<IFileDialogService, AvaloniaFileDialogService>();
+        services.AddSingleton<AppUpdateService>();
         services.AddSingleton<INotificationAdapterFactory, NotificationAdapterFactory>();
         services.AddTransient<ISettingsService, SettingsService>();
         services.AddTransient<IOutboxService, OutboxService>();

@@ -87,9 +87,12 @@ public static class SettingsKeys
     public const string WaTemplateReminder = "wa_template_reminder";
     public const string WaTemplateReportPdf = "wa_template_report_pdf";
 
+    public const string UpdateGitHubToken = "update_github_token";
+
     public static readonly HashSet<string> EncryptedKeys = new(StringComparer.Ordinal)
     {
         SmtpPassword,
-        WaAccessToken
+        WaAccessToken,
+        UpdateGitHubToken
     };
 }
