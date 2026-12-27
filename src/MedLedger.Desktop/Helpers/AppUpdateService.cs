@@ -87,17 +87,22 @@ public sealed class AppUpdateService(ISettingsService settings, ILogger<AppUpdat
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Update check failed.");
-            if (!silent)
-            {
-                Publish(new UpdateState(
-                    IsInstalled: _manager?.IsInstalled ?? false,
-                    CurrentVersion: _manager?.CurrentVersion?.ToString() ?? CurrentVersion,
-                    StatusText: $"Update check failed: {ex.Message}",
-                    IsCheckingOrDownloading: false,
-                    IsUpdateAvailable: false,
-                    IsReadyToRestart: false,
-                    TargetVersion: null));
-            }
+            var status = ex is HttpRequestException h && h.StatusCode == System.Net.HttpStatusCode.NotFound
+                ? "Could not reach GitHub Releases (404). If the repository is private, save a read-only GitHub token below."
+                : ex is HttpRequestException h2 && h2.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden
+                    ? "GitHub rejected the access token (check Contents: Read permission)."
+                    : silent
+                        ? "Automatic update check failed. Click Check for Updates to retry."
+                        : $"Update check failed: {ex.Message}";
+
+            Publish(new UpdateState(
+                IsInstalled: _manager?.IsInstalled ?? false,
+                CurrentVersion: _manager?.CurrentVersion?.ToString() ?? CurrentVersion,
+                StatusText: status,
+                IsCheckingOrDownloading: false,
+                IsUpdateAvailable: false,
+                IsReadyToRestart: false,
+                TargetVersion: null));
         }
         finally
         {

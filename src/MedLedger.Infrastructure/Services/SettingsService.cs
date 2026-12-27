@@ -51,7 +51,7 @@ public sealed class SettingsService(
 
         foreach (var (key, rawVal) in values)
         {
-            var isSecret = SettingsKeys.EncryptedKeys.Contains(key);
+            var isSecret = SettingsKeys.EncryptedKeys.Contains(key) && protector.IsSupported;
             var storedVal = isSecret ? protector.Protect(rawVal) : rawVal;
 
             if (existing.TryGetValue(key, out var row))

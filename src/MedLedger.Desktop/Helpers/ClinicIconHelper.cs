@@ -1,21 +1,65 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
+using System.Security.Cryptography;
+using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using MedLedger.Core.Ports;
+using SkiaSharp;
 
 namespace MedLedger.Desktop.Helpers;
 
 public static class ClinicIconHelper
 {
     private const string DefaultIconUri = "avares://MedLedger.Desktop/Assets/medledger.ico";
-    private const string IconFileName = "clinic-logo.ico";
+    private const string IconFilePrefix = "clinic-logo-";
     private static readonly int[] IcoSizes = [16, 32, 48, 256];
 
-    public static string GetCustomIconPath(IAppPaths paths)
-        => Path.Combine(paths.AssetsDirectory, IconFileName);
+    public static readonly string[] BadgeOptions = ["TRANSPARENT", "NAVY", "WHITE"];
+
+    public static string NormalizeBadge(string? badge)
+        => badge?.Trim().ToUpperInvariant() switch
+        {
+            "NAVY" => "NAVY",
+            "WHITE" => "WHITE",
+            _ => "TRANSPARENT"
+        };
+
+    public static string BadgeBackgroundHex(string? badge) => NormalizeBadge(badge) switch
+    {
+        "NAVY" => "#0F172A",
+        "WHITE" => "#FFFFFF",
+        _ => "#F8FAFC"
+    };
+
+    /// <summary>
+    /// Returns a content+badge-hashed icon path (e.g. clinic-logo-a1b2c3d4.ico) so Windows Explorer
+    /// never serves a stale cached taskbar/shortcut icon when a clinic changes its logo or badge style.
+    /// </summary>
+    public static string GetCustomIconPath(IAppPaths paths, string imagePath, string? badge = null)
+    {
+        var normalized = NormalizeBadge(badge);
+        var imgBytes = File.ReadAllBytes(imagePath);
+        var badgeBytes = Encoding.UTF8.GetBytes($"|{normalized}");
+        var combined = new byte[imgBytes.Length + badgeBytes.Length];
+        Buffer.BlockCopy(imgBytes, 0, combined, 0, imgBytes.Length);
+        Buffer.BlockCopy(badgeBytes, 0, combined, imgBytes.Length, badgeBytes.Length);
+        var hash = Convert.ToHexString(SHA256.HashData(combined))[..8].ToLowerInvariant();
+        return Path.Combine(paths.AssetsDirectory, $"{IconFilePrefix}{hash}.ico");
+    }
+
+    private static void DeleteOldIconFiles(IAppPaths paths, string? keepFullPath = null)
+    {
+        if (!Directory.Exists(paths.AssetsDirectory)) return;
+        foreach (var old in Directory.GetFiles(paths.AssetsDirectory, "clinic-logo*.ico"))
+        {
+            if (keepFullPath is not null && string.Equals(Path.GetFullPath(old), Path.GetFullPath(keepFullPath), StringComparison.OrdinalIgnoreCase))
+                continue;
+            try { File.Delete(old); } catch { }
+        }
+    }
 
     public static Task<string?> PickLogoFileAsync(IFileDialogService dialogs)
         => dialogs.PickOpenFileAsync("Select Clinic Logo", "Image Files", "*.png", "*.jpg", "*.jpeg", "*.webp");
@@ -33,11 +77,11 @@ public static class ClinicIconHelper
         }
     }
 
-    public static WindowIcon? CreateWindowIcon(Bitmap source)
+    public static WindowIcon? CreateWindowIcon(string imagePath, string? badge = null)
     {
         try
         {
-            var (_, png) = EncodeScaledPng(source, 256);
+            var png = RenderBadgePngBytes(imagePath, 256, badge);
             using var ms = new MemoryStream(png);
             return new WindowIcon(ms);
         }
@@ -48,11 +92,10 @@ public static class ClinicIconHelper
     }
 
     /// <summary>
-    /// Copies the selected logo into the clinic assets folder, removes stale clinic-logo.* files,
-    /// generates a multi-size clinic-logo.ico, and syncs Windows shortcuts to it.
-    /// Returns the relative path to store in SettingsKeys.ClinicLogoPath.
+    /// Copies the selected logo into the clinic assets folder, removes stale clinic-logo* files,
+    /// and generates a multi-size hashed clinic-logo-{hash}.ico with the chosen badge background.
     /// </summary>
-    public static string SaveClinicLogo(string sourceFilePath, IAppPaths paths)
+    public static string SaveClinicLogo(string sourceFilePath, IAppPaths paths, string? badge = null)
     {
         var ext = Path.GetExtension(sourceFilePath).ToLowerInvariant();
         if (string.IsNullOrWhiteSpace(ext)) ext = ".png";
@@ -62,8 +105,7 @@ public static class ClinicIconHelper
         var fileName = $"clinic-logo{ext}";
         var destAbs = Path.Combine(paths.AssetsDirectory, fileName);
 
-        // Remove older logo variants with different extensions (and old .ico before regenerating).
-        foreach (var existing in Directory.GetFiles(paths.AssetsDirectory, "clinic-logo.*"))
+        foreach (var existing in Directory.GetFiles(paths.AssetsDirectory, "clinic-logo*"))
         {
             if (!string.Equals(Path.GetFullPath(existing), Path.GetFullPath(destAbs), StringComparison.OrdinalIgnoreCase))
             {
@@ -74,8 +116,8 @@ public static class ClinicIconHelper
         if (!string.Equals(Path.GetFullPath(sourceFilePath), Path.GetFullPath(destAbs), StringComparison.OrdinalIgnoreCase))
             File.Copy(sourceFilePath, destAbs, overwrite: true);
 
-        var icoPath = GetCustomIconPath(paths);
-        TryGenerateIconFile(destAbs, icoPath);
+        var icoPath = GetCustomIconPath(paths, destAbs, badge);
+        TryGenerateIconFile(destAbs, icoPath, badge);
 
         return $"assets/{fileName}";
     }
@@ -84,33 +126,137 @@ public static class ClinicIconHelper
     {
         if (Directory.Exists(paths.AssetsDirectory))
         {
-            foreach (var existing in Directory.GetFiles(paths.AssetsDirectory, "clinic-logo.*"))
+            foreach (var existing in Directory.GetFiles(paths.AssetsDirectory, "clinic-logo*"))
             {
                 try { File.Delete(existing); } catch { }
             }
         }
     }
 
-    private static void TryGenerateIconFile(string imagePath, string outputIcoPath)
+    public static string EnsureVersionedIcon(IAppPaths paths, string imagePath, string? badge = null)
+    {
+        var icoPath = GetCustomIconPath(paths, imagePath, badge);
+        if (!File.Exists(icoPath))
+        {
+            DeleteOldIconFiles(paths, icoPath);
+            TryGenerateIconFile(imagePath, icoPath, badge);
+        }
+        return icoPath;
+    }
+
+    private static void TryGenerateIconFile(string imagePath, string outputIcoPath, string? badge)
     {
         try
         {
             if (!File.Exists(imagePath)) return;
-            using var fs = File.OpenRead(imagePath);
-            using var bmp = new Bitmap(fs);
-            WriteMultiSizeIco(bmp, outputIcoPath);
+            var entries = IcoSizes.Select(sz => (sz, sz, RenderBadgePngBytes(imagePath, sz, badge))).ToArray();
+            WriteIcoBytes(entries, outputIcoPath);
         }
         catch { }
     }
 
-    public static void WriteMultiSizeIco(Bitmap source, string outputIcoPath)
+    internal static byte[] RenderBadgePngBytes(string imagePath, int size, string? badge)
     {
-        var entries = IcoSizes.Select(sz =>
+        var mode = NormalizeBadge(badge);
+        using var decoded = SKBitmap.Decode(imagePath);
+        if (decoded is null)
         {
-            var (actualSize, bytes) = EncodeScaledPng(source, sz);
-            return (actualSize.Width, actualSize.Height, Bytes: bytes);
-        }).ToArray();
-        WriteIcoBytes(entries, outputIcoPath);
+            using var fs = File.OpenRead(imagePath);
+            using var fallbackBmp = new Bitmap(fs);
+            var scale = Math.Min((double)size / Math.Max(1, fallbackBmp.PixelSize.Width), (double)size / Math.Max(1, fallbackBmp.PixelSize.Height));
+            var target = new PixelSize(
+                Math.Max(1, (int)Math.Round(fallbackBmp.PixelSize.Width * scale)),
+                Math.Max(1, (int)Math.Round(fallbackBmp.PixelSize.Height * scale)));
+            using var scaled = fallbackBmp.CreateScaledBitmap(target, BitmapInterpolationMode.HighQuality);
+            using var ms = new MemoryStream();
+            scaled.Save(ms);
+            return ms.ToArray();
+        }
+
+        // Tight alpha bounding box crop (so logos with large empty margins fill the icon nicely).
+        var crop = FindContentBounds(decoded);
+
+        var info = new SKImageInfo(size, size, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using var surface = SKSurface.Create(info);
+        var canvas = surface.Canvas;
+        canvas.Clear(SKColors.Transparent);
+
+        var s = (float)size;
+        var logoScale = 0.92f;
+        var innerW = s;
+        var pad = 0f;
+
+        if (mode is "NAVY" or "WHITE")
+        {
+            pad = s * 0.04f;
+            innerW = s - (pad * 2f);
+            var radius = innerW * 0.22f;
+            var rect = new SKRect(pad, pad, pad + innerW, pad + innerW);
+
+            using var bgPaint = new SKPaint
+            {
+                IsAntialias = true,
+                Style = SKPaintStyle.Fill,
+                Color = mode == "NAVY" ? new SKColor(15, 23, 42) : SKColors.White
+            };
+            canvas.DrawRoundRect(rect, radius, radius, bgPaint);
+
+            if (mode == "WHITE")
+            {
+                using var borderPaint = new SKPaint
+                {
+                    IsAntialias = true,
+                    Style = SKPaintStyle.Stroke,
+                    StrokeWidth = Math.Max(1f, s * 0.014f),
+                    Color = new SKColor(203, 213, 225)
+                };
+                canvas.DrawRoundRect(rect, radius, radius, borderPaint);
+            }
+
+            logoScale = 0.80f;
+        }
+
+        var maxDraw = innerW * logoScale;
+        var fitScale = Math.Min(maxDraw / Math.Max(1f, crop.Width), maxDraw / Math.Max(1f, crop.Height));
+        var dw = crop.Width * fitScale;
+        var dh = crop.Height * fitScale;
+        var dest = new SKRect((s - dw) / 2f, (s - dh) / 2f, (s + dw) / 2f, (s + dh) / 2f);
+
+        using var img = SKImage.FromBitmap(decoded);
+        using var imgPaint = new SKPaint { IsAntialias = true, FilterQuality = SKFilterQuality.High };
+        canvas.DrawImage(img, crop, dest, imgPaint);
+
+        using var snapshot = surface.Snapshot();
+        using var data = snapshot.Encode(SKEncodedImageFormat.Png, 100);
+        return data.ToArray();
+    }
+
+    private static SKRect FindContentBounds(SKBitmap bmp)
+    {
+        var minX = bmp.Width;
+        var minY = bmp.Height;
+        var maxX = -1;
+        var maxY = -1;
+        var step = bmp.Width > 512 ? 2 : 1;
+
+        for (var y = 0; y < bmp.Height; y += step)
+        {
+            for (var x = 0; x < bmp.Width; x += step)
+            {
+                if (bmp.GetPixel(x, y).Alpha > 20)
+                {
+                    if (x < minX) minX = x;
+                    if (y < minY) minY = y;
+                    if (x > maxX) maxX = x;
+                    if (y > maxY) maxY = y;
+                }
+            }
+        }
+
+        if (maxX < minX || maxY < minY)
+            return new SKRect(0, 0, bmp.Width, bmp.Height);
+
+        return new SKRect(minX, minY, Math.Min(bmp.Width, maxX + step), Math.Min(bmp.Height, maxY + step));
     }
 
     internal static void WriteIcoBytes((int Width, int Height, byte[] Bytes)[] entries, string outputIcoPath)
@@ -122,7 +268,6 @@ public static class ClinicIconHelper
         using var fs = File.Create(outputIcoPath);
         using var bw = new BinaryWriter(fs);
 
-        // ICONDIR header (6 bytes)
         bw.Write((ushort)0); // reserved
         bw.Write((ushort)1); // type: 1 = ICO
         bw.Write((ushort)entries.Length);
@@ -132,10 +277,10 @@ public static class ClinicIconHelper
         {
             bw.Write(width >= 256 ? (byte)0 : (byte)width);
             bw.Write(height >= 256 ? (byte)0 : (byte)height);
-            bw.Write((byte)0);           // color palette
-            bw.Write((byte)0);           // reserved
-            bw.Write((ushort)1);         // color planes
-            bw.Write((ushort)32);        // bits per pixel
+            bw.Write((byte)0);
+            bw.Write((byte)0);
+            bw.Write((ushort)1);
+            bw.Write((ushort)32);
             bw.Write((uint)bytes.Length);
             bw.Write((uint)offset);
             offset += bytes.Length;
@@ -145,25 +290,6 @@ public static class ClinicIconHelper
             bw.Write(bytes);
     }
 
-    private static (PixelSize Size, byte[] Bytes) EncodeScaledPng(Bitmap source, int maxEdge)
-    {
-        var srcSize = source.PixelSize;
-        var scale = Math.Min((double)maxEdge / Math.Max(1, srcSize.Width), (double)maxEdge / Math.Max(1, srcSize.Height));
-        var targetSize = new PixelSize(
-            Math.Max(1, (int)Math.Round(srcSize.Width * scale)),
-            Math.Max(1, (int)Math.Round(srcSize.Height * scale)));
-
-        using var scaled = source.CreateScaledBitmap(targetSize, BitmapInterpolationMode.HighQuality);
-        using var ms = new MemoryStream();
-        scaled.Save(ms);
-        return (targetSize, ms.ToArray());
-    }
-
-    /// <summary>
-    /// Updates MedLedger Start Menu & Desktop shortcuts on Windows to point to the clinic's .ico
-    /// (or resets them back to the executable's embedded icon when customIcoPath is null).
-    /// Safe no-op on non-Windows OSes or when shortcuts don't exist.
-    /// </summary>
     public static void SyncWindowsShortcutIcons(string? customIcoPath)
     {
         if (!OperatingSystem.IsWindows())
@@ -176,10 +302,7 @@ public static class ClinicIconHelper
             if (changed)
                 SHChangeNotify(ShcneAssocChanged, ShcnfIdList, IntPtr.Zero, IntPtr.Zero);
         }
-        catch
-        {
-            // Never disrupt startup or Settings if Explorer shortcuts are unavailable/locked.
-        }
+        catch { }
     }
 
     [SupportedOSPlatform("windows")]

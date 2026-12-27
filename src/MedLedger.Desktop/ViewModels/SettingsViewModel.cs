@@ -32,7 +32,11 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty] private string _clinicPhone = "";
     [ObservableProperty] private string _clinicRegNo = "";
     [ObservableProperty] private string _clinicLogoPath = "";
+    [ObservableProperty] private string _clinicLogoBadge = "TRANSPARENT";
     [ObservableProperty] private Bitmap? _clinicLogoPreview;
+    public string[] LogoBadgeOptions { get; } = ClinicIconHelper.BadgeOptions;
+    public string ClinicLogoBadgeBackground => ClinicIconHelper.BadgeBackgroundHex(ClinicLogoBadge);
+    partial void OnClinicLogoBadgeChanged(string value) => OnPropertyChanged(nameof(ClinicLogoBadgeBackground));
     [ObservableProperty] private string _doctorName = "";
     [ObservableProperty] private string _doctorQualification = "";
     [ObservableProperty] private string _doctorRegNo = "";
@@ -124,6 +128,7 @@ public partial class SettingsViewModel : ViewModelBase
         ClinicPhone = Get(SettingsKeys.ClinicPhone);
         ClinicRegNo = Get(SettingsKeys.ClinicRegNo);
         ClinicLogoPath = Get(SettingsKeys.ClinicLogoPath);
+        ClinicLogoBadge = ClinicIconHelper.NormalizeBadge(Get(SettingsKeys.ClinicLogoBadge, "TRANSPARENT"));
         LoadLogoPreview();
         DoctorName = Get(SettingsKeys.DoctorName);
         DoctorQualification = Get(SettingsKeys.DoctorQualification);
@@ -210,10 +215,11 @@ public partial class SettingsViewModel : ViewModelBase
         var src = await ClinicIconHelper.PickLogoFileAsync(_dialogs);
         if (string.IsNullOrWhiteSpace(src) || !File.Exists(src)) return;
 
-        ClinicLogoPath = ClinicIconHelper.SaveClinicLogo(src, _paths);
+        ClinicLogoPath = ClinicIconHelper.SaveClinicLogo(src, _paths, ClinicLogoBadge);
         await _settings.SaveAsync(new Dictionary<string, string>
         {
-            [SettingsKeys.ClinicLogoPath] = ClinicLogoPath
+            [SettingsKeys.ClinicLogoPath] = ClinicLogoPath,
+            [SettingsKeys.ClinicLogoBadge] = ClinicIconHelper.NormalizeBadge(ClinicLogoBadge)
         });
         LoadLogoPreview();
         SetInfo("Clinic logo uploaded & taskbar shortcut icon synced.");
@@ -270,6 +276,7 @@ public partial class SettingsViewModel : ViewModelBase
             [SettingsKeys.ClinicAddress] = ClinicAddress.Trim(),
             [SettingsKeys.ClinicPhone] = ClinicPhone.Trim(),
             [SettingsKeys.ClinicRegNo] = ClinicRegNo.Trim(),
+            [SettingsKeys.ClinicLogoBadge] = ClinicIconHelper.NormalizeBadge(ClinicLogoBadge),
             [SettingsKeys.DoctorName] = DoctorName.Trim(),
             [SettingsKeys.DoctorQualification] = DoctorQualification.Trim(),
             [SettingsKeys.DoctorRegNo] = DoctorRegNo.Trim(),

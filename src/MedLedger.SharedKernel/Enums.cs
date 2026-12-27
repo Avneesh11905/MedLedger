@@ -55,6 +55,7 @@ public static class SettingsKeys
     public const string ClinicAddress = "clinic_address";
     public const string ClinicPhone = "clinic_phone";
     public const string ClinicLogoPath = "clinic_logo_path";
+    public const string ClinicLogoBadge = "clinic_logo_badge";
     public const string ClinicRegNo = "clinic_reg_no";
     public const string DoctorName = "doctor_name";
     public const string DoctorQualification = "doctor_qualification";

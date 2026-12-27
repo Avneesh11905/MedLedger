@@ -221,6 +221,7 @@ public partial class MainWindowViewModel : ViewModelBase
         ClinicName = string.IsNullOrWhiteSpace(name) ? "MedLedger Clinic" : name;
 
         var logoRel = await _settings.GetAsync(SettingsKeys.ClinicLogoPath, "");
+        var logoBadge = await _settings.GetAsync(SettingsKeys.ClinicLogoBadge, "TRANSPARENT");
         ClinicLogoBitmap?.Dispose();
         ClinicLogoBitmap = null;
         WindowIcon? nextIcon = null;
@@ -231,13 +232,10 @@ public partial class MainWindowViewModel : ViewModelBase
             try
             {
                 using var s1 = File.OpenRead(abs);
-                var bmp = new Bitmap(s1);
-                ClinicLogoBitmap = bmp;
-                nextIcon = ClinicIconHelper.CreateWindowIcon(bmp);
+                ClinicLogoBitmap = new Bitmap(s1);
+                nextIcon = ClinicIconHelper.CreateWindowIcon(abs, logoBadge);
 
-                var icoPath = ClinicIconHelper.GetCustomIconPath(_paths);
-                if (!File.Exists(icoPath))
-                    ClinicIconHelper.WriteMultiSizeIco(bmp, icoPath);
+                var icoPath = ClinicIconHelper.EnsureVersionedIcon(_paths, abs, logoBadge);
                 if (File.Exists(icoPath))
                     customIcoPath = icoPath;
             }

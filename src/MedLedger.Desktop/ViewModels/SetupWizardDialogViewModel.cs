@@ -19,9 +19,13 @@ public sealed partial class SetupWizardDialogViewModel : ViewModelBase
     [ObservableProperty] private string _doctorName = "";
     [ObservableProperty] private decimal _defaultConsultationFee;
     [ObservableProperty] private Bitmap? _logoPreview;
+    [ObservableProperty] private string _logoBadge = "NAVY";
     [ObservableProperty] private string? _pendingLogoSourcePath;
     [ObservableProperty] private string? _inlineError;
 
+    public string[] LogoBadgeOptions { get; } = ClinicIconHelper.BadgeOptions;
+    public string LogoBadgeBackground => ClinicIconHelper.BadgeBackgroundHex(LogoBadge);
+    partial void OnLogoBadgeChanged(string value) => OnPropertyChanged(nameof(LogoBadgeBackground));
     public bool HasLogoPreview => LogoPreview != null;
 
     public event Func<Task>? Completed;
@@ -87,11 +91,12 @@ public sealed partial class SetupWizardDialogViewModel : ViewModelBase
                 [SettingsKeys.ClinicName] = ClinicName.Trim(),
                 [SettingsKeys.DoctorName] = DoctorName.Trim(),
                 [SettingsKeys.DefaultConsultationFee] = Math.Max(0, DefaultConsultationFee).ToString("0.00"),
+                [SettingsKeys.ClinicLogoBadge] = ClinicIconHelper.NormalizeBadge(LogoBadge),
                 [SettingsKeys.OnboardingCompleted] = "true"
             };
 
             if (!string.IsNullOrWhiteSpace(PendingLogoSourcePath) && File.Exists(PendingLogoSourcePath))
-                updates[SettingsKeys.ClinicLogoPath] = ClinicIconHelper.SaveClinicLogo(PendingLogoSourcePath, _paths);
+                updates[SettingsKeys.ClinicLogoPath] = ClinicIconHelper.SaveClinicLogo(PendingLogoSourcePath, _paths, LogoBadge);
 
             await _settings.SaveAsync(updates);
             SetPreview(null);

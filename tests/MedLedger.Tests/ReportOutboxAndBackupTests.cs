@@ -39,8 +39,16 @@ public class ReportOutboxAndBackupTests
         Assert.Equal("meta-token-123", await fx.Settings.GetAsync(SettingsKeys.WaAccessToken));
 
         var raw = await fx.Db.ClinicSettings.AsNoTracking().SingleAsync(s => s.Key == SettingsKeys.SmtpPassword);
-        Assert.True(raw.IsEncrypted);
-        Assert.NotEqual("super-secret-pass", raw.ValueText);
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.True(raw.IsEncrypted);
+            Assert.NotEqual("super-secret-pass", raw.ValueText);
+        }
+        else
+        {
+            Assert.False(raw.IsEncrypted);
+            Assert.Equal("super-secret-pass", raw.ValueText);
+        }
     }
 
     [Fact]

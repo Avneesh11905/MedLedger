@@ -9,8 +9,12 @@ permissions:
   contents: write
 
 jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
   release-windows:
     runs-on: windows-latest
+    needs: ci
 
     steps:
       - name: Checkout repository
@@ -20,15 +24,6 @@ jobs:
         uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-
-      - name: Restore dependencies
-        run: dotnet restore MedLedger.sln
-
-      - name: Build solution
-        run: dotnet build MedLedger.sln --no-restore --configuration Release
-
-      - name: Run tests
-        run: dotnet test tests/MedLedger.Tests/MedLedger.Tests.csproj --no-build --configuration Release --verbosity normal
 
       - name: Resolve release version
         id: version
@@ -85,7 +80,7 @@ jobs:
 
   release-macos:
     runs-on: macos-latest
-    needs: release-windows
+    needs: [ci, release-windows]
 
     steps:
       - name: Checkout repository
@@ -95,15 +90,6 @@ jobs:
         uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
-
-      - name: Restore dependencies
-        run: dotnet restore MedLedger.sln
-
-      - name: Build solution
-        run: dotnet build MedLedger.sln --no-restore --configuration Release
-
-      - name: Run tests
-        run: dotnet test tests/MedLedger.Tests/MedLedger.Tests.csproj --no-build --configuration Release --verbosity normal
 
       - name: Resolve release version
         id: version
