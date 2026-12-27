@@ -194,6 +194,7 @@ jobs:
           --repoUrl "https://github.com/${{ github.repository }}"
           --tag "${{ github.ref_name }}"
           --releaseName "MedLedger ${{ github.ref_name }}"
+          --channel win
           --token "${{ secrets.GITHUB_TOKEN }}"
           --outputDir Releases-win
           --publish
@@ -204,6 +205,7 @@ jobs:
           --repoUrl "https://github.com/${{ github.repository }}"
           --tag "${{ github.ref_name }}"
           --releaseName "MedLedger ${{ github.ref_name }}"
+          --channel osx
           --token "${{ secrets.GITHUB_TOKEN }}"
           --outputDir Releases-macos
           --merge
