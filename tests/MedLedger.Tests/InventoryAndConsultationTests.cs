@@ -199,4 +199,33 @@ public class InventoryAndConsultationTests
             null, null, null, null, null, 100m, 0m, 0m, "PAID", null, []));
         Assert.False(noMode.IsSuccess);
     }
+
+    [Fact]
+    public async Task UndoReturnStock_Fails_When_Current_Stock_Insufficient()
+    {
+        using var fx = new TestFixture();
+        var p = (await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "Anil Kumar", null, false, "MALE", null, "+919844444499",
+            null, null, null, null, null, null, null, null, "NONE", false))).Value!.Patient;
+        var med = (await fx.Inventory.CreateAsync(new MedicineUpsertCommand(
+            "MED-UNDO", "Dolo", null, null, null, null, 1m, 2m, "TABLET", null, null, 10m, 2m))).Value!;
+        await fx.Inventory.RestockAsync(med.Id, new RestockCommand(10m, "TABLET", "B1", null, null));
+
+        var appt = (await fx.Appointments.BookAsync(new BookAppointmentCommand(p.Id, DateTimeOffset.UtcNow, 15, "Fever", null, true, true))).Value!;
+        await fx.Appointments.UpdateStatusAsync(appt.Id, "CHECKED_IN");
+        var draft = (await fx.Consultations.GetOrCreateDraftAsync(appt.Id)).Value!;
+        var fin = await fx.Consultations.FinalizeAsync(draft.Id, new SaveConsultationCommand(
+            null, "Fever", "Viral", null, null, 100m, null, 0m, "PAID", "CASH",
+            [new PrescriptionItemDraft(null, med.Id, med.GenericName, "TABLET", "IN_CLINIC", null, null, null, null, null, 6m, 6m)]));
+        Assert.True(fin.IsSuccess);
+
+        var item = fin.Value!.Consultation.PrescriptionItems.Single();
+        Assert.True((await fx.Inventory.ReverseDispensedStockAsync(item.Id, "Error")).IsSuccess); // balance now 10
+
+        // Consume 8 tabs via adjustment so only 2 remain (cannot re-deduct 6)
+        Assert.True((await fx.Inventory.AdjustStockAsync(med.Id, new AdjustStockCommand("MANUAL_ADJUSTMENT_OUT", 8m, "Used elsewhere"))).IsSuccess);
+
+        var undo = await fx.Inventory.UndoReturnStockAsync(item.Id, "Undo attempt");
+        Assert.Equal("INSUFFICIENT_STOCK", undo.Error?.Code);
+    }
 }

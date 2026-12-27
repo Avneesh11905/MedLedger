@@ -154,6 +154,72 @@ public class ReportOutboxAndBackupTests
         Assert.Null(reloaded.NextAttemptAt);
     }
 
+    private sealed class CapturingPdfGenerator : IPdfGenerator
+    {
+        public InvoicePdfModel? LastInvoice { get; private set; }
+        public byte[] GenerateConsultationPdf(ConsultationPdfModel model) => [1, 2, 3];
+        public byte[] GenerateAnalyticsPdf(AnalyticsPdfModel model) => [1, 2, 3];
+        public byte[] GeneratePatientHistoryPdf(PatientHistoryPdfModel model) => [1, 2, 3];
+        public byte[] GenerateInvoicePdf(InvoicePdfModel model)
+        {
+            LastInvoice = model;
+            return [1, 2, 3];
+        }
+    }
+
+    [Fact]
+    public async Task InvoicePdf_Itemizes_Dispensed_Medicines_And_Falls_Back_When_Charge_Overridden()
+    {
+        using var fx = new TestFixture();
+        var spy = new CapturingPdfGenerator();
+        var reportSvc = new ReportPdfService(fx.Db, fx.Settings, spy, fx.Paths, fx.Outbox);
+
+        var p = (await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "Invoice Patient", "1990-01-01", false, "MALE", null, "+919855555599",
+            null, null, null, null, null, null, null, null, "NONE", false))).Value!.Patient;
+        var med = (await fx.Inventory.CreateAsync(new MedicineUpsertCommand(
+            "INV-MED", "Paracetamol", null, null, null, null, 1m, 5m, "TABLET", null, null, 10m, 2m))).Value!;
+        await fx.Inventory.RestockAsync(med.Id, new RestockCommand(50m, "TABLET", "B1", null, null));
+
+        // Case 1: auto medicine charge (4 * 5 = 20) -> itemized
+        var a1 = (await fx.Appointments.BookAsync(new BookAppointmentCommand(p.Id, DateTimeOffset.UtcNow, 15, "Fever", null, true, true))).Value!;
+        await fx.Appointments.UpdateStatusAsync(a1.Id, "CHECKED_IN");
+        var c1 = (await fx.Consultations.GetOrCreateDraftAsync(a1.Id)).Value!;
+        await fx.Consultations.FinalizeAsync(c1.Id, new SaveConsultationCommand(
+            null, "Fever", "Viral", null, null, 300m, null, 50m, "PAID", "CASH",
+            [new PrescriptionItemDraft(null, med.Id, med.GenericName, "TABLET", "IN_CLINIC", null, null, null, null, null, 4m, 4m)],
+            "[{\"Name\":\"ECG\",\"Fee\":100}]"));
+
+        Assert.True((await reportSvc.GenerateInvoicePdfAsync(c1.Id, "A4")).IsSuccess);
+        var itemized = spy.LastInvoice!;
+        Assert.Equal(3, itemized.Lines.Count);
+        Assert.Equal("Consultation Fee", itemized.Lines[0].Description);
+        Assert.Equal("₹200.00", itemized.Lines[0].Amount);
+        Assert.Equal("ECG", itemized.Lines[1].Description);
+        Assert.Equal("₹100.00", itemized.Lines[1].Amount);
+        Assert.Equal("Paracetamol", itemized.Lines[2].Description);
+        Assert.Equal("4 tabs", itemized.Lines[2].Quantity);
+        Assert.Equal("₹20.00", itemized.Lines[2].Amount);
+        Assert.Equal("₹320.00", itemized.SubtotalText);
+        Assert.Equal("₹50.00", itemized.DiscountText);
+        Assert.Equal("₹270.00", itemized.TotalText);
+
+        // Case 2: manually overridden medicine charge (35 != 20) -> single summary line matching override
+        var a2 = (await fx.Appointments.BookAsync(new BookAppointmentCommand(p.Id, DateTimeOffset.UtcNow.AddMinutes(30), 15, "Fever", null, true, true))).Value!;
+        await fx.Appointments.UpdateStatusAsync(a2.Id, "CHECKED_IN");
+        var c2 = (await fx.Consultations.GetOrCreateDraftAsync(a2.Id)).Value!;
+        await fx.Consultations.FinalizeAsync(c2.Id, new SaveConsultationCommand(
+            null, "Fever", "Viral", null, null, 200m, 35m, 0m, "UNPAID", null,
+            [new PrescriptionItemDraft(null, med.Id, med.GenericName, "TABLET", "IN_CLINIC", null, null, null, null, null, 4m, 4m)]));
+
+        Assert.True((await reportSvc.GenerateInvoicePdfAsync(c2.Id, "A4")).IsSuccess);
+        var overridden = spy.LastInvoice!;
+        Assert.Equal(2, overridden.Lines.Count);
+        Assert.Equal("Medicines & Dispensing", overridden.Lines[1].Description);
+        Assert.Equal("₹35.00", overridden.Lines[1].Amount);
+        Assert.Equal("₹235.00", overridden.TotalText);
+    }
+
     [Fact]
     public async Task Backup_Restore_Rejects_Invalid_Zip_And_Restores_Valid_Archive()
     {

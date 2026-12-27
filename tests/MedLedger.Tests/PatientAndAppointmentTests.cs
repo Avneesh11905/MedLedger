@@ -189,4 +189,40 @@ public class PatientAndAppointmentTests
         await fx.Consultations.UpdatePaymentAsync(c1.Id, "PAID", "UPI");
         Assert.Empty(await fx.Patients.GetPatientsWithUnpaidConsultationsAsync());
     }
+
+    [Fact]
+    public async Task GetHistory_Excludes_Draft_Consultations_And_Orders_Newest_First()
+    {
+        using var fx = new TestFixture();
+        var p = (await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "History Patient", null, false, "FEMALE", null, "+919899999903",
+            null, null, null, null, null, null, null, null, "NONE", false))).Value!.Patient;
+
+        var t1 = DateTimeOffset.UtcNow.AddDays(-2);
+        var a1 = (await fx.Appointments.BookAsync(new BookAppointmentCommand(p.Id, t1, 15, "Old visit", null, true, true))).Value!;
+        await fx.Appointments.UpdateStatusAsync(a1.Id, "CHECKED_IN");
+        var c1 = (await fx.Consultations.GetOrCreateDraftAsync(a1.Id)).Value!;
+        await fx.Consultations.FinalizeAsync(c1.Id, new SaveConsultationCommand(null, "Old", "Cold", null, null, 200m, 0m, 0m, "PAID", "CASH", []));
+        c1.FinalizedAt = MedLedger.SharedKernel.UtcTime.FormatUtc(t1);
+        await fx.Db.SaveChangesAsync();
+
+        var t2 = DateTimeOffset.UtcNow.AddDays(-1);
+        var a2 = (await fx.Appointments.BookAsync(new BookAppointmentCommand(p.Id, t2, 15, "New visit", null, true, true))).Value!;
+        await fx.Appointments.UpdateStatusAsync(a2.Id, "CHECKED_IN");
+        var c2 = (await fx.Consultations.GetOrCreateDraftAsync(a2.Id)).Value!;
+        await fx.Consultations.FinalizeAsync(c2.Id, new SaveConsultationCommand(null, "New", "Flu", null, null, 300m, 0m, 0m, "PAID", "UPI", []));
+        c2.FinalizedAt = MedLedger.SharedKernel.UtcTime.FormatUtc(t2);
+        await fx.Db.SaveChangesAsync();
+
+        // Draft visit must NOT appear in history
+        var a3 = (await fx.Appointments.BookAsync(new BookAppointmentCommand(p.Id, DateTimeOffset.UtcNow, 15, "Draft visit", null, true, true))).Value!;
+        await fx.Appointments.UpdateStatusAsync(a3.Id, "CHECKED_IN");
+        await fx.Consultations.GetOrCreateDraftAsync(a3.Id);
+
+        var hist = await fx.Patients.GetHistoryAsync(p.Id);
+        Assert.True(hist.IsSuccess);
+        Assert.Equal(2, hist.Value!.Count);
+        Assert.Equal("Flu", hist.Value[0].DiagnosisSummary);
+        Assert.Equal("Cold", hist.Value[1].DiagnosisSummary);
+    }
 }

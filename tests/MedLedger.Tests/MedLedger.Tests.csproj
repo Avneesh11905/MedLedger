@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\MedLedger.Core\MedLedger.Core.csproj" />
+    <ProjectReference Include="..\..\src\MedLedger.Desktop\MedLedger.Desktop.csproj" />
     <ProjectReference Include="..\..\src\MedLedger.Infrastructure\MedLedger.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\MedLedger.SharedKernel\MedLedger.SharedKernel.csproj" />
   </ItemGroup>
