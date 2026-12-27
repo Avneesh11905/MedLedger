@@ -1,0 +1,330 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MedLedger.Desktop.ViewModels"
+             xmlns:conv="using:MedLedger.Desktop.Converters"
+             x:Class="MedLedger.Desktop.Views.PatientsView"
+             x:DataType="vm:PatientsViewModel">
+  <Grid RowDefinitions="Auto,Auto,*" RowSpacing="14">
+    <DockPanel Grid.Row="0">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+        <Button Classes="secondary" Content="Edit Selected" Command="{Binding StartEditPatientCommand}"/>
+        <Button Classes="secondary" Content="Archive / Restore" Command="{Binding ToggleArchiveCommand}"/>
+        <Button Classes="primary" Content="+ New Patient" Command="{Binding StartNewPatientCommand}"/>
+      </StackPanel>
+      <StackPanel>
+        <TextBlock Classes="h1" Text="Patients"/>
+        <TextBlock Classes="muted" Text="Directory, full medical profile, consultation history, and appointments"/>
+      </StackPanel>
+    </DockPanel>
+
+    <StackPanel Grid.Row="1" Spacing="8">
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <TextBox Width="300" Watermark="Search name, code, or phone..." Text="{Binding SearchQuery}"/>
+        <Button Classes="secondary" Content="Search" Command="{Binding LoadCommand}"/>
+        <CheckBox Content="Show archived" IsChecked="{Binding IncludeInactive}" VerticalAlignment="Center"/>
+        <CheckBox Content="Has unpaid" IsChecked="{Binding OnlyUnpaid}" VerticalAlignment="Center"/>
+      </StackPanel>
+    </StackPanel>
+
+    <Grid Grid.Row="2" ColumnDefinitions="2*,3*" ColumnSpacing="14">
+      <!-- Directory List -->
+      <Border Grid.Column="0" Classes="card">
+        <ListBox ItemsSource="{Binding Patients}" SelectedItem="{Binding SelectedPatient}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:PatientRow">
+              <Grid ColumnDefinitions="92,*,122" Margin="0,4">
+                <TextBlock Grid.Column="0" Text="{Binding PatientCode}" FontSize="12" FontWeight="SemiBold" Foreground="#0D9488" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" Spacing="2">
+                  <TextBlock Text="{Binding FullName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="{Binding StatusLabel}" FontSize="10" Foreground="#64748B" VerticalAlignment="Center"/>
+                    <Border IsVisible="{Binding HasUnpaid}" CornerRadius="999" Padding="6,1" Background="#FFEDD5">
+                      <TextBlock Text="UNPAID" FontSize="9" FontWeight="Bold" Foreground="#9A3412"/>
+                    </Border>
+                  </StackPanel>
+                </StackPanel>
+                <TextBlock Grid.Column="2" Text="{Binding Phone}" FontSize="12" Foreground="#475569" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Border>
+
+      <!-- Right Panel: Editor OR Full Patient Details -->
+      <Border Grid.Column="1" Classes="card">
+        <ScrollViewer>
+          <StackPanel Spacing="12">
+            <!-- Editor Mode -->
+            <StackPanel IsVisible="{Binding IsEditorOpen}" Spacing="8">
+              <TextBlock Classes="h2" Text="Patient Details"/>
+              <TextBlock Classes="label" Text="Full Name *"/>
+              <TextBox Text="{Binding FullName}"/>
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <StackPanel Grid.Column="0">
+                  <TextBlock Classes="label" Text="Phone (E.164) *"/>
+                  <TextBox Text="{Binding PhoneE164}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1">
+                  <TextBlock Classes="label" Text="Alternate Phone"/>
+                  <TextBox Text="{Binding AlternatePhone}"/>
+                </StackPanel>
+              </Grid>
+              <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
+                <StackPanel Grid.Column="0">
+                  <TextBlock Classes="label" Text="Sex *"/>
+                  <ComboBox ItemsSource="{Binding SexOptions}" SelectedItem="{Binding Sex}" HorizontalAlignment="Stretch"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1">
+                  <TextBlock Classes="label" Text="Blood Group"/>
+                  <ComboBox ItemsSource="{Binding BloodGroupOptions}" SelectedItem="{Binding BloodGroup}" PlaceholderText="Select..." HorizontalAlignment="Stretch"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                  <TextBlock Classes="label" Text="DOB or Age"/>
+                  <TextBox Text="{Binding DateOfBirthInput}" Watermark="e.g., 11/9/05 or 21" LostFocus="OnDobLostFocus"/>
+                </StackPanel>
+              </Grid>
+              <CheckBox Content="DOB is estimated" IsChecked="{Binding IsDobEstimated}"/>
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <StackPanel Grid.Column="0">
+                  <TextBlock Classes="label" Text="Email"/>
+                  <TextBox Text="{Binding Email}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1">
+                  <TextBlock Classes="label" Text="Appointment WA Channel"/>
+                  <ComboBox ItemsSource="{Binding ChannelOptions}" SelectedItem="{Binding PreferredChannel}" HorizontalAlignment="Stretch"/>
+                </StackPanel>
+              </Grid>
+              <CheckBox Content="Email opt-in (for PDF reports)" IsChecked="{Binding EmailOptIn}"/>
+              <TextBlock Classes="label" Text="Allergies"/>
+              <TextBox Text="{Binding Allergies}"/>
+              <TextBlock Classes="label" Text="Chronic Conditions"/>
+              <TextBox Text="{Binding ChronicConditions}"/>
+              <TextBlock Classes="label" Text="Address"/>
+              <TextBox Text="{Binding Address}"/>
+              <TextBlock Classes="label" Text="Medical Notes"/>
+              <TextBox Text="{Binding MedicalNotes}" AcceptsReturn="True" Height="64"/>
+              <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+                <Button Classes="primary" Content="Save Patient" Command="{Binding SavePatientCommand}"/>
+                <Button Classes="secondary" Content="Cancel" Command="{Binding CancelEditorCommand}"/>
+              </StackPanel>
+            </StackPanel>
+
+            <!-- Full Patient Details Mode -->
+            <StackPanel IsVisible="{Binding !IsEditorOpen}" Spacing="10">
+              <TextBlock IsVisible="{Binding !HasSelectedPatient}" Classes="muted"
+                         Text="Select a patient from the directory to view their full profile, medical history, consultations, and appointments."
+                         Margin="0,12"/>
+
+              <StackPanel IsVisible="{Binding HasSelectedPatient}" Spacing="10">
+                <!-- Header -->
+                <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="12,10">
+                  <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <Border CornerRadius="999" Padding="9,3" VerticalAlignment="Center"
+                              Background="#E0F2FE">
+                        <TextBlock Text="{Binding SelectedPatientDetail.BloodGroup, Converter={x:Static conv:EmptyFallbackConverter.Instance}, ConverterParameter='—'}"
+                                   FontSize="12" FontWeight="Bold" Foreground="#075985"/>
+                      </Border>
+                      <Button Classes="primary" Content="Print Full History PDF" Padding="10,5" FontSize="11"
+                              Command="{Binding PrintFullHistoryPdfCommand}"/>
+                    </StackPanel>
+                    <StackPanel Spacing="2">
+                      <TextBlock Text="{Binding SelectedPatientDetail.FullName}" FontSize="17" FontWeight="Bold" Foreground="#0F172A"/>
+                      <TextBlock FontSize="12" Foreground="#64748B">
+                        <Run Text="{Binding SelectedPatientDetail.PatientCode}"/>
+                        <Run Text=" • "/>
+                        <Run Text="{Binding SelectedPatientDetail.Sex}"/>
+                        <Run Text=" • DOB: "/>
+                        <Run Text="{Binding SelectedPatientDetail.DateOfBirth, Converter={x:Static conv:EmptyFallbackConverter.Instance}, ConverterParameter='—'}"/>
+                      </TextBlock>
+                    </StackPanel>
+                  </DockPanel>
+                </Border>
+
+                <TabControl>
+                  <!-- TAB 1: Profile & Medical History -->
+                  <TabItem Header="Profile &amp; Medical">
+                    <StackPanel Spacing="10" Margin="0,10,0,0">
+                      <Grid ColumnDefinitions="*,*" ColumnSpacing="12" RowSpacing="6">
+                        <StackPanel Grid.Column="0" Spacing="2">
+                          <TextBlock Classes="label" Text="Phone"/>
+                          <TextBlock Text="{Binding SelectedPatientDetail.PhoneE164}" FontSize="13"/>
+                          <TextBlock Classes="label" Text="Alternate Phone" Margin="0,8,0,0"/>
+                          <TextBlock Text="{Binding SelectedPatientDetail.AlternatePhone, Converter={x:Static conv:EmptyFallbackConverter.Instance}}" FontSize="13"/>
+                          <TextBlock Classes="label" Text="Email" Margin="0,8,0,0"/>
+                          <TextBlock Text="{Binding SelectedPatientDetail.Email, Converter={x:Static conv:EmptyFallbackConverter.Instance}}" FontSize="13"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="2">
+                          <TextBlock Classes="label" Text="Address"/>
+                          <TextBlock Text="{Binding SelectedPatientDetail.Address, Converter={x:Static conv:EmptyFallbackConverter.Instance}}" TextWrapping="Wrap" FontSize="13"/>
+                          <TextBlock Classes="label" Text="Emergency Contact" Margin="0,8,0,0"/>
+                          <TextBlock Text="{Binding SelectedEmergencyContactText}" FontSize="13"/>
+                          <TextBlock Classes="label" Text="Notification Consent" Margin="0,8,0,0"/>
+                          <TextBlock FontSize="12" Foreground="#475569">
+                            <Run Text="WA: "/>
+                            <Run Text="{Binding SelectedPatientDetail.PreferredChannel}"/>
+                            <Run Text=" • Email Opt-in: "/>
+                            <Run Text="{Binding SelectedPatientDetail.EmailOptIn}"/>
+                          </TextBlock>
+                        </StackPanel>
+                      </Grid>
+
+                      <Separator Margin="0,4"/>
+
+                      <Border Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="8" Padding="10,8">
+                        <StackPanel Spacing="2">
+                          <TextBlock Text="ALLERGIES" FontSize="10" FontWeight="Bold" Foreground="#991B1B"/>
+                          <TextBlock Text="{Binding SelectedPatientDetail.Allergies, Converter={x:Static conv:EmptyFallbackConverter.Instance}}" FontSize="13" Foreground="#7F1D1D" TextWrapping="Wrap"/>
+                        </StackPanel>
+                      </Border>
+
+                      <Border Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="1" CornerRadius="8" Padding="10,8">
+                        <StackPanel Spacing="2">
+                          <TextBlock Text="CHRONIC CONDITIONS" FontSize="10" FontWeight="Bold" Foreground="#92400E"/>
+                          <TextBlock Text="{Binding SelectedPatientDetail.ChronicConditions, Converter={x:Static conv:EmptyFallbackConverter.Instance}}" FontSize="13" Foreground="#78350F" TextWrapping="Wrap"/>
+                        </StackPanel>
+                      </Border>
+
+                      <StackPanel Spacing="2">
+                        <TextBlock Classes="label" Text="Medical Notes"/>
+                        <TextBlock Text="{Binding SelectedPatientDetail.MedicalNotes, Converter={x:Static conv:EmptyFallbackConverter.Instance}}" FontSize="13" TextWrapping="Wrap" Foreground="#334155"/>
+                      </StackPanel>
+                    </StackPanel>
+                  </TabItem>
+
+                  <!-- TAB 2: Full Consultation History -->
+                  <TabItem Header="Consultations">
+                    <StackPanel Spacing="10" Margin="0,10,0,0">
+                      <ItemsControl ItemsSource="{Binding SelectedHistory}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:PatientConsultationDetailVm">
+                            <Border BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,10" Background="#FFFFFF">
+                              <StackPanel Spacing="6">
+                                <DockPanel>
+                                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <Border CornerRadius="999" Padding="8,2" VerticalAlignment="Center"
+                                            Background="{Binding PaymentStatus, Converter={x:Static conv:StatusBadgeBackgroundConverter.Instance}}">
+                                      <TextBlock Text="{Binding BillingSummary}" FontSize="10" FontWeight="Bold"
+                                                 Foreground="{Binding PaymentStatus, Converter={x:Static conv:StatusBadgeForegroundConverter.Instance}}"/>
+                                    </Border>
+                                    <Button Classes="secondary" Content="Print Invoice" Padding="9,3" FontSize="11"
+                                            IsVisible="{Binding CanPrintInvoice}"
+                                            Command="{Binding $parent[UserControl].((vm:PatientsViewModel)DataContext).PrintInvoiceCommand}"
+                                            CommandParameter="{Binding}"/>
+                                    <Button Classes="secondary" Content="{Binding OpenLabel}" Padding="9,3" FontSize="11"
+                                            IsVisible="{Binding CanOpen}"
+                                            Command="{Binding $parent[UserControl].((vm:PatientsViewModel)DataContext).OpenConsultationCommand}"
+                                            CommandParameter="{Binding}"/>
+                                  </StackPanel>
+                                  <StackPanel>
+                                    <TextBlock Text="{Binding Diagnosis}" FontSize="14" FontWeight="Bold" Foreground="#0F172A"/>
+                                    <TextBlock Text="{Binding VisitDateLocal}" FontSize="11" Foreground="#64748B"/>
+                                  </StackPanel>
+                                </DockPanel>
+
+                                <TextBlock FontSize="12" Foreground="#334155" TextWrapping="Wrap">
+                                  <Run Text="Reason for visit: " FontWeight="SemiBold"/>
+                                  <Run Text="{Binding ChiefComplaint}"/>
+                                </TextBlock>
+                                <TextBlock FontSize="12" Foreground="#334155" TextWrapping="Wrap">
+                                  <Run Text="Vitals: " FontWeight="SemiBold"/>
+                                  <Run Text="{Binding VitalsText}"/>
+                                </TextBlock>
+                                <TextBlock FontSize="12" Foreground="#334155" TextWrapping="Wrap">
+                                  <Run Text="Notes: " FontWeight="SemiBold"/>
+                                  <Run Text="{Binding ClinicalNotes}"/>
+                                </TextBlock>
+                                <TextBlock FontSize="11" Foreground="#64748B">
+                                  <Run Text="Follow-up: " FontWeight="SemiBold"/>
+                                  <Run Text="{Binding FollowUpDate}"/>
+                                </TextBlock>
+
+                                <!-- Prescribed Medicines -->
+                                <StackPanel Spacing="3" Margin="0,4,0,0">
+                                  <TextBlock Text="PRESCRIPTIONS" FontSize="10" FontWeight="Bold" Foreground="#0F766E"/>
+                                  <ItemsControl ItemsSource="{Binding Prescriptions}">
+                                    <ItemsControl.ItemTemplate>
+                                      <DataTemplate x:DataType="vm:PatientPrescriptionSummary">
+                                        <Border Background="#F8FAFC" CornerRadius="4" Padding="8,5" Margin="0,2">
+                                          <Grid ColumnDefinitions="*,Auto">
+                                            <StackPanel Grid.Column="0">
+                                              <TextBlock FontSize="12" FontWeight="SemiBold">
+                                                <Run Text="{Binding MedicineName}"/>
+                                                <Run Text=" — "/>
+                                                <Run Text="{Binding QuantityText}" Foreground="#475569"/>
+                                              </TextBlock>
+                                              <TextBlock Text="{Binding DosageLine}" FontSize="11" Foreground="#64748B"/>
+                                              <TextBlock Text="{Binding Instructions}" FontSize="10" Foreground="#64748B"/>
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1" Text="{Binding SourceBadge}" FontSize="10" FontWeight="Bold" Foreground="#0F766E" VerticalAlignment="Top"/>
+                                          </Grid>
+                                        </Border>
+                                      </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                  </ItemsControl>
+                                </StackPanel>
+
+                                <!-- Addendums -->
+                                <StackPanel IsVisible="{Binding Addendums.Count}" Spacing="2" Margin="0,4,0,0">
+                                  <TextBlock Text="ADDENDUMS" FontSize="10" FontWeight="Bold" Foreground="#64748B"/>
+                                  <ItemsControl ItemsSource="{Binding Addendums}">
+                                    <ItemsControl.ItemTemplate>
+                                      <DataTemplate x:DataType="vm:PatientAddendumSummary">
+                                        <TextBlock FontSize="11" Foreground="#475569" TextWrapping="Wrap">
+                                          <Run Text="{Binding CreatedAtLocal}" FontWeight="SemiBold"/>
+                                          <Run Text=" ("/>
+                                          <Run Text="{Binding AuthorName}"/>
+                                          <Run Text="): "/>
+                                          <Run Text="{Binding NoteText}"/>
+                                        </TextBlock>
+                                      </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                  </ItemsControl>
+                                </StackPanel>
+                              </StackPanel>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <TextBlock IsVisible="{Binding !SelectedHistory.Count}" Classes="muted" Text="No finalized consultations recorded for this patient yet."/>
+                    </StackPanel>
+                  </TabItem>
+
+                  <!-- TAB 3: Previous Appointments -->
+                  <TabItem Header="Appointments">
+                    <StackPanel Spacing="8" Margin="0,10,0,0">
+                      <ItemsControl ItemsSource="{Binding SelectedAppointments}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:PatientAppointmentDetailVm">
+                            <Border BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="0,8">
+                              <Grid ColumnDefinitions="*,Auto">
+                                <StackPanel Grid.Column="0" Spacing="2">
+                                  <TextBlock Text="{Binding DateTimeLocal}" FontSize="12" FontWeight="SemiBold"/>
+                                  <TextBlock FontSize="11" Foreground="#64748B">
+                                    <Run Text="{Binding WalkInLabel}"/>
+                                    <Run Text=" • "/>
+                                    <Run Text="{Binding ChiefComplaint}"/>
+                                  </TextBlock>
+                                </StackPanel>
+                                <Border Grid.Column="1" CornerRadius="999" Padding="8,2" VerticalAlignment="Center"
+                                        Background="{Binding Status, Converter={x:Static conv:StatusBadgeBackgroundConverter.Instance}}">
+                                  <TextBlock Text="{Binding Status}" FontSize="10" FontWeight="Bold"
+                                             Foreground="{Binding Status, Converter={x:Static conv:StatusBadgeForegroundConverter.Instance}}"/>
+                                </Border>
+                              </Grid>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <TextBlock IsVisible="{Binding !SelectedAppointments.Count}" Classes="muted" Text="No appointments recorded for this patient yet."/>
+                    </StackPanel>
+                  </TabItem>
+                </TabControl>
+              </StackPanel>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

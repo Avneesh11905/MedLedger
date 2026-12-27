@@ -1,0 +1,183 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:MedLedger.Desktop.ViewModels"
+        xmlns:views="using:MedLedger.Desktop.Views"
+        xmlns:controls="using:MedLedger.Desktop.Controls"
+        x:Class="MedLedger.Desktop.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="MedLedger — Clinic CRM"
+        Icon="{Binding AppWindowIcon}"
+        Width="1280" Height="820"
+        MinWidth="1024" MinHeight="680"
+        Background="#F8FAFC"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaChromeHints="NoChrome"
+        ExtendClientAreaTitleBarHeightHint="38"
+        WindowStartupLocation="CenterScreen">
+
+  <Window.Styles>
+    <Style Selector="Button.caption">
+      <Setter Property="Width" Value="46"/>
+      <Setter Property="Height" Value="38"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="Foreground" Value="#475569"/>
+    </Style>
+    <Style Selector="Button.caption:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#E2E8F0"/>
+      <Setter Property="Foreground" Value="#0F172A"/>
+    </Style>
+    <Style Selector="Button.caption:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="#CBD5E1"/>
+    </Style>
+    <Style Selector="Button.caption.close:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#E81123"/>
+      <Setter Property="Foreground" Value="#FFFFFF"/>
+    </Style>
+    <Style Selector="Button.caption.close:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="#C42B1C"/>
+      <Setter Property="Foreground" Value="#FFFFFF"/>
+    </Style>
+  </Window.Styles>
+
+  <Window.DataTemplates>
+    <DataTemplate DataType="{x:Type vm:DashboardViewModel}">
+      <views:DashboardView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:AppointmentsViewModel}">
+      <views:AppointmentsView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:PatientsViewModel}">
+      <views:PatientsView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:ConsultationViewModel}">
+      <views:ConsultationView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:InventoryViewModel}">
+      <views:InventoryView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:AnalyticsViewModel}">
+      <views:AnalyticsView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
+      <views:SettingsView />
+    </DataTemplate>
+  </Window.DataTemplates>
+
+  <LayoutTransformControl x:Name="ZoomHost">
+    <LayoutTransformControl.LayoutTransform>
+      <ScaleTransform ScaleX="{Binding ZoomScale}" ScaleY="{Binding ZoomScale}"/>
+    </LayoutTransformControl.LayoutTransform>
+  <Grid x:Name="RootGrid" ColumnDefinitions="230,*">
+    <!-- Sidebar (extends cleanly to top edge) -->
+    <Border Grid.Column="0" Background="#0F172A" Padding="14,14,14,18">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="4,4,0,22"
+                    Background="Transparent" PointerPressed="OnTitleBarPointerPressed">
+          <Border Width="36" Height="36" CornerRadius="8" Background="#1E293B" ClipToBounds="True"
+                  IsVisible="{Binding HasClinicLogo}">
+            <Image Source="{Binding ClinicLogoBitmap}" Stretch="UniformToFill"/>
+          </Border>
+          <StackPanel VerticalAlignment="Center" Spacing="2">
+            <TextBlock Text="MedLedger" FontSize="19" FontWeight="Bold" Foreground="#FFFFFF"/>
+            <TextBlock Text="{Binding ClinicName}" FontSize="11" Foreground="#94A3B8" TextTrimming="CharacterEllipsis" MaxWidth="150"/>
+          </StackPanel>
+        </StackPanel>
+
+        <StackPanel DockPanel.Dock="Bottom" Spacing="2" Margin="4,16,0,0">
+          <TextBlock Text="Local SQLite • v1.0" FontSize="11" Foreground="#64748B"/>
+          <TextBlock Text="Zero-backend desktop" FontSize="11" Foreground="#475569"/>
+        </StackPanel>
+
+        <StackPanel Spacing="2">
+          <Button Classes="nav" Classes.active="{Binding IsDashboardActive}"
+                  Command="{Binding NavigateCommand}" CommandParameter="Dashboard" Content="Dashboard"/>
+          <Button Classes="nav" Classes.active="{Binding IsAppointmentsActive}"
+                  Command="{Binding NavigateCommand}" CommandParameter="Appointments" Content="Appointments"/>
+          <Button Classes="nav" Classes.active="{Binding IsPatientsActive}"
+                  Command="{Binding NavigateCommand}" CommandParameter="Patients" Content="Patients"/>
+          <Button Classes="nav" Classes.active="{Binding IsInventoryActive}"
+                  Command="{Binding NavigateCommand}" CommandParameter="Inventory" Content="Medicine Stock"/>
+          <Button Classes="nav" Classes.active="{Binding IsAnalyticsActive}"
+                  Command="{Binding NavigateCommand}" CommandParameter="Analytics" Content="Analytics"/>
+          <Separator Background="#1E293B" Margin="0,8"/>
+          <Button Classes="nav" Classes.active="{Binding IsSettingsActive}"
+                  Command="{Binding NavigateCommand}" CommandParameter="Settings" Content="Settings"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <!-- Main Area -->
+    <Grid Grid.Column="1" RowDefinitions="38,Auto,*">
+      <!-- Integrated Custom Title Bar -->
+      <Border Grid.Row="0" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="0,0,0,1"
+              PointerPressed="OnTitleBarPointerPressed">
+        <DockPanel LastChildFill="True">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
+                      PointerPressed="OnCaptionButtonsPointerPressed">
+            <Button Classes="caption" ToolTip.Tip="Minimize" Click="OnMinimizeClick">
+              <Path Data="M 0,5 H 10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.2" Width="10" Height="10"/>
+            </Button>
+            <Button Classes="caption" ToolTip.Tip="Maximize / Restore" Click="OnMaximizeRestoreClick">
+              <Panel Width="10" Height="10">
+                <Path x:Name="MaximizeGlyph" Data="M 0.5,0.5 H 9.5 V 9.5 H 0.5 Z"
+                      Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.2"/>
+                <Path x:Name="RestoreGlyph" Data="M 2.5,2.5 H 9.5 V 9.5 H 2.5 Z M 0.5,7.5 V 0.5 H 7.5"
+                      Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.2" IsVisible="False"/>
+              </Panel>
+            </Button>
+            <Button Classes="caption close" ToolTip.Tip="Close" Click="OnCloseClick">
+              <Path Data="M 0.5,0.5 L 9.5,9.5 M 9.5,0.5 L 0.5,9.5"
+                    Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.2" Width="10" Height="10"/>
+            </Button>
+          </StackPanel>
+
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="18,0" VerticalAlignment="Center">
+            <TextBlock Text="MedLedger" FontSize="12" FontWeight="SemiBold" Foreground="#64748B"/>
+            <TextBlock Text="/" FontSize="12" Foreground="#CBD5E1"/>
+            <TextBlock Text="{Binding ActiveSection}" FontSize="12" FontWeight="SemiBold" Foreground="#0F172A"/>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+
+      <!-- Weekly backup reminder banner -->
+      <Border Grid.Row="1" IsVisible="{Binding ShowBackupBanner}"
+              Background="#FEF9C3" BorderBrush="#FDE047" BorderThickness="0,0,0,1"
+              Padding="16,8">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+            <Button Classes="secondary" Content="Open Backup"
+                    Padding="10,4" FontSize="12"
+                    Command="{Binding NavigateCommand}" CommandParameter="Settings"/>
+            <Button Classes="secondary" Content="Dismiss"
+                    Padding="10,4" FontSize="12"
+                    Command="{Binding DismissBackupBannerCommand}"/>
+          </StackPanel>
+          <TextBlock Text="{Binding BackupBannerText}" Foreground="#854D0E" FontSize="12" VerticalAlignment="Center"/>
+        </DockPanel>
+      </Border>
+
+      <ContentControl Grid.Row="2" Content="{Binding CurrentView}" Margin="22,18"/>
+
+      <!-- Bottom-right Toast Notifications -->
+      <controls:ToastHost Grid.Row="1" Grid.RowSpan="2"
+                          DataContext="{Binding Toasts}"
+                          ZIndex="100"/>
+    </Grid>
+
+    <!-- Quick Walk-In Modal -->
+    <controls:WalkInDialog Grid.Column="0" Grid.ColumnSpan="2"
+                           DataContext="{Binding WalkInDialog}"
+                           ZIndex="180"/>
+
+    <!-- Full-window Confirmation Modal -->
+    <controls:ConfirmDialog Grid.Column="0" Grid.ColumnSpan="2"
+                            DataContext="{Binding ConfirmDialog}"
+                            ZIndex="200"/>
+  </Grid>
+  </LayoutTransformControl>
+</Window>

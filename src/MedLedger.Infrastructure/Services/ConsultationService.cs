@@ -1,0 +1,345 @@
+using System.Text.Json;
+using MedLedger.Core.Contracts;
+using MedLedger.Core.Entities;
+using MedLedger.Infrastructure.Persistence;
+using MedLedger.SharedKernel;
+using Microsoft.EntityFrameworkCore;
+
+namespace MedLedger.Infrastructure.Services;
+
+public sealed class ConsultationService(
+    MedLedgerDbContext db,
+    ISettingsService settings) : IConsultationService
+{
+    public async Task<Result<Consultation>> GetOrCreateDraftAsync(Guid appointmentId, CancellationToken ct = default)
+    {
+        var existing = await db.Consultations
+            .Include(c => c.PrescriptionItems)
+                .ThenInclude(p => p.StockTransactions)
+            .Include(c => c.Addendums)
+            .Include(c => c.Reports)
+            .FirstOrDefaultAsync(c => c.AppointmentId == appointmentId, ct);
+        if (existing is not null) return Result<Consultation>.Success(existing);
+
+        var appt = await db.Appointments.FirstOrDefaultAsync(a => a.Id == appointmentId, ct);
+        if (appt is null) return Result<Consultation>.Failure("NOT_FOUND", "Appointment not found.");
+        if (appt.Status != "CHECKED_IN")
+            return Result<Consultation>.Failure("INVALID_STATUS", "Appointment must be CHECKED_IN before starting a consultation.");
+
+        var now = UtcTime.NowUtc();
+        var draft = new Consultation
+        {
+            Id = Guid.NewGuid(),
+            AppointmentId = appointmentId,
+            PatientId = appt.PatientId,
+            Status = "DRAFT",
+            ChiefComplaint = appt.ChiefComplaint,
+            PaymentStatus = "UNPAID",
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        db.Consultations.Add(draft);
+        await db.SaveChangesAsync(ct);
+        return Result<Consultation>.Success(draft);
+    }
+
+    public async Task<Result<Consultation>> GetByIdAsync(Guid id, CancellationToken ct = default)
+    {
+        var c = await db.Consultations.AsNoTracking()
+            .Include(x => x.Patient)
+            .Include(x => x.PrescriptionItems)
+                .ThenInclude(p => p.StockTransactions)
+            .Include(x => x.Addendums)
+            .Include(x => x.Reports)
+            .FirstOrDefaultAsync(x => x.Id == id, ct);
+        return c is null ? Result<Consultation>.Failure("NOT_FOUND", "Consultation not found.") : Result<Consultation>.Success(c);
+    }
+
+    public async Task<Result<Consultation>> SaveDraftAsync(Guid id, SaveConsultationCommand cmd, CancellationToken ct = default)
+    {
+        await using var tx = await db.BeginImmediateAsync(ct);
+        var c = await db.Consultations.Include(x => x.PrescriptionItems).FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (c is null) return Result<Consultation>.Failure("NOT_FOUND", "Consultation not found.");
+        if (c.Status != "DRAFT") return Result<Consultation>.Failure("IMMUTABLE", "Cannot edit a finalized consultation. Use an addendum.");
+
+        ApplyDraftFields(c, cmd);
+        ReplaceDraftItems(c, cmd.Items);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return Result<Consultation>.Success(c);
+    }
+
+    public async Task<Result> DiscardDraftAsync(Guid id, CancellationToken ct = default)
+    {
+        var c = await db.Consultations.FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (c is null) return Result.Failure("NOT_FOUND", "Consultation not found.");
+        if (c.Status != "DRAFT") return Result.Failure("IMMUTABLE", "Cannot discard a finalized consultation.");
+        db.Consultations.Remove(c);
+        await db.SaveChangesAsync(ct);
+        return Result.Success();
+    }
+
+    public async Task<Result<FinalizeConsultationResult>> FinalizeAsync(Guid id, SaveConsultationCommand cmd, CancellationToken ct = default)
+    {
+        var currency = await settings.GetAsync(SettingsKeys.CurrencyCode, DomainConstants.DefaultCurrency, ct);
+        var deltas = new List<StockDelta>();
+
+        await using var tx = await db.BeginImmediateAsync(ct);
+        var c = await db.Consultations.Include(x => x.Appointment).Include(x => x.PrescriptionItems).FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (c is null) return Result<FinalizeConsultationResult>.Failure("NOT_FOUND", "Consultation not found.");
+        if (c.Status != "DRAFT") return Result<FinalizeConsultationResult>.Failure("IMMUTABLE", "Consultation is already finalized.");
+        if (c.Appointment?.Status != "CHECKED_IN") return Result<FinalizeConsultationResult>.Failure("INVALID_STATUS", "Parent appointment must be CHECKED_IN.");
+
+        Result<FinalizeConsultationResult> Fail(string code, string message)
+        {
+            db.ChangeTracker.Clear();
+            return Result<FinalizeConsultationResult>.Failure(code, message);
+        }
+
+        ApplyDraftFields(c, cmd);
+        ReplaceDraftItems(c, cmd.Items);
+
+        var now = UtcTime.NowUtc();
+        long autoMedChargeMinor = 0;
+
+        foreach (var item in c.PrescriptionItems)
+        {
+            if (item.DispensingSource == "EXTERNAL_PHARMACY")
+            {
+                item.QuantityDispensedMilli = 0;
+                item.StockDeducted = false;
+                item.UnitPriceSnapshotMinor = null;
+                continue;
+            }
+
+            if (item.MedicineId is null)
+                return Fail("VALIDATION", $"In-clinic item '{item.MedicineNameSnapshot}' must link to a catalog medicine.");
+
+            var med = await db.Medicines.FirstOrDefaultAsync(m => m.Id == item.MedicineId.Value, ct);
+            if (med is null || !med.IsActive)
+                return Fail("INACTIVE_MEDICINE", $"Medicine '{item.MedicineNameSnapshot}' is missing or inactive.");
+
+            if (item.UnitSnapshot != med.BaseUnit)
+                return Fail("UNIT_MISMATCH", $"Unit mismatch for '{med.GenericName}'.");
+
+            if (!ScaledMath.IsValidQuantityForUnit(med.BaseUnit, item.QuantityDispensedMilli))
+                return Fail("VALIDATION", $"Countable unit '{med.BaseUnit}' requires whole numbers.");
+
+            item.UnitPriceSnapshotMinor = med.UnitPriceMinor;
+
+            if (item.QuantityDispensedMilli == 0)
+            {
+                item.StockDeducted = false;
+                continue;
+            }
+
+            if (med.CurrentQuantityMilli < item.QuantityDispensedMilli)
+            {
+                return Fail(
+                    "INSUFFICIENT_STOCK",
+                    $"{med.GenericName} has only {ScaledMath.FormatQuantity(med.CurrentQuantityMilli, med.BaseUnit)} available (requested {ScaledMath.FormatQuantity(item.QuantityDispensedMilli, med.BaseUnit)}).");
+            }
+
+            med.CurrentQuantityMilli -= item.QuantityDispensedMilli;
+            med.UpdatedAt = now;
+            item.StockDeducted = true;
+
+            db.StockTransactions.Add(new StockTransaction
+            {
+                Id = Guid.NewGuid(),
+                MedicineId = med.Id,
+                TxType = "DISPENSED_OUT",
+                QuantityDeltaMilli = -item.QuantityDispensedMilli,
+                BalanceAfterMilli = med.CurrentQuantityMilli,
+                ReferenceConsultationId = c.Id,
+                ReferencePrescriptionItemId = item.Id,
+                CreatedAt = now
+            });
+
+            if (med.UnitPriceMinor.HasValue)
+                autoMedChargeMinor += ScaledMath.ComputeLineChargeMinor(item.QuantityDispensedMilli, med.UnitPriceMinor.Value);
+
+            deltas.Add(new StockDelta(
+                med.Id,
+                med.GenericName,
+                ScaledMath.FromMilliUnits(item.QuantityDispensedMilli),
+                ScaledMath.FromMilliUnits(med.CurrentQuantityMilli),
+                StockStatus.Compute(med.CurrentQuantityMilli, med.LowThresholdMilli, med.CriticalThresholdMilli)));
+        }
+
+        if (!cmd.MedicineCharge.HasValue && autoMedChargeMinor > 0)
+            c.MedicineChargeMinor = autoMedChargeMinor;
+
+        // Validate discount bound
+        var gross = (c.ConsultationFeeMinor ?? 0) + (c.MedicineChargeMinor ?? 0);
+        if (c.DiscountAmountMinor > gross)
+            return Fail("VALIDATION", "Discount cannot exceed total fees.");
+
+        c.CurrencyCode = currency;
+        c.Status = "FINALIZED";
+        c.FinalizedAt = now;
+        c.UpdatedAt = now;
+
+        // Optional settlement on finalize
+        var payStatus = (cmd.PaymentStatus ?? "UNPAID").ToUpperInvariant();
+        if (payStatus == "PAID")
+        {
+            var net = gross - c.DiscountAmountMinor;
+            if (net > 0 && string.IsNullOrWhiteSpace(cmd.PaymentMode))
+                return Fail("VALIDATION", "Payment mode is required when marking PAID.");
+            c.PaymentStatus = "PAID";
+            c.PaymentMode = net > 0 ? cmd.PaymentMode : null;
+            c.PaidAt = now;
+        }
+        else if (payStatus == "WAIVED")
+        {
+            c.PaymentStatus = "WAIVED";
+            c.PaymentMode = null;
+            c.PaidAt = null;
+        }
+
+        db.AuditLogs.Add(new AuditLog
+        {
+            Id = Guid.NewGuid(),
+            AuthorName = await CounterHelper.GetAuthorFallbackAsync(db, null, ct),
+            Action = "CONSULTATION_FINALIZED",
+            EntityType = "consultation",
+            EntityId = c.Id,
+            DiffJson = JsonSerializer.Serialize(new { stockDeltasCount = deltas.Count, paymentStatus = c.PaymentStatus }),
+            CreatedAt = now
+        });
+
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return Result<FinalizeConsultationResult>.Success(new FinalizeConsultationResult(c, deltas));
+    }
+
+    public async Task<Result<ConsultationAddendum>> AddAddendumAsync(Guid consultationId, string noteText, string? authorName = null, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(noteText)) return Result<ConsultationAddendum>.Failure("VALIDATION", "Addendum text is required.");
+        var c = await db.Consultations.FirstOrDefaultAsync(x => x.Id == consultationId, ct);
+        if (c is null) return Result<ConsultationAddendum>.Failure("NOT_FOUND", "Consultation not found.");
+        if (c.Status != "FINALIZED") return Result<ConsultationAddendum>.Failure("INVALID_STATUS", "Addendums apply only to finalized consultations.");
+
+        var now = UtcTime.NowUtc();
+        var author = await CounterHelper.GetAuthorFallbackAsync(db, authorName, ct);
+        var addendum = new ConsultationAddendum
+        {
+            Id = Guid.NewGuid(),
+            ConsultationId = consultationId,
+            AuthorName = author,
+            NoteText = noteText.Trim(),
+            CreatedAt = now
+        };
+        db.ConsultationAddendums.Add(addendum);
+        db.AuditLogs.Add(new AuditLog
+        {
+            Id = Guid.NewGuid(),
+            AuthorName = author,
+            Action = "ADDENDUM_ADDED",
+            EntityType = "consultation",
+            EntityId = consultationId,
+            DiffJson = JsonSerializer.Serialize(new { addendumId = addendum.Id }),
+            CreatedAt = now
+        });
+        await db.SaveChangesAsync(ct);
+        return Result<ConsultationAddendum>.Success(addendum);
+    }
+
+    public async Task<Result<Consultation>> UpdatePaymentAsync(Guid consultationId, string paymentStatus, string? paymentMode = null, string? paidAtUtc = null, decimal? consultationFee = null, decimal? medicineCharge = null, decimal? discountAmount = null, CancellationToken ct = default)
+    {
+        var c = await db.Consultations.FirstOrDefaultAsync(x => x.Id == consultationId, ct);
+        if (c is null) return Result<Consultation>.Failure("NOT_FOUND", "Consultation not found.");
+        if (c.Status != "FINALIZED") return Result<Consultation>.Failure("INVALID_STATUS", "Cannot settle payment on a DRAFT consultation.");
+
+        var oldState = new { c.ConsultationFeeMinor, c.MedicineChargeMinor, c.DiscountAmountMinor, c.PaymentStatus, c.PaymentMode };
+        if (consultationFee.HasValue) c.ConsultationFeeMinor = ScaledMath.ToMinorUnits(consultationFee.Value);
+        if (medicineCharge.HasValue) c.MedicineChargeMinor = ScaledMath.ToMinorUnits(medicineCharge.Value);
+        if (discountAmount.HasValue) c.DiscountAmountMinor = ScaledMath.ToMinorUnits(discountAmount.Value);
+
+        var gross = (c.ConsultationFeeMinor ?? 0) + (c.MedicineChargeMinor ?? 0);
+        if (c.DiscountAmountMinor < 0 || c.DiscountAmountMinor > gross)
+            return Result<Consultation>.Failure("VALIDATION", "Discount must be between 0 and total fees.");
+
+        var now = UtcTime.NowUtc();
+        var status = paymentStatus.ToUpperInvariant();
+        if (status == "PAID")
+        {
+            var net = gross - c.DiscountAmountMinor;
+            if (net > 0 && string.IsNullOrWhiteSpace(paymentMode))
+                return Result<Consultation>.Failure("VALIDATION", "Payment mode is required for non-zero PAID visits.");
+            c.PaymentStatus = "PAID";
+            c.PaymentMode = net > 0 ? paymentMode : null;
+            c.PaidAt = string.IsNullOrWhiteSpace(paidAtUtc) ? now : paidAtUtc;
+        }
+        else if (status is "UNPAID" or "WAIVED")
+        {
+            c.PaymentStatus = status;
+            c.PaymentMode = null;
+            c.PaidAt = null;
+        }
+        else return Result<Consultation>.Failure("VALIDATION", "Invalid payment status.");
+
+        c.UpdatedAt = now;
+        db.AuditLogs.Add(new AuditLog
+        {
+            Id = Guid.NewGuid(),
+            AuthorName = await CounterHelper.GetAuthorFallbackAsync(db, null, ct),
+            Action = "BILLING_ADJUSTED",
+            EntityType = "consultation",
+            EntityId = c.Id,
+            DiffJson = JsonSerializer.Serialize(new { before = oldState, after = new { c.ConsultationFeeMinor, c.MedicineChargeMinor, c.DiscountAmountMinor, c.PaymentStatus, c.PaymentMode } }),
+            CreatedAt = now
+        });
+        await db.SaveChangesAsync(ct);
+        return Result<Consultation>.Success(c);
+    }
+
+    private static void ApplyDraftFields(Consultation c, SaveConsultationCommand cmd)
+    {
+        c.VitalsJson = cmd.VitalsJson;
+        c.ChiefComplaint = cmd.ChiefComplaint?.Trim();
+        c.DiagnosisSummary = cmd.DiagnosisSummary?.Trim();
+        c.ClinicalNotes = cmd.ClinicalNotes?.Trim();
+        c.TreatmentsJson = cmd.TreatmentsJson;
+        c.FollowUpDate = cmd.FollowUpDate;
+        c.ConsultationFeeMinor = cmd.ConsultationFee.HasValue ? ScaledMath.ToMinorUnits(cmd.ConsultationFee.Value) : null;
+        c.MedicineChargeMinor = cmd.MedicineCharge.HasValue ? ScaledMath.ToMinorUnits(cmd.MedicineCharge.Value) : null;
+        c.DiscountAmountMinor = ScaledMath.ToMinorUnits(Math.Max(0, cmd.DiscountAmount));
+        c.UpdatedAt = UtcTime.NowUtc();
+    }
+
+    private void ReplaceDraftItems(Consultation c, IReadOnlyList<PrescriptionItemDraft> drafts)
+    {
+        if (c.PrescriptionItems.Count > 0)
+            db.PrescriptionItems.RemoveRange(c.PrescriptionItems);
+        c.PrescriptionItems.Clear();
+
+        var now = UtcTime.NowUtc();
+        foreach (var d in drafts)
+        {
+            var prescMilli = ScaledMath.ToMilliUnits(d.QuantityPrescribed);
+            var dispMilli = d.DispensingSource == "EXTERNAL_PHARMACY" ? 0 : ScaledMath.ToMilliUnits(d.QuantityDispensed);
+            var item = new PrescriptionItem
+            {
+                Id = Guid.NewGuid(),
+                ConsultationId = c.Id,
+                MedicineId = d.MedicineId,
+                MedicineNameSnapshot = d.MedicineName.Trim(),
+                UnitSnapshot = d.Unit.ToUpperInvariant(),
+                DispensingSource = d.DispensingSource,
+                Dosage = d.Dosage?.Trim(),
+                Frequency = d.Frequency?.Trim(),
+                Route = d.Route?.Trim(),
+                Duration = d.Duration?.Trim(),
+                Instructions = d.Instructions?.Trim(),
+                QuantityPrescribedMilli = prescMilli,
+                QuantityDispensedMilli = dispMilli,
+                StockDeducted = false,
+                CreatedAt = now
+            };
+            c.PrescriptionItems.Add(item);
+            db.PrescriptionItems.Add(item);
+        }
+    }
+}

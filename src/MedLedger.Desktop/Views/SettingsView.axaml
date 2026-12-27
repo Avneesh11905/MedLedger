@@ -1,0 +1,201 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MedLedger.Desktop.ViewModels"
+             xmlns:ent="using:MedLedger.Core.Entities"
+             xmlns:conv="using:MedLedger.Desktop.Converters"
+             x:Class="MedLedger.Desktop.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+  <ScrollViewer>
+    <StackPanel Spacing="14">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Classes="primary" Content="Save All Settings" Command="{Binding SaveSettingsCommand}"/>
+        <StackPanel>
+          <TextBlock Classes="h1" Text="Settings"/>
+          <TextBlock Classes="muted" Text="Clinic profile, Email/WhatsApp adapters, outbox inspector, and local backup"/>
+        </StackPanel>
+      </DockPanel>
+
+      <TabControl>
+        <!-- Profile -->
+        <TabItem Header="Clinic Profile &amp; Doctor">
+          <Border Classes="card" Margin="0,12,0,0">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="label" Text="Clinic Logo (shown on PDF reports)"/>
+              <StackPanel Orientation="Horizontal" Spacing="12">
+                <Border Width="72" Height="72" CornerRadius="8" Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" ClipToBounds="True">
+                  <Panel>
+                    <Image Source="{Binding ClinicLogoPreview}" Stretch="Uniform" IsVisible="{Binding HasClinicLogo}"/>
+                    <TextBlock Text="No Logo" FontSize="11" Foreground="#94A3B8" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasClinicLogo}"/>
+                  </Panel>
+                </Border>
+                <StackPanel VerticalAlignment="Center" Spacing="6">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Classes="secondary" Content="Upload Logo..." Command="{Binding UploadClinicLogoCommand}"/>
+                    <Button Classes="danger" Content="Remove" IsVisible="{Binding HasClinicLogo}" Command="{Binding RemoveClinicLogoCommand}"/>
+                  </StackPanel>
+                  <TextBlock Classes="muted" Text="PNG, JPG, or WebP. Automatically saved into your clinic assets folder."/>
+                </StackPanel>
+              </StackPanel>
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                <StackPanel Grid.Column="0"><TextBlock Classes="label" Text="Clinic Name"/><TextBox Text="{Binding ClinicName}"/></StackPanel>
+                <StackPanel Grid.Column="1"><TextBlock Classes="label" Text="Clinic Phone"/><TextBox Text="{Binding ClinicPhone}"/></StackPanel>
+              </Grid>
+              <TextBlock Classes="label" Text="Clinic Address"/>
+              <TextBox Text="{Binding ClinicAddress}"/>
+              <Grid ColumnDefinitions="*,*,*">
+                <StackPanel Grid.Column="0"><TextBlock Classes="label" Text="Clinic Reg No"/><TextBox Text="{Binding ClinicRegNo}"/></StackPanel>
+                <StackPanel Grid.Column="1"><TextBlock Classes="label" Text="Default Currency"/><TextBox Text="{Binding CurrencyCode}"/></StackPanel>
+                <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Default Appt Duration (min)"/><TextBox Text="{Binding DefaultDuration}"/></StackPanel>
+              </Grid>
+              <Separator Margin="0,6"/>
+              <Grid ColumnDefinitions="*,*">
+                <StackPanel Grid.Column="0"><TextBlock Classes="label" Text="Doctor Name"/><TextBox Text="{Binding DoctorName}"/></StackPanel>
+                <StackPanel Grid.Column="1"><TextBlock Classes="label" Text="Qualification"/><TextBox Text="{Binding DoctorQualification}"/></StackPanel>
+              </Grid>
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                <StackPanel Grid.Column="0"><TextBlock Classes="label" Text="Doctor Reg No"/><TextBox Text="{Binding DoctorRegNo}"/></StackPanel>
+                <StackPanel Grid.Column="1"><TextBlock Classes="label" Text="Doctor Phone"/><TextBox Text="{Binding DoctorPhone}"/></StackPanel>
+              </Grid>
+              <Separator Margin="0,6"/>
+              <TextBlock Classes="h2" Text="Default Consultation Fee &amp; Treatments"/>
+              <TextBlock Classes="muted" Text="Set your standard consultation fee and any fixed-price clinic treatments (e.g., Ayurveda therapies, dressing, ECG)."/>
+              <StackPanel Width="240" HorizontalAlignment="Left">
+                <TextBlock Classes="label" Text="Default Consultation Fee"/>
+                <NumericUpDown Value="{Binding DefaultConsultationFee, Converter={x:Static conv:SafeDecimalConverter.Instance}}" Minimum="0" FormatString="N2"/>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBox Width="280" Watermark="Treatment name (e.g., Abhyanga, Shirodhara)..." Text="{Binding NewTreatmentName}"/>
+                <NumericUpDown Width="130" Value="{Binding NewTreatmentFee, Converter={x:Static conv:SafeDecimalConverter.Instance}}" Minimum="0" FormatString="N2"/>
+                <Button Classes="secondary" Content="+ Add Treatment" Command="{Binding AddTreatmentCommand}"/>
+              </StackPanel>
+              <ItemsControl ItemsSource="{Binding Treatments}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ClinicTreatmentItem">
+                    <Border BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="0,6">
+                      <Grid ColumnDefinitions="*,120,Auto" ColumnSpacing="10">
+                        <TextBlock Grid.Column="0" Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Fee, StringFormat='Fee: {0:N2}'}" FontSize="12" Foreground="#0F766E" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                        <Button Grid.Column="2" Classes="danger" Content="Remove" Padding="8,3" FontSize="11"
+                                Command="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).RemoveTreatmentCommand}"
+                                CommandParameter="{Binding}"/>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock IsVisible="{Binding !Treatments.Count}" Classes="muted" Text="No treatments added yet."/>
+            </StackPanel>
+          </Border>
+        </TabItem>
+
+        <!-- Messaging -->
+        <TabItem Header="Email &amp; WhatsApp">
+          <StackPanel Spacing="12" Margin="0,12,0,0">
+            <Border Classes="card">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="h2" Text="Email Provider (SMTP / Resend)"/>
+                <Grid ColumnDefinitions="*,2*,100">
+                  <StackPanel Grid.Column="0"><TextBlock Classes="label" Text="email_provider_mode"/><ComboBox ItemsSource="{Binding EmailModes}" SelectedItem="{Binding EmailProviderMode}" HorizontalAlignment="Stretch"/></StackPanel>
+                  <StackPanel Grid.Column="1"><TextBlock Classes="label" Text="smtp_host"/><TextBox Text="{Binding SmtpHost}"/></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="smtp_port"/><TextBox Text="{Binding SmtpPort}"/></StackPanel>
+                </Grid>
+                <CheckBox Content="smtp_secure (TLS / SSL)" IsChecked="{Binding SmtpSecure}"/>
+                <Grid ColumnDefinitions="*,*">
+                  <StackPanel Grid.Column="0"><TextBlock Classes="label" Text="smtp_username"/><TextBox Text="{Binding SmtpUsername}"/></StackPanel>
+                  <StackPanel Grid.Column="1"><TextBlock Classes="label" Text="smtp_password (encrypted at rest)"/><TextBox Text="{Binding SmtpPassword}" PasswordChar="•"/></StackPanel>
+                </Grid>
+                <Grid ColumnDefinitions="*,*">
+                  <StackPanel Grid.Column="0"><TextBlock Classes="label" Text="smtp_from_name"/><TextBox Text="{Binding SmtpFromName}"/></StackPanel>
+                  <StackPanel Grid.Column="1"><TextBlock Classes="label" Text="smtp_from_address"/><TextBox Text="{Binding SmtpFromAddress}"/></StackPanel>
+                </Grid>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBox Width="240" Watermark="Test recipient email..." Text="{Binding TestEmailTo}"/>
+                  <Button Classes="secondary" Content="Send Test Email" Command="{Binding SendTestEmailCommand}"/>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="h2" Text="WhatsApp Provider (Patient Alerts Only)"/>
+                <Grid ColumnDefinitions="*,*,100">
+                  <StackPanel Grid.Column="0"><TextBlock Classes="label" Text="wa_provider_mode"/><ComboBox ItemsSource="{Binding WaModes}" SelectedItem="{Binding WaProviderMode}" HorizontalAlignment="Stretch"/></StackPanel>
+                  <StackPanel Grid.Column="1"><TextBlock Classes="label" Text="wa_phone_number_id"/><TextBox Text="{Binding WaPhoneNumberId}"/></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="wa_api_version"/><TextBox Text="{Binding WaApiVersion}"/></StackPanel>
+                </Grid>
+                <TextBlock Classes="label" Text="wa_access_token (encrypted at rest, optional Meta Cloud API)"/>
+                <TextBox Text="{Binding WaAccessToken}" PasswordChar="•"/>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <TextBox Width="240" Watermark="+9198..." Text="{Binding TestWaTo}"/>
+                  <Button Classes="secondary" Content="Send Test WhatsApp" Command="{Binding SendTestWhatsAppCommand}"/>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </TabItem>
+
+        <!-- Outbox -->
+        <TabItem Header="Outbox &amp; Logs">
+          <Border Classes="card" Margin="0,12,0,0">
+            <StackPanel Spacing="10">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Classes="secondary" Content="Refresh Outbox" Command="{Binding LoadOutboxCommand}"/>
+                <Button Classes="secondary" Content="Open Logs Folder" Command="{Binding OpenLogsFolderCommand}"/>
+              </StackPanel>
+              <ItemsControl ItemsSource="{Binding OutboxItems}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="ent:NotificationOutbox">
+                    <Border BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="0,8">
+                      <Grid ColumnDefinitions="90,140,*,Auto,Auto">
+                        <TextBlock Grid.Column="0" Text="{Binding Channel}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="{Binding TemplateCode}" FontSize="11" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="2" Text="{Binding RecipientAddress}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        <Border Grid.Column="3" CornerRadius="999" Padding="8,2" VerticalAlignment="Center"
+                                Background="{Binding Status, Converter={x:Static conv:StatusBadgeBackgroundConverter.Instance}}">
+                          <TextBlock Text="{Binding Status}" FontSize="10" FontWeight="Bold"
+                                     Foreground="{Binding Status, Converter={x:Static conv:StatusBadgeForegroundConverter.Instance}}"/>
+                        </Border>
+                        <Button Grid.Column="4" Classes="secondary" Content="Retry" Padding="8,3" FontSize="11"
+                                Command="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).RetryOutboxItemCommand}"
+                                CommandParameter="{Binding}"/>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock IsVisible="{Binding !OutboxItems.Count}" Classes="muted" Text="Outbox is empty."/>
+            </StackPanel>
+          </Border>
+        </TabItem>
+
+        <!-- Backup -->
+        <TabItem Header="Backup &amp; Restore">
+          <Border Classes="card" Margin="0,12,0,0">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="h2" Text="Local Data Backup (.zip)"/>
+              <TextBlock Classes="muted" Text="{Binding DataFolderPath, StringFormat='Data folder: {0}'}"/>
+              <TextBlock Classes="muted" Text="{Binding LastBackupText, StringFormat='Last backup: {0}'}"/>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Classes="secondary" Content="Open Data Folder" Command="{Binding OpenDataFolderCommand}"/>
+              </StackPanel>
+              <Separator/>
+              <TextBlock Classes="label" Text="Destination Backup .zip Path"/>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBox Width="440" Text="{Binding BackupPath}"/>
+                <Button Classes="secondary" Content="Choose Folder..." Command="{Binding BrowseBackupFolderCommand}"/>
+                <Button Classes="secondary" Content="Save As..." Command="{Binding BrowseBackupSaveFileCommand}"/>
+                <Button Classes="primary" Content="Backup Now (.zip)" Command="{Binding CreateBackupCommand}"/>
+              </StackPanel>
+              <TextBlock Classes="label" Text="Restore from Backup .zip Path"/>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBox Width="440" Text="{Binding RestorePath}"/>
+                <Button Classes="secondary" Content="Browse .zip..." Command="{Binding BrowseRestoreFileCommand}"/>
+                <Button Classes="danger" Content="Restore Backup" Command="{Binding RestoreBackupCommand}"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </TabItem>
+      </TabControl>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

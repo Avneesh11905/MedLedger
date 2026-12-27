@@ -1,0 +1,354 @@
+using System.Collections.ObjectModel;
+using System.Text.Json;
+using Avalonia.Media.Imaging;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using MedLedger.Core.Contracts;
+using MedLedger.Core.Entities;
+using MedLedger.Core.Ports;
+using MedLedger.Desktop.Helpers;
+using MedLedger.SharedKernel;
+
+namespace MedLedger.Desktop.ViewModels;
+
+public sealed record ClinicTreatmentItem(string Name, decimal Fee)
+{
+    public override string ToString() => Name == "None" ? "None" : $"{Name} ({Fee:N2})";
+}
+
+public partial class SettingsViewModel : ViewModelBase
+{
+    private readonly ISettingsService _settings;
+    private readonly IOutboxService _outbox;
+    private readonly IBackupService _backup;
+    private readonly IAppPaths _paths;
+    private readonly IFileDialogService _dialogs;
+
+    // Clinic Profile & Doctor
+    [ObservableProperty] private string _clinicName = "";
+    [ObservableProperty] private string _clinicAddress = "";
+    [ObservableProperty] private string _clinicPhone = "";
+    [ObservableProperty] private string _clinicRegNo = "";
+    [ObservableProperty] private string _clinicLogoPath = "";
+    [ObservableProperty] private Bitmap? _clinicLogoPreview;
+    [ObservableProperty] private string _doctorName = "";
+    [ObservableProperty] private string _doctorQualification = "";
+    [ObservableProperty] private string _doctorRegNo = "";
+    [ObservableProperty] private string _doctorPhone = "";
+    [ObservableProperty] private string _currencyCode = "INR";
+    [ObservableProperty] private string _defaultDuration = "15";
+    [ObservableProperty] private decimal _defaultConsultationFee;
+
+    // Treatments catalog editor
+    [ObservableProperty] private string _newTreatmentName = "";
+    [ObservableProperty] private decimal _newTreatmentFee;
+    public ObservableCollection<ClinicTreatmentItem> Treatments { get; } = [];
+    public bool HasClinicLogo => ClinicLogoPreview != null;
+
+    // Email & WhatsApp
+    [ObservableProperty] private string _emailProviderMode = "MOCK_LOG";
+    [ObservableProperty] private string _smtpHost = "smtp.resend.com";
+    [ObservableProperty] private string _smtpPort = "465";
+    [ObservableProperty] private bool _smtpSecure = true;
+    [ObservableProperty] private string _smtpUsername = "resend";
+    [ObservableProperty] private string _smtpPassword = "";
+    [ObservableProperty] private string _smtpFromName = "MedLedger Clinic";
+    [ObservableProperty] private string _smtpFromAddress = "";
+    [ObservableProperty] private string _testEmailTo = "";
+
+    [ObservableProperty] private string _waProviderMode = "WA_ME_LINK";
+    [ObservableProperty] private string _waPhoneNumberId = "";
+    [ObservableProperty] private string _waAccessToken = "";
+    [ObservableProperty] private string _waApiVersion = "v21.0";
+    [ObservableProperty] private string _testWaTo = "+91";
+
+    // Backup
+    [ObservableProperty] private string _backupPath = "";
+    [ObservableProperty] private string _restorePath = "";
+    [ObservableProperty] private string _lastBackupText = "Never";
+    [ObservableProperty] private string _dataFolderPath = "";
+
+    public string[] EmailModes { get; } = ["MOCK_LOG", "SMTP", "DISABLED"];
+    public string[] WaModes { get; } = ["WA_ME_LINK", "META_CLOUD_API", "MOCK_LOG", "DISABLED"];
+    public ObservableCollection<NotificationOutbox> OutboxItems { get; } = [];
+
+    public event Func<Task>? SettingsChanged;
+
+    public SettingsViewModel(ISettingsService settings, IOutboxService outbox, IBackupService backup, IAppPaths paths, IFileDialogService dialogs)
+    {
+        _settings = settings;
+        _outbox = outbox;
+        _backup = backup;
+        _paths = paths;
+        _dialogs = dialogs;
+        DataFolderPath = paths.RootDirectory;
+        BackupPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), $"MedLedger_Backup_{DateTime.Now:yyyyMMdd_HHmm}.zip");
+    }
+
+    [RelayCommand]
+    public async Task LoadAsync()
+    {
+        var all = await _settings.GetAllAsync();
+        string Get(string k, string def = "") => all.TryGetValue(k, out var v) ? v : def;
+
+        ClinicName = Get(SettingsKeys.ClinicName, "MedLedger Clinic");
+        ClinicAddress = Get(SettingsKeys.ClinicAddress);
+        ClinicPhone = Get(SettingsKeys.ClinicPhone);
+        ClinicRegNo = Get(SettingsKeys.ClinicRegNo);
+        ClinicLogoPath = Get(SettingsKeys.ClinicLogoPath);
+        LoadLogoPreview();
+        DoctorName = Get(SettingsKeys.DoctorName);
+        DoctorQualification = Get(SettingsKeys.DoctorQualification);
+        DoctorRegNo = Get(SettingsKeys.DoctorRegNo);
+        DoctorPhone = Get(SettingsKeys.DoctorPhone);
+        CurrencyCode = Get(SettingsKeys.CurrencyCode, "INR");
+        DefaultDuration = Get(SettingsKeys.DefaultAppointmentDuration, "15");
+        DefaultConsultationFee = decimal.TryParse(Get(SettingsKeys.DefaultConsultationFee, "0"), out var dcf) ? dcf : 0m;
+
+        Treatments.Clear();
+        var rawTreatments = Get(SettingsKeys.TreatmentsCatalogJson, "");
+        if (!string.IsNullOrWhiteSpace(rawTreatments))
+        {
+            try
+            {
+                var items = JsonSerializer.Deserialize<List<ClinicTreatmentItem>>(rawTreatments);
+                if (items != null)
+                {
+                    foreach (var t in items) Treatments.Add(t);
+                }
+            }
+            catch { }
+        }
+
+        EmailProviderMode = Get(SettingsKeys.EmailProviderMode, "MOCK_LOG");
+        SmtpHost = Get(SettingsKeys.SmtpHost, "smtp.resend.com");
+        SmtpPort = Get(SettingsKeys.SmtpPort, "465");
+        SmtpSecure = !string.Equals(Get(SettingsKeys.SmtpSecure, "true"), "false", StringComparison.OrdinalIgnoreCase);
+        SmtpUsername = Get(SettingsKeys.SmtpUsername, "resend");
+        SmtpPassword = Get(SettingsKeys.SmtpPassword);
+        SmtpFromName = Get(SettingsKeys.SmtpFromName, "MedLedger Clinic");
+        SmtpFromAddress = Get(SettingsKeys.SmtpFromAddress);
+
+        WaProviderMode = Get(SettingsKeys.WaProviderMode, "WA_ME_LINK");
+        WaPhoneNumberId = Get(SettingsKeys.WaPhoneNumberId);
+        WaAccessToken = Get(SettingsKeys.WaAccessToken);
+        WaApiVersion = Get(SettingsKeys.WaApiVersion, "v21.0");
+
+        var last = Get(SettingsKeys.LastBackupAt);
+        LastBackupText = string.IsNullOrWhiteSpace(last) ? "Never" : last;
+
+        await LoadOutboxAsync();
+    }
+
+    [RelayCommand]
+    public async Task LoadOutboxAsync()
+    {
+        OutboxItems.Clear();
+        var page = await _outbox.GetOutboxAsync(null, null, 1, 100);
+        foreach (var item in page.Items) OutboxItems.Add(item);
+    }
+
+    private void LoadLogoPreview()
+    {
+        ClinicLogoPreview?.Dispose();
+        ClinicLogoPreview = null;
+
+        if (!string.IsNullOrWhiteSpace(ClinicLogoPath))
+        {
+            var abs = Path.IsPathRooted(ClinicLogoPath) ? ClinicLogoPath : _paths.ResolveRelative(ClinicLogoPath);
+            if (File.Exists(abs))
+            {
+                try
+                {
+                    using var stream = File.OpenRead(abs);
+                    ClinicLogoPreview = new Bitmap(stream);
+                }
+                catch { }
+            }
+        }
+        OnPropertyChanged(nameof(HasClinicLogo));
+    }
+
+    [RelayCommand]
+    public async Task UploadClinicLogoAsync()
+    {
+        var src = await _dialogs.PickOpenFileAsync("Select Clinic Logo", "Image Files", "*.png", "*.jpg", "*.jpeg", "*.webp");
+        if (string.IsNullOrWhiteSpace(src) || !File.Exists(src)) return;
+
+        var ext = Path.GetExtension(src).ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(ext)) ext = ".png";
+        Directory.CreateDirectory(_paths.AssetsDirectory);
+
+        var fileName = $"clinic-logo{ext}";
+        var destAbs = Path.Combine(_paths.AssetsDirectory, fileName);
+        File.Copy(src, destAbs, overwrite: true);
+
+        ClinicLogoPath = $"assets/{fileName}";
+        await _settings.SaveAsync(new Dictionary<string, string>
+        {
+            [SettingsKeys.ClinicLogoPath] = ClinicLogoPath
+        });
+        LoadLogoPreview();
+        SetInfo("Clinic logo uploaded & saved.");
+        if (SettingsChanged != null) await SettingsChanged();
+    }
+
+    [RelayCommand]
+    public async Task RemoveClinicLogoAsync()
+    {
+        ClinicLogoPath = "";
+        await _settings.SaveAsync(new Dictionary<string, string>
+        {
+            [SettingsKeys.ClinicLogoPath] = ""
+        });
+        LoadLogoPreview();
+        SetInfo("Clinic logo removed.");
+        if (SettingsChanged != null) await SettingsChanged();
+    }
+
+    [RelayCommand]
+    public async Task AddTreatmentAsync()
+    {
+        if (string.IsNullOrWhiteSpace(NewTreatmentName)) return;
+        var added = new ClinicTreatmentItem(NewTreatmentName.Trim(), Math.Max(0, NewTreatmentFee));
+        Treatments.Add(added);
+        NewTreatmentName = "";
+        NewTreatmentFee = 0;
+        await SaveTreatmentsAsync($"Added & saved treatment: {added.Name}.");
+    }
+
+    [RelayCommand]
+    public async Task RemoveTreatmentAsync(ClinicTreatmentItem item)
+    {
+        Treatments.Remove(item);
+        await SaveTreatmentsAsync($"Removed & saved treatment: {item.Name}.");
+    }
+
+    private async Task SaveTreatmentsAsync(string statusMessage)
+    {
+        await _settings.SaveAsync(new Dictionary<string, string>
+        {
+            [SettingsKeys.TreatmentsCatalogJson] = JsonSerializer.Serialize(Treatments.ToList())
+        });
+        SetInfo(statusMessage);
+    }
+
+    [RelayCommand]
+    public async Task SaveSettingsAsync()
+    {
+        await _settings.SaveAsync(new Dictionary<string, string>
+        {
+            [SettingsKeys.ClinicName] = ClinicName.Trim(),
+            [SettingsKeys.ClinicAddress] = ClinicAddress.Trim(),
+            [SettingsKeys.ClinicPhone] = ClinicPhone.Trim(),
+            [SettingsKeys.ClinicRegNo] = ClinicRegNo.Trim(),
+            [SettingsKeys.DoctorName] = DoctorName.Trim(),
+            [SettingsKeys.DoctorQualification] = DoctorQualification.Trim(),
+            [SettingsKeys.DoctorRegNo] = DoctorRegNo.Trim(),
+            [SettingsKeys.DoctorPhone] = DoctorPhone.Trim(),
+            [SettingsKeys.CurrencyCode] = string.IsNullOrWhiteSpace(CurrencyCode) ? "INR" : CurrencyCode.Trim().ToUpperInvariant(),
+            [SettingsKeys.DefaultAppointmentDuration] = string.IsNullOrWhiteSpace(DefaultDuration) ? "15" : DefaultDuration.Trim(),
+            [SettingsKeys.DefaultConsultationFee] = DefaultConsultationFee.ToString("0.00"),
+            [SettingsKeys.TreatmentsCatalogJson] = JsonSerializer.Serialize(Treatments.ToList()),
+
+            [SettingsKeys.EmailProviderMode] = EmailProviderMode,
+            [SettingsKeys.SmtpHost] = SmtpHost.Trim(),
+            [SettingsKeys.SmtpPort] = SmtpPort.Trim(),
+            [SettingsKeys.SmtpSecure] = SmtpSecure ? "true" : "false",
+            [SettingsKeys.SmtpUsername] = SmtpUsername.Trim(),
+            [SettingsKeys.SmtpPassword] = SmtpPassword,
+            [SettingsKeys.SmtpFromName] = SmtpFromName.Trim(),
+            [SettingsKeys.SmtpFromAddress] = SmtpFromAddress.Trim(),
+
+            [SettingsKeys.WaProviderMode] = WaProviderMode,
+            [SettingsKeys.WaPhoneNumberId] = WaPhoneNumberId.Trim(),
+            [SettingsKeys.WaAccessToken] = WaAccessToken,
+            [SettingsKeys.WaApiVersion] = WaApiVersion.Trim()
+        });
+
+        SetInfo("Settings saved (secrets encrypted via OS protector).");
+        if (SettingsChanged != null) await SettingsChanged();
+    }
+
+    [RelayCommand]
+    public async Task SendTestEmailAsync()
+    {
+        if (string.IsNullOrWhiteSpace(TestEmailTo)) { SetError("Enter a test email address."); return; }
+        var res = await _settings.SendTestEmailAsync(TestEmailTo.Trim());
+        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
+        SetInfo($"Test email sent ({EmailProviderMode}).");
+    }
+
+    [RelayCommand]
+    public async Task SendTestWhatsAppAsync()
+    {
+        if (string.IsNullOrWhiteSpace(TestWaTo)) { SetError("Enter a test phone number in E.164 format."); return; }
+        var res = await _settings.SendTestWhatsAppAsync(TestWaTo.Trim());
+        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
+        if (!string.IsNullOrWhiteSpace(res.Value)) DesktopShell.OpenUrlOrFile(res.Value);
+        SetInfo($"Test WhatsApp dispatched ({WaProviderMode}).");
+    }
+
+    [RelayCommand]
+    public async Task RetryOutboxItemAsync(NotificationOutbox item)
+    {
+        var res = await _outbox.RetryOutboxAsync(item.Id);
+        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
+        SetInfo($"Retried outbox item {item.TemplateCode}.");
+        await LoadOutboxAsync();
+    }
+
+    [RelayCommand]
+    public async Task BrowseBackupFolderAsync()
+    {
+        var folder = await _dialogs.PickFolderAsync("Choose Backup Folder");
+        if (!string.IsNullOrWhiteSpace(folder))
+            BackupPath = Path.Combine(folder, $"MedLedger_Backup_{DateTime.Now:yyyyMMdd_HHmm}.zip");
+    }
+
+    [RelayCommand]
+    public async Task BrowseBackupSaveFileAsync()
+    {
+        var file = await _dialogs.PickSaveFileAsync("Save Backup Archive", $"MedLedger_Backup_{DateTime.Now:yyyyMMdd_HHmm}.zip", "zip", "ZIP Archives", "*.zip");
+        if (!string.IsNullOrWhiteSpace(file)) BackupPath = file;
+    }
+
+    [RelayCommand]
+    public async Task BrowseRestoreFileAsync()
+    {
+        var file = await _dialogs.PickOpenFileAsync("Select Backup Archive to Restore", "ZIP Archives", "*.zip");
+        if (!string.IsNullOrWhiteSpace(file)) RestorePath = file;
+    }
+
+    [RelayCommand]
+    public async Task CreateBackupAsync()
+    {
+        if (string.IsNullOrWhiteSpace(BackupPath)) { SetError("Specify a destination .zip path."); return; }
+        var res = await _backup.CreateBackupZipAsync(BackupPath.Trim());
+        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
+        SetInfo($"Backup created at {res.Value}");
+        await LoadAsync();
+        if (SettingsChanged != null) await SettingsChanged();
+    }
+
+    [RelayCommand]
+    public async Task RestoreBackupAsync()
+    {
+        if (string.IsNullOrWhiteSpace(RestorePath)) { SetError("Specify a .zip backup path to restore."); return; }
+        var ok = await ConfirmAsync(
+            "Restore Backup?",
+            $"Replace current data with '{Path.GetFileName(RestorePath.Trim())}'? A safety backup of your current database will be created first.",
+            confirmLabel: "Restore Backup",
+            cancelLabel: "Cancel");
+        if (!ok) return;
+        var res = await _backup.RestoreBackupZipAsync(RestorePath.Trim());
+        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
+        SetInfo("Backup restored! Please restart MedLedger to reload fresh data.");
+    }
+
+    [RelayCommand]
+    public void OpenDataFolder() => DesktopShell.OpenUrlOrFile(_paths.RootDirectory);
+
+    [RelayCommand]
+    public void OpenLogsFolder() => DesktopShell.OpenUrlOrFile(_paths.LogsDirectory);
+}

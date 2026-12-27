@@ -1,0 +1,192 @@
+using MedLedger.Core.Contracts;
+using Microsoft.EntityFrameworkCore;
+using Xunit;
+
+namespace MedLedger.Tests;
+
+public class PatientAndAppointmentTests
+{
+    [Fact]
+    public async Task Patient_Create_Generates_Sequence_Code_And_Warns_Duplicate()
+    {
+        using var fx = new TestFixture();
+
+        var r1 = await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "Asha Nair", "1990-05-10", false, "FEMALE", "O+", "+919876543210",
+            null, "asha@example.com", null, null, null, null, null, null, "WHATSAPP", true));
+        Assert.True(r1.IsSuccess);
+        Assert.Equal("PAT-000001", r1.Value!.Patient.PatientCode);
+        Assert.False(r1.Value.DuplicateWarning);
+        Assert.NotNull(r1.Value.Patient.WhatsappConsentAt);
+        Assert.NotNull(r1.Value.Patient.EmailConsentAt);
+
+        var r2 = await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "Asha Nair", "1990-05-10", false, "FEMALE", null, "+919876543210",
+            null, null, null, null, null, null, null, null, "WHATSAPP", false));
+        Assert.True(r2.IsSuccess);
+        Assert.Equal("PAT-000002", r2.Value!.Patient.PatientCode);
+        Assert.True(r2.Value.DuplicateWarning);
+    }
+
+    [Fact]
+    public async Task Patient_Validation_Rejects_Invalid_Inputs()
+    {
+        using var fx = new TestFixture();
+
+        Assert.False((await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "", null, false, "FEMALE", null, "+919800000010",
+            null, null, null, null, null, null, null, null, "NONE", false))).IsSuccess);
+
+        Assert.False((await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "Valid Name", null, false, "UNKNOWN", null, "+919800000010",
+            null, null, null, null, null, null, null, null, "NONE", false))).IsSuccess);
+
+        Assert.False((await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "Valid Name", null, false, "FEMALE", null, "+919800000010",
+            null, null, null, null, null, null, null, null, "SMS", false))).IsSuccess);
+
+        // Email opt-in requires email
+        Assert.False((await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "Valid Name", null, false, "FEMALE", null, "+919800000010",
+            null, null, null, null, null, null, null, null, "NONE", true))).IsSuccess);
+    }
+
+    [Fact]
+    public async Task Patient_Update_Archive_Restore_And_Search_Work()
+    {
+        using var fx = new TestFixture();
+        var p1 = (await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "Kavya Menon", "1992-04-12", false, "FEMALE", "A+", "+919811111111",
+            null, "kavya@example.com", "Old Addr", null, null, "Penicillin", null, null, "WHATSAPP", true))).Value!.Patient;
+        await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "Arjun Singh", null, false, "MALE", null, "+919822222222",
+            null, null, null, null, null, null, null, null, "NONE", false));
+
+        var upd = await fx.Patients.UpdateAsync(p1.Id, new PatientUpsertCommand(
+            "Kavya Menon", "1992-04-12", false, "FEMALE", "A+", "+919811111111",
+            null, null, "New Addr", "Parent", "+919800000099", "Penicillin", "Asthma", null, "NONE", false));
+        Assert.True(upd.IsSuccess);
+        Assert.Null(upd.Value!.WhatsappConsentAt);
+        Assert.Null(upd.Value.EmailConsentAt);
+        Assert.Equal("New Addr", upd.Value.Address);
+
+        Assert.True((await fx.Patients.SetActiveAsync(p1.Id, false)).IsSuccess);
+        var activeOnly = await fx.Patients.SearchAsync("Kavya", includeInactive: false);
+        Assert.Empty(activeOnly.Items);
+        var withInactive = await fx.Patients.SearchAsync("Kavya", includeInactive: true);
+        Assert.Single(withInactive.Items);
+
+        Assert.True((await fx.Patients.SetActiveAsync(p1.Id, true)).IsSuccess);
+        var actions = await fx.Db.AuditLogs.Select(a => a.Action).ToListAsync();
+        Assert.Contains("PATIENT_ARCHIVED", actions);
+        Assert.Contains("PATIENT_RESTORED", actions);
+    }
+
+    [Fact]
+    public async Task Appointment_Overlap_Prevented_And_Reschedule_Supersedes_LinkReady()
+    {
+        using var fx = new TestFixture();
+        var p = (await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "Rohan Das", null, false, "MALE", null, "+919800000001",
+            null, null, null, null, null, null, null, null, "WHATSAPP", false))).Value!.Patient;
+
+        var start = new DateTimeOffset(DateTime.UtcNow.Date.AddHours(10), TimeSpan.Zero);
+        var b1 = await fx.Appointments.BookAsync(new BookAppointmentCommand(p.Id, start, 30, "Fever", null, false, false));
+        Assert.True(b1.IsSuccess);
+
+        var overlap = await fx.Appointments.BookAsync(new BookAppointmentCommand(p.Id, start.AddMinutes(15), 15, "Check", null, false, false));
+        Assert.False(overlap.IsSuccess);
+
+        var overridden = await fx.Appointments.BookAsync(new BookAppointmentCommand(p.Id, start.AddMinutes(15), 15, "Urgent", null, true, true));
+        Assert.True(overridden.IsSuccess);
+
+        var resched = await fx.Appointments.RescheduleAsync(b1.Value!.Id, start.AddHours(2), start.AddHours(2).AddMinutes(30));
+        Assert.True(resched.IsSuccess);
+        Assert.Equal(2, resched.Value!.Version);
+
+        var outboxRows = await fx.Db.NotificationOutbox.OrderBy(o => o.CreatedAt).ToListAsync();
+        Assert.Contains(outboxRows, r => r.Status == "SUPERSEDED" && r.TemplateCode == "APPT_BOOKED");
+        Assert.Contains(outboxRows, r => r.Status == "LINK_READY" && r.TemplateCode == "APPT_RESCHEDULED");
+    }
+
+    [Fact]
+    public async Task Appointment_Status_Transitions_And_Todays_Reminders_Work()
+    {
+        using var fx = new TestFixture();
+        var p = (await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "Sana Khan", null, false, "FEMALE", null, "+919833333333",
+            null, null, null, null, null, null, null, null, "WHATSAPP", false))).Value!.Patient;
+
+        var todayLocal = DateOnly.FromDateTime(DateTime.Now);
+        var appt = (await fx.Appointments.BookAsync(new BookAppointmentCommand(p.Id, DateTimeOffset.UtcNow, 15, "Checkup", null, false, false))).Value!;
+
+        var reminders = await fx.Appointments.GetTodaysRemindersAsync();
+        Assert.Single(reminders);
+        var linkRes = await fx.Appointments.OpenPatientWhatsAppLinkAsync(reminders[0].Id);
+        Assert.True(linkRes.IsSuccess);
+        Assert.StartsWith("https://wa.me/919833333333", linkRes.Value);
+
+        // Confirm enqueues APPT_CONFIRMED
+        Assert.True((await fx.Appointments.UpdateStatusAsync(appt.Id, "CONFIRMED")).IsSuccess);
+        var sched = await fx.Appointments.GetScheduleAsync(todayLocal);
+        Assert.Single(sched);
+        Assert.Single(await fx.Appointments.GetByPatientAsync(p.Id));
+
+        // Transition to NO_SHOW; further transitions disallowed
+        Assert.True((await fx.Appointments.UpdateStatusAsync(appt.Id, "NO_SHOW")).IsSuccess);
+        Assert.False((await fx.Appointments.UpdateStatusAsync(appt.Id, "CHECKED_IN")).IsSuccess);
+        Assert.False((await fx.Appointments.RescheduleAsync(appt.Id, DateTimeOffset.UtcNow.AddHours(1), DateTimeOffset.UtcNow.AddHours(2))).IsSuccess);
+    }
+
+    [Fact]
+    public async Task CheckedIn_Cancelled_AutoDiscards_Draft_Consultation()
+    {
+        using var fx = new TestFixture();
+        var p = (await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "Meera Rao", null, false, "FEMALE", null, "+919800000002",
+            null, null, null, null, null, null, null, null, "NONE", false))).Value!.Patient;
+
+        var start = new DateTimeOffset(DateTime.UtcNow.Date.AddHours(11), TimeSpan.Zero);
+        var appt = (await fx.Appointments.BookAsync(new BookAppointmentCommand(p.Id, start, 15, "Cough", null, false, false))).Value!;
+        Assert.True((await fx.Appointments.UpdateStatusAsync(appt.Id, "CHECKED_IN")).IsSuccess);
+
+        var draft = await fx.Consultations.GetOrCreateDraftAsync(appt.Id);
+        Assert.True(draft.IsSuccess);
+
+        var cancel = await fx.Appointments.UpdateStatusAsync(appt.Id, "CANCELLED");
+        Assert.True(cancel.IsSuccess);
+
+        var reload = await fx.Consultations.GetByIdAsync(draft.Value!.Id);
+        Assert.False(reload.IsSuccess);
+    }
+
+    [Fact]
+    public async Task GetPatientsWithUnpaidConsultations_Returns_Only_Patients_With_Finalized_Unpaid()
+    {
+        using var fx = new TestFixture();
+        var unpaidPatient = (await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "Unpaid One", null, false, "MALE", null, "+919899999901",
+            null, null, null, null, null, null, null, null, "NONE", false))).Value!.Patient;
+        var paidPatient = (await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "Paid One", null, false, "FEMALE", null, "+919899999902",
+            null, null, null, null, null, null, null, null, "NONE", false))).Value!.Patient;
+
+        var a1 = (await fx.Appointments.BookAsync(new BookAppointmentCommand(unpaidPatient.Id, DateTimeOffset.UtcNow, 15, "Fever", null, true, true))).Value!;
+        await fx.Appointments.UpdateStatusAsync(a1.Id, "CHECKED_IN");
+        var c1 = (await fx.Consultations.GetOrCreateDraftAsync(a1.Id)).Value!;
+        await fx.Consultations.FinalizeAsync(c1.Id, new SaveConsultationCommand(null, "Fever", "Viral", null, null, 300m, 0m, 0m, "UNPAID", null, []));
+
+        var a2 = (await fx.Appointments.BookAsync(new BookAppointmentCommand(paidPatient.Id, DateTimeOffset.UtcNow, 15, "Check", null, true, true))).Value!;
+        await fx.Appointments.UpdateStatusAsync(a2.Id, "CHECKED_IN");
+        var c2 = (await fx.Consultations.GetOrCreateDraftAsync(a2.Id)).Value!;
+        await fx.Consultations.FinalizeAsync(c2.Id, new SaveConsultationCommand(null, "Check", "Ok", null, null, 300m, 0m, 0m, "PAID", "CASH", []));
+
+        var unpaid = await fx.Patients.GetPatientsWithUnpaidConsultationsAsync();
+        Assert.Contains(unpaidPatient.Id, unpaid);
+        Assert.DoesNotContain(paidPatient.Id, unpaid);
+
+        // Settling removes patient from unpaid set
+        await fx.Consultations.UpdatePaymentAsync(c1.Id, "PAID", "UPI");
+        Assert.Empty(await fx.Patients.GetPatientsWithUnpaidConsultationsAsync());
+    }
+}

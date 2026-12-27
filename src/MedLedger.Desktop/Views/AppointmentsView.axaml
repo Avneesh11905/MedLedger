@@ -1,0 +1,162 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MedLedger.Desktop.ViewModels"
+             xmlns:conv="using:MedLedger.Desktop.Converters"
+             x:Class="MedLedger.Desktop.Views.AppointmentsView"
+             x:DataType="vm:AppointmentsViewModel">
+  <UserControl.Styles>
+    <Style Selector="Button.overdue-action">
+      <Setter Property="Background" Value="#FFEDD5"/>
+      <Setter Property="Foreground" Value="#9A3412"/>
+      <Setter Property="BorderBrush" Value="#FDBA74"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+  </UserControl.Styles>
+  <Grid RowDefinitions="Auto,Auto,*" RowSpacing="14">
+    <DockPanel Grid.Row="0">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+        <CalendarDatePicker SelectedDate="{Binding SelectedDate}" Width="150"/>
+        <Button Classes="secondary" Content="Refresh" Command="{Binding LoadCommand}"/>
+        <Button Classes="secondary" Content="+ Walk-In" Command="{Binding StartWalkInCommand}"/>
+        <Button Classes="primary" Content="+ Book Appointment" Command="{Binding OpenBookModalCommand}"/>
+      </StackPanel>
+      <StackPanel>
+        <TextBlock Classes="h1" Text="Appointments"/>
+        <TextBlock Classes="muted" Text="Daily schedule and 1-click WhatsApp (wa.me) patient reminders"/>
+      </StackPanel>
+    </DockPanel>
+
+    <StackPanel Grid.Row="1" Spacing="8">
+      <!-- Inline Book Panel -->
+      <Border IsVisible="{Binding IsBookOpen}" Classes="card" BorderBrush="#0D9488">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="h2" Text="Book Appointment"/>
+          <Grid ColumnDefinitions="2*,150,Auto,130,2*" ColumnSpacing="10">
+            <StackPanel Grid.Column="0">
+              <TextBlock Classes="label" Text="Patient *"/>
+              <ComboBox ItemsSource="{Binding PatientOptions}" SelectedItem="{Binding SelectedPatientOption}" HorizontalAlignment="Stretch"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1">
+              <TextBlock Classes="label" Text="Date *"/>
+              <CalendarDatePicker SelectedDate="{Binding BookingDate}" HorizontalAlignment="Stretch" Watermark="Pick date..."/>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+              <TextBlock Classes="label" Text="Start Time"/>
+              <TimePicker SelectedTime="{Binding StartTime}" MinuteIncrement="5" ClockIdentifier="12HourClock"/>
+            </StackPanel>
+            <StackPanel Grid.Column="3">
+              <TextBlock Classes="label" Text="Duration (m)"/>
+              <NumericUpDown Value="{Binding DurationMinutes, Converter={x:Static conv:SafeIntConverter.Instance}, ConverterParameter=15}" Minimum="5" Maximum="180" Increment="5"/>
+            </StackPanel>
+            <StackPanel Grid.Column="4">
+              <TextBlock Classes="label" Text="Reason for Visit"/>
+              <TextBox Text="{Binding ChiefComplaint}" Watermark="e.g., Fever, Follow-up"/>
+            </StackPanel>
+          </Grid>
+          <StackPanel Orientation="Horizontal" Spacing="16">
+            <CheckBox Content="Walk-in visit" IsChecked="{Binding IsWalkIn}"/>
+            <CheckBox Content="Allow overlap override" IsChecked="{Binding AllowOverlapOverride}"/>
+            <Button Classes="primary" Content="Save Booking" Command="{Binding BookCommand}"/>
+            <Button Classes="secondary" Content="Cancel" Command="{Binding CloseBookModalCommand}"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+
+    <Grid Grid.Row="2" ColumnDefinitions="3*,2*" Margin="-8,0">
+      <!-- Schedule -->
+      <Border Grid.Column="0" Classes="card" Margin="8,0">
+        <ScrollViewer>
+          <StackPanel Spacing="10">
+            <TextBlock Classes="h2" Text="Day Schedule"/>
+            <ItemsControl ItemsSource="{Binding Schedule}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:AppointmentRow">
+                  <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,10">
+                    <StackPanel Spacing="10">
+                      <Grid ColumnDefinitions="110,*,Auto" ColumnSpacing="10">
+                        <TextBlock Grid.Column="0" Text="{Binding TimeRange}" FontSize="13" FontWeight="Bold" Foreground="#0F172A" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" Spacing="2">
+                          <TextBlock Text="{Binding PatientName}" FontSize="14" FontWeight="SemiBold" Foreground="#0F172A"/>
+                          <TextBlock Text="{Binding ChiefComplaint}" FontSize="12" Foreground="#64748B"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                          <Border CornerRadius="999" Padding="9,3"
+                                  IsVisible="{Binding IsOverdue}"
+                                  Background="#FFEDD5" BorderBrush="#FDBA74" BorderThickness="1">
+                            <TextBlock Text="{Binding OverdueLabel}" FontSize="10" FontWeight="Bold" Foreground="#9A3412"/>
+                          </Border>
+                          <Border CornerRadius="999" Padding="10,3"
+                                  Background="{Binding Status, Converter={x:Static conv:StatusBadgeBackgroundConverter.Instance}}">
+                            <TextBlock Text="{Binding Status}" FontSize="11" FontWeight="Bold"
+                                       Foreground="{Binding Status, Converter={x:Static conv:StatusBadgeForegroundConverter.Instance}}"/>
+                          </Border>
+                        </StackPanel>
+                      </Grid>
+
+                      <DockPanel IsVisible="{Binding HasAnyAction}">
+                        <!-- Primary action separated on the right -->
+                        <Button DockPanel.Dock="Right" Classes="primary" Content="{Binding ConsultButtonLabel}"
+                                IsVisible="{Binding CanOpenConsult}"
+                                Padding="16,7" FontSize="12"
+                                Command="{Binding $parent[UserControl].((vm:AppointmentsViewModel)DataContext).OpenConsultationCommand}" CommandParameter="{Binding}"/>
+
+                        <!-- Status controls comfortably spaced on the left -->
+                        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsVisible="{Binding HasLeftActions}">
+                          <Button Classes="secondary" Content="Confirm" Padding="12,6" FontSize="12"
+                                  IsVisible="{Binding CanConfirm}"
+                                  Command="{Binding $parent[UserControl].((vm:AppointmentsViewModel)DataContext).ConfirmCommand}" CommandParameter="{Binding}"/>
+                          <Button Classes="secondary" Content="Check In" Padding="12,6" FontSize="12"
+                                  IsVisible="{Binding CanCheckIn}"
+                                  Command="{Binding $parent[UserControl].((vm:AppointmentsViewModel)DataContext).CheckInCommand}" CommandParameter="{Binding}"/>
+                          <Border Width="1" Background="#CBD5E1" Margin="4,4" IsVisible="{Binding ShowDivider}"/>
+                          <Button Classes="secondary" Classes.overdue-action="{Binding IsOverdue}" Content="No Show" Padding="12,6" FontSize="12"
+                                  IsVisible="{Binding CanNoShow}"
+                                  Command="{Binding $parent[UserControl].((vm:AppointmentsViewModel)DataContext).NoShowCommand}" CommandParameter="{Binding}"/>
+                          <Button Classes="danger" Content="Cancel" Padding="12,6" FontSize="12"
+                                  IsVisible="{Binding CanCancel}"
+                                  Command="{Binding $parent[UserControl].((vm:AppointmentsViewModel)DataContext).CancelCommand}" CommandParameter="{Binding}"/>
+                        </StackPanel>
+                      </DockPanel>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock IsVisible="{Binding !Schedule.Count}" Classes="muted" Text="No appointments on this date."/>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+
+      <!-- Today's WhatsApp Reminders Queue -->
+      <Border Grid.Column="1" Classes="card" Margin="8,0">
+        <ScrollViewer>
+          <StackPanel Spacing="10">
+            <StackPanel>
+              <TextBlock Classes="h2" Text="Today's Reminders"/>
+              <TextBlock Classes="muted" Text="Patient WhatsApp links ready to send (no doctor alerts in v1)"/>
+            </StackPanel>
+            <ItemsControl ItemsSource="{Binding Reminders}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ReminderRow">
+                  <Border BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="0,9">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Grid.Column="0" Spacing="2">
+                        <TextBlock Text="{Binding Recipient}" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding Summary}" FontSize="11" Foreground="#64748B"/>
+                      </StackPanel>
+                      <Button Grid.Column="1" Classes="primary" Content="Open wa.me" Padding="10,5" FontSize="11"
+                              Command="{Binding $parent[UserControl].((vm:AppointmentsViewModel)DataContext).SendWhatsAppReminderCommand}"
+                              CommandParameter="{Binding}"/>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock IsVisible="{Binding !Reminders.Count}" Classes="muted" Text="No pending WhatsApp reminders."/>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

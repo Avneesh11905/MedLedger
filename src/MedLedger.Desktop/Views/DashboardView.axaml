@@ -1,0 +1,139 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MedLedger.Desktop.ViewModels"
+             xmlns:conv="using:MedLedger.Desktop.Converters"
+             x:Class="MedLedger.Desktop.Views.DashboardView"
+             x:DataType="vm:DashboardViewModel">
+  <ScrollViewer>
+    <StackPanel Spacing="18">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+          <Button Classes="primary" Content="+ Walk-In" Command="{Binding StartWalkInCommand}"/>
+          <Button Classes="secondary" Content="Appointments" Command="{Binding GoToSectionCommand}" CommandParameter="Appointments"/>
+          <Button Classes="secondary" Content="Medicine Stock" Command="{Binding GoToSectionCommand}" CommandParameter="Inventory"/>
+          <Button Classes="secondary" Content="Refresh" Command="{Binding LoadCommand}"/>
+        </StackPanel>
+        <StackPanel>
+          <TextBlock Classes="h1" Text="Dashboard"/>
+          <TextBlock Classes="muted" Text="{Binding TodayLabel}"/>
+        </StackPanel>
+      </DockPanel>
+
+      <!-- KPI Cards -->
+      <UniformGrid Columns="5" Margin="-6,0">
+        <Border Classes="kpi" Margin="6,0">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="muted" Text="Today's Appts"/>
+            <TextBlock Text="{Binding TodaysApptCount}" FontSize="26" FontWeight="Bold" Foreground="#0F172A"/>
+          </StackPanel>
+        </Border>
+        <Border Classes="kpi" Margin="6,0">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="muted" Text="Checked In"/>
+            <TextBlock Text="{Binding CheckedInCount}" FontSize="26" FontWeight="Bold" Foreground="#166534"/>
+          </StackPanel>
+        </Border>
+        <Border Classes="kpi" Margin="6,0">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="muted" Text="Low Stock"/>
+            <TextBlock Text="{Binding LowStockCount}" FontSize="26" FontWeight="Bold" Foreground="#854D0E"/>
+          </StackPanel>
+        </Border>
+        <Border Classes="kpi" Margin="6,0">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="muted" Text="Critical"/>
+            <TextBlock Text="{Binding CriticalCount}" FontSize="26" FontWeight="Bold" Foreground="#9A3412"/>
+          </StackPanel>
+        </Border>
+        <Border Classes="kpi" Margin="6,0">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="muted" Text="Out of Stock"/>
+            <TextBlock Text="{Binding OutOfStockCount}" FontSize="26" FontWeight="Bold" Foreground="#991B1B"/>
+          </StackPanel>
+        </Border>
+      </UniformGrid>
+
+      <!-- Two Column Main Panels -->
+      <Grid ColumnDefinitions="3*,2*" Margin="-8,0">
+        <!-- Today's Queue -->
+        <Border Grid.Column="0" Classes="card" Margin="8,0">
+          <StackPanel Spacing="12">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Right" Classes="muted" VerticalAlignment="Center"
+                         Text="{Binding PendingRemindersCount, StringFormat='WA Reminders Pending: {0}'}"/>
+              <TextBlock Classes="h2" Text="Today's Queue"/>
+            </DockPanel>
+
+            <ItemsControl ItemsSource="{Binding Queue}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:DashboardQueueRow">
+                  <Border BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="0,10">
+                    <Grid ColumnDefinitions="64,*,Auto,Auto">
+                      <TextBlock Grid.Column="0" Text="{Binding TimeLabel}" FontWeight="SemiBold" Foreground="#334155" VerticalAlignment="Center"/>
+                      <StackPanel Grid.Column="1" Spacing="2">
+                        <TextBlock Text="{Binding PatientName}" FontWeight="SemiBold" Foreground="#0F172A"/>
+                        <TextBlock Text="{Binding ChiefComplaint}" FontSize="12" Foreground="#64748B"/>
+                      </StackPanel>
+                      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="8,0" VerticalAlignment="Center">
+                        <Border CornerRadius="999" Padding="8,3"
+                                IsVisible="{Binding IsOverdue}"
+                                Background="#FFEDD5" BorderBrush="#FDBA74" BorderThickness="1">
+                          <TextBlock Text="{Binding OverdueLabel}" FontSize="10" FontWeight="Bold" Foreground="#9A3412"/>
+                        </Border>
+                        <Border CornerRadius="999" Padding="9,3"
+                                Background="{Binding Status, Converter={x:Static conv:StatusBadgeBackgroundConverter.Instance}}">
+                          <TextBlock Text="{Binding Status}" FontSize="11" FontWeight="SemiBold"
+                                     Foreground="{Binding Status, Converter={x:Static conv:StatusBadgeForegroundConverter.Instance}}"/>
+                        </Border>
+                      </StackPanel>
+                      <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <Button Classes="secondary" Content="{Binding ActionLabel}" Padding="10,4" FontSize="12"
+                                IsVisible="{Binding CanOpenConsult}"
+                                Command="{Binding $parent[UserControl].((vm:DashboardViewModel)DataContext).OpenConsultationCommand}"
+                                CommandParameter="{Binding}"/>
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock IsVisible="{Binding !Queue.Count}" Classes="muted"
+                       Text="No appointments scheduled for today. Go to Appointments to book one." Margin="0,8"/>
+          </StackPanel>
+        </Border>
+
+        <!-- Stock Attention (Visual Badges Only in v1) -->
+        <Border Grid.Column="1" Classes="card" Margin="8,0">
+          <StackPanel Spacing="12">
+            <StackPanel>
+              <TextBlock Classes="h2" Text="Stock Badges"/>
+              <TextBlock Classes="muted" Text="Live in-app thresholds (no email alerts in v1)"/>
+            </StackPanel>
+
+            <ItemsControl ItemsSource="{Binding StockAttention}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:DashboardStockRow">
+                  <Border BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="0,9">
+                    <Grid ColumnDefinitions="*,Auto,Auto">
+                      <TextBlock Grid.Column="0" Text="{Binding Name}" FontWeight="Medium" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Text="{Binding BalanceText}" FontSize="12" Foreground="#475569" Margin="8,0" VerticalAlignment="Center"/>
+                      <Border Grid.Column="2" CornerRadius="999" Padding="8,2" VerticalAlignment="Center"
+                              Background="{Binding Status, Converter={x:Static conv:StatusBadgeBackgroundConverter.Instance}}">
+                        <TextBlock Text="{Binding DisplayStatus}" FontSize="10" FontWeight="Bold"
+                                   Foreground="{Binding Status, Converter={x:Static conv:StatusBadgeForegroundConverter.Instance}}"/>
+                      </Border>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <TextBlock IsVisible="{Binding !StockAttention.Count}" Classes="muted"
+                       Text="All active medicines are IN STOCK." Margin="0,8"/>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

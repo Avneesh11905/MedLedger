@@ -1,0 +1,506 @@
+using System.Collections.ObjectModel;
+using System.Text.Json;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using MedLedger.Core.Contracts;
+using MedLedger.Core.Entities;
+using MedLedger.Core.Ports;
+using MedLedger.Desktop.Helpers;
+using MedLedger.SharedKernel;
+
+namespace MedLedger.Desktop.ViewModels;
+
+public sealed record PatientRow(Guid Id, string PatientCode, string FullName, string Phone, string Sex, string? DateOfBirth, string PreferredChannel, bool IsActive, string StatusLabel, bool HasUnpaid = false);
+
+public sealed record PatientPrescriptionSummary(string MedicineName, string DosageLine, string SourceBadge, string QuantityText, string Instructions);
+public sealed record PatientAddendumSummary(string AuthorName, string CreatedAtLocal, string NoteText);
+public sealed record PatientConsultationDetailVm(
+    string VisitDateLocal,
+    string Diagnosis,
+    string ChiefComplaint,
+    string VitalsText,
+    string ClinicalNotes,
+    string FollowUpDate,
+    string BillingSummary,
+    string PaymentStatus,
+    IReadOnlyList<PatientPrescriptionSummary> Prescriptions,
+    IReadOnlyList<PatientAddendumSummary> Addendums,
+    Guid? AppointmentId = null,
+    Guid? ConsultationId = null)
+{
+    public bool CanOpen => AppointmentId.HasValue;
+    public bool CanPrintInvoice => ConsultationId.HasValue;
+    public bool IsUnpaid => string.Equals(PaymentStatus, "UNPAID", StringComparison.OrdinalIgnoreCase);
+    public string OpenLabel => IsUnpaid ? "Settle →" : "Open →";
+}
+
+public sealed record PatientAppointmentDetailVm(
+    string DateTimeLocal,
+    string Status,
+    string ChiefComplaint,
+    string WalkInLabel,
+    string Notes);
+
+public partial class PatientsViewModel : ViewModelBase
+{
+    private readonly IPatientService _patients;
+    private readonly IAppointmentService _appointments;
+    private readonly ISettingsService _settings;
+    private readonly IReportPdfService _reports;
+    private readonly IPdfGenerator _pdfGenerator;
+    private readonly IFileDialogService _dialogs;
+    private readonly IAppPaths _paths;
+
+    [ObservableProperty] private string _searchQuery = "";
+    [ObservableProperty] private bool _includeInactive;
+    [ObservableProperty] private bool _onlyUnpaid;
+    [ObservableProperty] private PatientRow? _selectedPatient;
+
+    public event Func<Guid, Task>? OpenConsultationRequested;
+
+    partial void OnOnlyUnpaidChanged(bool value) => _ = LoadAsync();
+    partial void OnIncludeInactiveChanged(bool value) => _ = LoadAsync();
+    [ObservableProperty] private Patient? _selectedPatientDetail;
+    public string SelectedEmergencyContactText
+    {
+        get
+        {
+            var combined = $"{SelectedPatientDetail?.EmergencyContactName} {SelectedPatientDetail?.EmergencyContactPhone}".Trim();
+            return string.IsNullOrWhiteSpace(combined) ? "None" : combined;
+        }
+    }
+    partial void OnSelectedPatientDetailChanged(Patient? value) => OnPropertyChanged(nameof(SelectedEmergencyContactText));
+    [ObservableProperty] private bool _hasSelectedPatient;
+    [ObservableProperty] private bool _isEditorOpen;
+    [ObservableProperty] private bool _isEditing;
+    [ObservableProperty] private Guid? _editingPatientId;
+
+    // Editor fields
+    [ObservableProperty] private string _fullName = "";
+    [ObservableProperty] private string _dateOfBirthInput = "";
+    [ObservableProperty] private bool _isDobEstimated;
+    [ObservableProperty] private string _sex = "FEMALE";
+    [ObservableProperty] private string _bloodGroup = "";
+    [ObservableProperty] private string _phoneE164 = "+91";
+    [ObservableProperty] private string _alternatePhone = "";
+    [ObservableProperty] private string _email = "";
+    [ObservableProperty] private string _address = "";
+    [ObservableProperty] private string _emergencyContactName = "";
+    [ObservableProperty] private string _emergencyContactPhone = "";
+    [ObservableProperty] private string _allergies = "";
+    [ObservableProperty] private string _chronicConditions = "";
+    [ObservableProperty] private string _medicalNotes = "";
+    [ObservableProperty] private string _preferredChannel = "WHATSAPP";
+    [ObservableProperty] private bool _emailOptIn;
+
+    public string[] SexOptions { get; } = DomainConstants.ValidSexValues;
+    public string[] ChannelOptions { get; } = DomainConstants.ValidPreferredChannels;
+    public string[] BloodGroupOptions { get; } = ["", "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
+
+    public ObservableCollection<PatientRow> Patients { get; } = [];
+    public ObservableCollection<PatientConsultationDetailVm> SelectedHistory { get; } = [];
+    public ObservableCollection<PatientAppointmentDetailVm> SelectedAppointments { get; } = [];
+
+    public PatientsViewModel(IPatientService patients, IAppointmentService appointments, ISettingsService settings, IReportPdfService reports, IPdfGenerator pdfGenerator, IFileDialogService dialogs, IAppPaths paths)
+    {
+        _patients = patients;
+        _appointments = appointments;
+        _settings = settings;
+        _reports = reports;
+        _pdfGenerator = pdfGenerator;
+        _dialogs = dialogs;
+        _paths = paths;
+    }
+
+    [RelayCommand]
+    public async Task LoadAsync()
+    {
+        IsBusy = true;
+        try
+        {
+            var prevId = SelectedPatient?.Id;
+            var page = await _patients.SearchAsync(SearchQuery, 1, 200, IncludeInactive);
+            var unpaidIds = await _patients.GetPatientsWithUnpaidConsultationsAsync();
+            Patients.Clear();
+            foreach (var p in page.Items)
+            {
+                var hasUnpaid = unpaidIds.Contains(p.Id);
+                if (OnlyUnpaid && !hasUnpaid) continue;
+                Patients.Add(new PatientRow(
+                    p.Id, p.PatientCode, p.FullName, p.PhoneE164, p.Sex, p.DateOfBirth,
+                    p.PreferredChannel, p.IsActive, p.IsActive ? "ACTIVE" : "ARCHIVED", hasUnpaid));
+            }
+
+            if (prevId.HasValue)
+                SelectedPatient = Patients.FirstOrDefault(x => x.Id == prevId.Value);
+        }
+        catch (Exception ex)
+        {
+            SetError($"Failed to load patients: {ex.Message}");
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    partial void OnSelectedPatientChanged(PatientRow? value)
+    {
+        HasSelectedPatient = value != null;
+        if (value != null)
+        {
+            IsEditorOpen = false;
+            _ = LoadDetailsAsync(value.Id);
+        }
+        else
+        {
+            SelectedPatientDetail = null;
+            SelectedHistory.Clear();
+            SelectedAppointments.Clear();
+        }
+    }
+
+    private async Task LoadDetailsAsync(Guid patientId)
+    {
+        SelectedHistory.Clear();
+        SelectedAppointments.Clear();
+
+        var detailRes = await _patients.GetByIdAsync(patientId);
+        SelectedPatientDetail = detailRes.IsSuccess ? detailRes.Value : null;
+
+        var histRes = await _patients.GetHistoryAsync(patientId);
+        if (histRes.IsSuccess)
+        {
+            foreach (var c in histRes.Value!)
+            {
+                var dateLocal = FormatVisitDateWithAge(c.FinalizedAt, SelectedPatientDetail?.DateOfBirth, SelectedPatientDetail?.IsDobEstimated ?? false);
+
+                var cur = c.CurrencyCode ?? "INR";
+                var netMinor = (c.ConsultationFeeMinor ?? 0) + (c.MedicineChargeMinor ?? 0) - c.DiscountAmountMinor;
+                var billing = $"{ScaledMath.FormatMoney(netMinor, cur)} ({c.PaymentStatus}{(string.IsNullOrWhiteSpace(c.PaymentMode) ? "" : " • " + c.PaymentMode)})";
+
+                var rxList = c.PrescriptionItems.Select(i => new PatientPrescriptionSummary(
+                    i.MedicineNameSnapshot,
+                    string.Join(" • ", new[] { i.Dosage, i.Frequency, i.Route, i.Duration }.Where(s => !string.IsNullOrWhiteSpace(s))),
+                    i.DispensingSource == "EXTERNAL_PHARMACY" ? "EXTERNAL" : "IN CLINIC",
+                    ScaledMath.FormatQuantity(i.QuantityPrescribedMilli, i.UnitSnapshot),
+                    string.IsNullOrWhiteSpace(i.Instructions) ? "—" : i.Instructions)).ToList();
+
+                var addList = c.Addendums.OrderBy(a => a.CreatedAt).Select(a => new PatientAddendumSummary(
+                    a.AuthorName,
+                    TimeZoneInfo.ConvertTime(UtcTime.ParseUtc(a.CreatedAt), TimeZoneInfo.Local).ToString("dd MMM yyyy, hh:mm tt"),
+                    a.NoteText)).ToList();
+
+                SelectedHistory.Add(new PatientConsultationDetailVm(
+                    dateLocal,
+                    string.IsNullOrWhiteSpace(c.DiagnosisSummary) ? "—" : c.DiagnosisSummary,
+                    string.IsNullOrWhiteSpace(c.ChiefComplaint) ? "—" : c.ChiefComplaint,
+                    FormatVitals(c.VitalsJson),
+                    string.IsNullOrWhiteSpace(c.ClinicalNotes) ? "—" : c.ClinicalNotes,
+                    string.IsNullOrWhiteSpace(c.FollowUpDate) ? "—" : c.FollowUpDate,
+                    billing,
+                    c.PaymentStatus,
+                    rxList,
+                    addList,
+                    c.AppointmentId,
+                    c.Id));
+            }
+        }
+
+        var appts = await _appointments.GetByPatientAsync(patientId);
+        foreach (var a in appts)
+        {
+            var startLocal = TimeZoneInfo.ConvertTime(UtcTime.ParseUtc(a.ScheduledStartUtc), TimeZoneInfo.Local);
+            var endLocal = TimeZoneInfo.ConvertTime(UtcTime.ParseUtc(a.ScheduledEndUtc), TimeZoneInfo.Local);
+            var ageText = FormatAgeAtDate(SelectedPatientDetail?.DateOfBirth, SelectedPatientDetail?.IsDobEstimated ?? false, DateOnly.FromDateTime(startLocal.DateTime));
+            var walkInLabel = ageText is not null
+                ? $"{(a.IsWalkIn ? "Walk-in" : "Scheduled")} • {ageText}"
+                : (a.IsWalkIn ? "Walk-in" : "Scheduled");
+            SelectedAppointments.Add(new PatientAppointmentDetailVm(
+                $"{startLocal:dd MMM yyyy, hh:mm tt} – {endLocal:hh:mm tt}",
+                a.Status,
+                string.IsNullOrWhiteSpace(a.ChiefComplaint) ? "—" : a.ChiefComplaint,
+                walkInLabel,
+                string.IsNullOrWhiteSpace(a.InternalNotes) ? "" : a.InternalNotes));
+        }
+    }
+
+    internal static string FormatVisitDateWithAge(string? finalizedAtUtc, string? dobIso, bool isDobEstimated)
+    {
+        if (string.IsNullOrWhiteSpace(finalizedAtUtc)) return "—";
+        var visitLocal = TimeZoneInfo.ConvertTime(UtcTime.ParseUtc(finalizedAtUtc), TimeZoneInfo.Local);
+        var formatted = visitLocal.ToString("dd MMM yyyy, hh:mm tt");
+        var ageText = FormatAgeAtDate(dobIso, isDobEstimated, DateOnly.FromDateTime(visitLocal.DateTime));
+        return ageText is not null ? $"{formatted} • {ageText}" : formatted;
+    }
+
+    private static string? FormatAgeAtDate(string? dobIso, bool isDobEstimated, DateOnly atDate)
+    {
+        if (string.IsNullOrWhiteSpace(dobIso) || !DateOnly.TryParse(dobIso, out var dob) || dob > atDate)
+            return null;
+        var age = atDate.Year - dob.Year;
+        if (atDate < dob.AddYears(age)) age--;
+        return $"Age {(isDobEstimated ? "~" : "")}{age}";
+    }
+
+    internal static string FormatVitals(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return "—";
+        try
+        {
+            var dict = JsonSerializer.Deserialize<Dictionary<string, string>>(raw);
+            if (dict == null || dict.Count == 0) return raw;
+            var parts = new List<string>();
+            if (dict.TryGetValue("bp", out var bp)) parts.Add($"BP {bp}");
+            if (dict.TryGetValue("temp", out var temp)) parts.Add($"Temp {temp}°F");
+            if (dict.TryGetValue("pulse", out var pulse)) parts.Add($"Pulse {pulse} bpm");
+            if (dict.TryGetValue("spo2", out var spo2)) parts.Add($"SpO2 {spo2}%");
+            if (dict.TryGetValue("weight", out var wt)) parts.Add($"Wt {wt} kg");
+            return parts.Count > 0 ? string.Join(" | ", parts) : raw;
+        }
+        catch
+        {
+            return raw;
+        }
+    }
+
+    [RelayCommand]
+    public void StartNewPatient()
+    {
+        SelectedPatient = null;
+        IsEditing = false;
+        EditingPatientId = null;
+        FullName = "";
+        DateOfBirthInput = "";
+        IsDobEstimated = false;
+        Sex = "FEMALE";
+        BloodGroup = "";
+        PhoneE164 = "+91";
+        AlternatePhone = "";
+        Email = "";
+        Address = "";
+        EmergencyContactName = "";
+        EmergencyContactPhone = "";
+        Allergies = "";
+        ChronicConditions = "";
+        MedicalNotes = "";
+        PreferredChannel = "WHATSAPP";
+        EmailOptIn = false;
+        IsEditorOpen = true;
+    }
+
+    [RelayCommand]
+    public async Task StartEditPatientAsync()
+    {
+        if (SelectedPatient == null) return;
+        var res = await _patients.GetByIdAsync(SelectedPatient.Id);
+        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
+        var p = res.Value!;
+
+        IsEditing = true;
+        EditingPatientId = p.Id;
+        FullName = p.FullName;
+        DateOfBirthInput = DateOnly.TryParse(p.DateOfBirth, out var dob) ? FlexibleDateParser.FormatDisplay(dob) : (p.DateOfBirth ?? "");
+        IsDobEstimated = p.IsDobEstimated;
+        Sex = p.Sex;
+        BloodGroup = p.BloodGroup ?? "";
+        PhoneE164 = p.PhoneE164;
+        AlternatePhone = p.AlternatePhone ?? "";
+        Email = p.Email ?? "";
+        Address = p.Address ?? "";
+        EmergencyContactName = p.EmergencyContactName ?? "";
+        EmergencyContactPhone = p.EmergencyContactPhone ?? "";
+        Allergies = p.Allergies ?? "";
+        ChronicConditions = p.ChronicConditions ?? "";
+        MedicalNotes = p.MedicalNotes ?? "";
+        PreferredChannel = p.PreferredChannel;
+        EmailOptIn = p.EmailOptIn;
+        IsEditorOpen = true;
+    }
+
+    [RelayCommand]
+    public void CancelEditor() => IsEditorOpen = false;
+
+    public void NormalizeDobInput()
+    {
+        if (string.IsNullOrWhiteSpace(DateOfBirthInput)) return;
+        if (FlexibleDateParser.TryParseDob(DateOfBirthInput, out var parsed, out var estimated))
+        {
+            DateOfBirthInput = FlexibleDateParser.FormatDisplay(parsed);
+            if (estimated) IsDobEstimated = true;
+        }
+    }
+
+    [RelayCommand]
+    public async Task SavePatientAsync()
+    {
+        string? dobIso = null;
+        var isEstimated = IsDobEstimated;
+        if (!string.IsNullOrWhiteSpace(DateOfBirthInput))
+        {
+            if (!FlexibleDateParser.TryParseDob(DateOfBirthInput, out var parsedDob, out var estFromInput))
+            {
+                SetError("Invalid Date of Birth. Try e.g. 11/9/05, 11-09-2005, 2005-09-11, or just an age like 21.");
+                return;
+            }
+            DateOfBirthInput = FlexibleDateParser.FormatDisplay(parsedDob);
+            dobIso = FlexibleDateParser.FormatIso(parsedDob);
+            if (estFromInput) isEstimated = IsDobEstimated = true;
+        }
+
+        var cmd = new PatientUpsertCommand(
+            FullName,
+            dobIso,
+            isEstimated,
+            Sex,
+            string.IsNullOrWhiteSpace(BloodGroup) ? null : BloodGroup.Trim(),
+            PhoneE164.Trim(),
+            string.IsNullOrWhiteSpace(AlternatePhone) ? null : AlternatePhone.Trim(),
+            string.IsNullOrWhiteSpace(Email) ? null : Email.Trim(),
+            string.IsNullOrWhiteSpace(Address) ? null : Address.Trim(),
+            string.IsNullOrWhiteSpace(EmergencyContactName) ? null : EmergencyContactName.Trim(),
+            string.IsNullOrWhiteSpace(EmergencyContactPhone) ? null : EmergencyContactPhone.Trim(),
+            string.IsNullOrWhiteSpace(Allergies) ? null : Allergies.Trim(),
+            string.IsNullOrWhiteSpace(ChronicConditions) ? null : ChronicConditions.Trim(),
+            string.IsNullOrWhiteSpace(MedicalNotes) ? null : MedicalNotes.Trim(),
+            PreferredChannel,
+            EmailOptIn);
+
+        if (IsEditing && EditingPatientId.HasValue)
+        {
+            var res = await _patients.UpdateAsync(EditingPatientId.Value, cmd);
+            if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
+            SetInfo($"Updated patient {res.Value!.PatientCode}.");
+        }
+        else
+        {
+            var res = await _patients.CreateAsync(cmd);
+            if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
+            var msg = $"Created patient {res.Value!.Patient.PatientCode}.";
+            if (res.Value.DuplicateWarning) msg += $" Note: {res.Value.WarningMessage}";
+            SetInfo(msg);
+        }
+
+        IsEditorOpen = false;
+        await LoadAsync();
+    }
+
+    [RelayCommand]
+    public async Task PrintFullHistoryPdfAsync()
+    {
+        if (SelectedPatientDetail == null) return;
+        var p = SelectedPatientDetail;
+
+        var suggested = $"{p.PatientCode}_Complete_History.pdf";
+        var dest = await _dialogs.PickSaveFileAsync("Save Complete Patient History PDF", suggested, "pdf", "PDF Files", "*.pdf");
+        if (string.IsNullOrWhiteSpace(dest)) return;
+
+        var cfg = await _settings.GetAllAsync();
+        string? GetOpt(string key) => cfg.TryGetValue(key, out var val) && !string.IsNullOrWhiteSpace(val) ? val : null;
+
+        var histRes = await _patients.GetHistoryAsync(p.Id);
+        var visits = new List<HistoryVisitPdfSection>();
+        if (histRes.IsSuccess)
+        {
+            foreach (var c in histRes.Value!)
+            {
+                var dateLocal = FormatVisitDateWithAge(c.FinalizedAt, p.DateOfBirth, p.IsDobEstimated);
+
+                var cur = c.CurrencyCode ?? "INR";
+                var netMinor = (c.ConsultationFeeMinor ?? 0) + (c.MedicineChargeMinor ?? 0) - c.DiscountAmountMinor;
+                var billing = $"{ScaledMath.FormatMoney(netMinor, cur)} ({c.PaymentStatus}{(string.IsNullOrWhiteSpace(c.PaymentMode) ? "" : " • " + c.PaymentMode)})";
+
+                var inClinic = c.PrescriptionItems
+                    .Where(i => i.DispensingSource == "IN_CLINIC" && i.QuantityDispensedMilli > 0)
+                    .Select(i => new PdfPrescriptionLine(
+                        i.MedicineNameSnapshot, i.Dosage ?? "—", i.Route ?? "—", i.Frequency ?? "—", i.Duration ?? "—",
+                        ScaledMath.FormatQuantity(i.QuantityDispensedMilli, i.UnitSnapshot), i.Instructions ?? "—"))
+                    .ToList();
+
+                var external = c.PrescriptionItems
+                    .Where(i => i.DispensingSource == "EXTERNAL_PHARMACY")
+                    .Select(i => new PdfPrescriptionLine(
+                        i.MedicineNameSnapshot, i.Dosage ?? "—", i.Route ?? "—", i.Frequency ?? "—", i.Duration ?? "—",
+                        ScaledMath.FormatQuantity(i.QuantityPrescribedMilli, i.UnitSnapshot), i.Instructions ?? "—"))
+                    .ToList();
+
+                var addendums = c.Addendums.OrderBy(a => a.CreatedAt)
+                    .Select(a => new PdfAddendumLine(
+                        a.AuthorName,
+                        TimeZoneInfo.ConvertTime(UtcTime.ParseUtc(a.CreatedAt), TimeZoneInfo.Local).ToString("dd MMM yyyy HH:mm"),
+                        a.NoteText))
+                    .ToList();
+
+                visits.Add(new HistoryVisitPdfSection(
+                    dateLocal,
+                    string.IsNullOrWhiteSpace(c.DiagnosisSummary) ? "—" : c.DiagnosisSummary,
+                    string.IsNullOrWhiteSpace(c.ChiefComplaint) ? "—" : c.ChiefComplaint,
+                    FormatVitals(c.VitalsJson),
+                    string.IsNullOrWhiteSpace(c.ClinicalNotes) ? "—" : c.ClinicalNotes,
+                    string.IsNullOrWhiteSpace(c.FollowUpDate) ? "—" : c.FollowUpDate,
+                    billing,
+                    inClinic,
+                    external,
+                    addendums));
+            }
+        }
+
+        var logoRel = GetOpt(SettingsKeys.ClinicLogoPath);
+        var logoAbs = !string.IsNullOrWhiteSpace(logoRel)
+            ? (Path.IsPathRooted(logoRel) ? logoRel : _paths.ResolveRelative(logoRel))
+            : null;
+        if (logoAbs is not null && !File.Exists(logoAbs)) logoAbs = null;
+
+        var model = new PatientHistoryPdfModel(
+            cfg.GetValueOrDefault(SettingsKeys.ClinicName, "MedLedger Clinic"),
+            GetOpt(SettingsKeys.ClinicAddress),
+            GetOpt(SettingsKeys.ClinicPhone),
+            GetOpt(SettingsKeys.ClinicRegNo),
+            cfg.GetValueOrDefault(SettingsKeys.DoctorName, "Doctor"),
+            GetOpt(SettingsKeys.DoctorQualification),
+            p.PatientCode,
+            p.FullName,
+            $"Sex: {p.Sex}   |   Blood Group: {(string.IsNullOrWhiteSpace(p.BloodGroup) ? "—" : p.BloodGroup)}   |   DOB: {(string.IsNullOrWhiteSpace(p.DateOfBirth) ? "—" : p.DateOfBirth)}",
+            string.IsNullOrWhiteSpace(p.AlternatePhone) ? p.PhoneE164 : $"{p.PhoneE164} / {p.AlternatePhone}",
+            string.IsNullOrWhiteSpace(p.Address) ? "—" : p.Address,
+            string.IsNullOrWhiteSpace(p.EmergencyContactName) && string.IsNullOrWhiteSpace(p.EmergencyContactPhone) ? "" : $"{p.EmergencyContactName} {p.EmergencyContactPhone}".Trim(),
+            string.IsNullOrWhiteSpace(p.Allergies) ? "None recorded" : p.Allergies,
+            string.IsNullOrWhiteSpace(p.ChronicConditions) ? "None recorded" : p.ChronicConditions,
+            p.MedicalNotes ?? "",
+            visits,
+            DateTime.Now.ToString("dd MMM yyyy HH:mm"),
+            logoAbs);
+
+        var bytes = _pdfGenerator.GeneratePatientHistoryPdf(model);
+        await File.WriteAllBytesAsync(dest, bytes);
+        SetInfo($"Saved complete history PDF to {dest}");
+        DesktopShell.OpenUrlOrFile(dest);
+    }
+
+    [RelayCommand]
+    public async Task PrintInvoiceAsync(PatientConsultationDetailVm visit)
+    {
+        if (!visit.ConsultationId.HasValue) return;
+        var res = await _reports.GenerateInvoicePdfAsync(visit.ConsultationId.Value, "A4");
+        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
+        DesktopShell.OpenUrlOrFile(res.Value!);
+        SetInfo($"Invoice created: {Path.GetFileName(res.Value!)}.");
+    }
+
+    [RelayCommand]
+    public async Task OpenConsultationAsync(PatientConsultationDetailVm visit)
+    {
+        if (visit.AppointmentId.HasValue && OpenConsultationRequested != null)
+            await OpenConsultationRequested(visit.AppointmentId.Value);
+    }
+
+    [RelayCommand]
+    public async Task ToggleArchiveAsync()
+    {
+        if (SelectedPatient == null) return;
+        var res = await _patients.SetActiveAsync(SelectedPatient.Id, !SelectedPatient.IsActive);
+        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
+        SetInfo(SelectedPatient.IsActive ? "Patient archived." : "Patient restored.");
+        await LoadAsync();
+    }
+}

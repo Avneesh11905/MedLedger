@@ -1,0 +1,123 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MedLedger.Desktop.ViewModels"
+             x:Class="MedLedger.Desktop.Controls.WalkInDialog"
+             x:DataType="vm:WalkInDialogViewModel"
+             IsVisible="{Binding IsOpen}">
+  <UserControl.Styles>
+    <Style Selector="Border.walkin-card">
+      <Setter Property="Background" Value="#FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#E2E8F0"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="Width" Value="460"/>
+      <Setter Property="Padding" Value="22"/>
+      <Setter Property="BoxShadow" Value="0 20 40 -10 #400F172A, 0 4 12 -2 #200F172A"/>
+    </Style>
+    <Style Selector="Button.mode-tab">
+      <Setter Property="Background" Value="#F1F5F9"/>
+      <Setter Property="Foreground" Value="#475569"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="Padding" Value="14,7"/>
+      <Setter Property="FontWeight" Value="Medium"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.mode-tab.active">
+      <Setter Property="Background" Value="#0D9488"/>
+      <Setter Property="Foreground" Value="#FFFFFF"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+  </UserControl.Styles>
+
+  <Panel Background="#660F172A" PointerPressed="OnBackdropPointerPressed">
+    <Border Classes="walkin-card"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            PointerPressed="OnCardPointerPressed">
+      <StackPanel Spacing="14">
+        <StackPanel Spacing="2">
+          <TextBlock Text="Quick Walk-In" FontSize="18" FontWeight="Bold" Foreground="#0F172A"/>
+          <TextBlock Classes="muted" Text="Register or pick a patient, auto check-in, and open the consultation right away."/>
+        </StackPanel>
+
+        <!-- Mode Toggle -->
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+          <Button Grid.Column="0" Classes="mode-tab" Classes.active="{Binding IsNewPatient}"
+                  Content="New Patient" Command="{Binding SwitchToNewCommand}"/>
+          <Button Grid.Column="1" Classes="mode-tab" Classes.active="{Binding IsExistingPatient}"
+                  Content="Existing Patient" Command="{Binding SwitchToExistingCommand}"/>
+        </Grid>
+
+        <!-- New Patient Quick Form -->
+        <StackPanel IsVisible="{Binding IsNewPatient}" Spacing="10">
+          <StackPanel>
+            <TextBlock Classes="label" Text="Full Name *"/>
+            <TextBox Text="{Binding FullName}" Watermark="Patient full name"/>
+          </StackPanel>
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+            <StackPanel Grid.Column="0">
+              <TextBlock Classes="label" Text="Phone (E.164) *"/>
+              <TextBox Text="{Binding PhoneE164}" Watermark="+919876543210"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1">
+              <TextBlock Classes="label" Text="Sex *"/>
+              <ComboBox ItemsSource="{Binding SexOptions}" SelectedItem="{Binding Sex}" HorizontalAlignment="Stretch"/>
+            </StackPanel>
+          </Grid>
+          <Grid ColumnDefinitions="155,*" ColumnSpacing="10">
+            <StackPanel Grid.Column="0">
+              <TextBlock Classes="label" Text="DOB or Age (optional)"/>
+              <TextBox Text="{Binding DobOrAgeInput}" Watermark="11/9/05 or 32" LostFocus="OnDobLostFocus"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1">
+              <TextBlock Classes="label" Text="Reason for Visit"/>
+              <TextBox Text="{Binding ChiefComplaint}" Watermark="e.g., Fever, Cough"/>
+            </StackPanel>
+          </Grid>
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+            <StackPanel Grid.Column="0">
+              <TextBlock Classes="label" Text="Allergies (optional)"/>
+              <TextBox Text="{Binding Allergies}" Watermark="e.g., Penicillin"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1">
+              <TextBlock Classes="label" Text="Chronic Conditions (optional)"/>
+              <TextBox Text="{Binding ChronicConditions}" Watermark="e.g., Diabetes, BP"/>
+            </StackPanel>
+          </Grid>
+        </StackPanel>
+
+        <!-- Existing Patient Picker -->
+        <StackPanel IsVisible="{Binding IsExistingPatient}" Spacing="10">
+          <StackPanel>
+            <TextBlock Classes="label" Text="Patient *"/>
+            <AutoCompleteBox x:Name="WalkInPatientPicker"
+                             ItemsSource="{Binding PatientOptions}"
+                             SelectedItem="{Binding SelectedPatient}"
+                             Text="{Binding PatientSearchText, Mode=TwoWay}"
+                             FilterMode="Contains"
+                             MinimumPrefixLength="0"
+                             MaxDropDownHeight="220"
+                             Watermark="Search name, code, or phone..."
+                             GotFocus="OnPatientPickerGotFocus"/>
+          </StackPanel>
+          <StackPanel>
+            <TextBlock Classes="label" Text="Reason for Visit"/>
+            <TextBox Text="{Binding ChiefComplaint}" Watermark="e.g., Fever, Follow-up"/>
+          </StackPanel>
+        </StackPanel>
+
+        <Border IsVisible="{Binding InlineError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="6" Padding="10,7">
+          <TextBlock Text="{Binding InlineError}" Foreground="#991B1B" FontSize="12" TextWrapping="Wrap"/>
+        </Border>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,4,0,0">
+          <Button Classes="secondary" Content="Cancel" Command="{Binding CancelCommand}" IsCancel="True"/>
+          <Button Classes="primary" Content="{Binding PrimaryButtonLabel}" Command="{Binding StartWalkInCommand}"/>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Panel>
+</UserControl>

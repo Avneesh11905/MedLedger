@@ -1,0 +1,241 @@
+using System.Text.Json;
+using CommunityToolkit.Mvvm.Input;
+using MedLedger.SharedKernel;
+
+namespace MedLedger.Desktop.ViewModels;
+
+public partial class ConsultationViewModel
+{
+    private DateTime? ComputeFollowUpDate()
+    {
+        var today = DateTime.Today;
+        return FollowUpMode switch
+        {
+            "Days" => today.AddDays(Math.Max(1, FollowUpAmount)),
+            "Weeks" => today.AddDays(Math.Max(1, FollowUpAmount) * 7),
+            "Months" => today.AddMonths(Math.Max(1, FollowUpAmount)),
+            "Specific Date" => FollowUpDateValue,
+            _ => null
+        };
+    }
+
+    private void UpdateFollowUpPreview()
+    {
+        var dt = ComputeFollowUpDate();
+        FollowUpPreviewText = dt.HasValue
+            ? $"Next visit: {dt.Value:ddd, dd MMM yyyy}"
+            : "No follow-up scheduled";
+    }
+
+    [RelayCommand]
+    public void SetFollowUpQuick(string preset)
+    {
+        if (IsFinalized) return;
+        switch (preset)
+        {
+            case "NONE": FollowUpMode = "None"; break;
+            case "3D": FollowUpMode = "Days"; FollowUpAmount = 3; break;
+            case "5D": FollowUpMode = "Days"; FollowUpAmount = 5; break;
+            case "7D": FollowUpMode = "Days"; FollowUpAmount = 7; break;
+            case "2W": FollowUpMode = "Weeks"; FollowUpAmount = 2; break;
+            case "1M": FollowUpMode = "Months"; FollowUpAmount = 1; break;
+            case "3M": FollowUpMode = "Months"; FollowUpAmount = 3; break;
+        }
+        UpdateFollowUpPreview();
+    }
+
+    private async Task LoadTreatmentsCatalogAsync()
+    {
+        var rawFee = await _settings.GetAsync(SettingsKeys.DefaultConsultationFee, "0");
+        DefaultConsultationFee = decimal.TryParse(rawFee, out var f) ? f : 0m;
+
+        CatalogTreatments.Clear();
+        var noneOption = new ClinicTreatmentItem("None", 0m);
+        CatalogTreatments.Add(noneOption);
+        var rawJson = await _settings.GetAsync(SettingsKeys.TreatmentsCatalogJson, "");
+        if (!string.IsNullOrWhiteSpace(rawJson))
+        {
+            try
+            {
+                var list = JsonSerializer.Deserialize<List<ClinicTreatmentItem>>(rawJson);
+                if (list != null)
+                {
+                    foreach (var t in list) CatalogTreatments.Add(t);
+                }
+            }
+            catch { }
+        }
+        SelectedCatalogTreatment = noneOption;
+    }
+
+    [RelayCommand]
+    public void AddTreatment()
+    {
+        if (IsFinalized || SelectedCatalogTreatment == null || SelectedCatalogTreatment.Name == "None") return;
+        SelectedTreatments.Add(SelectedCatalogTreatment);
+        SelectedCatalogTreatment = CatalogTreatments.FirstOrDefault();
+        NotifyBillingTotals();
+    }
+
+    [RelayCommand]
+    public void RemoveTreatment(ClinicTreatmentItem item)
+    {
+        if (IsFinalized) return;
+        SelectedTreatments.Remove(item);
+        NotifyBillingTotals();
+    }
+
+    private string? SerializeTreatments()
+        => SelectedTreatments.Count == 0 ? null : JsonSerializer.Serialize(SelectedTreatments.ToList());
+
+    private static string NormalizeFrequency(string? raw) => (raw?.Trim() ?? "") switch
+    {
+        "" or "1-0-1" => "Morning & Night (1-0-1)",
+        "1-0-0" or "OD" => "Once a day (1-0-0)",
+        "1-1-1" or "TDS" => "3 times a day (1-1-1)",
+        "0-1-0" => "Afternoon only (0-1-0)",
+        "0-0-1" => "Night only (0-0-1)",
+        "SOS" => "As needed (SOS)",
+        "BD" => "Morning & Night (1-0-1)",
+        var s => s
+    };
+
+    private static string NormalizeRoute(string? raw) => (raw?.Trim() ?? "") switch
+    {
+        "" or "Oral" => "Oral (by mouth)",
+        "Topical" => "Apply on skin",
+        "Inhaled" => "Inhaler",
+        "IV" or "IM" => "Injection (IM/IV)",
+        var s => s
+    };
+
+    private void ParseVitals(string? raw)
+    {
+        VitalBp = VitalTemp = VitalPulse = VitalSpo2 = VitalWeight = "";
+        if (string.IsNullOrWhiteSpace(raw)) return;
+        try
+        {
+            var dict = JsonSerializer.Deserialize<Dictionary<string, string>>(raw);
+            if (dict == null) return;
+            VitalBp = dict.GetValueOrDefault("bp", "");
+            VitalTemp = dict.GetValueOrDefault("temp", "");
+            VitalPulse = dict.GetValueOrDefault("pulse", "");
+            VitalSpo2 = dict.GetValueOrDefault("spo2", "");
+            VitalWeight = dict.GetValueOrDefault("weight", "");
+        }
+        catch
+        {
+            VitalBp = raw;
+        }
+    }
+
+    private string? SerializeVitals()
+    {
+        var dict = new Dictionary<string, string>();
+        if (!string.IsNullOrWhiteSpace(VitalBp)) dict["bp"] = VitalBp.Trim();
+        if (!string.IsNullOrWhiteSpace(VitalTemp)) dict["temp"] = VitalTemp.Trim();
+        if (!string.IsNullOrWhiteSpace(VitalPulse)) dict["pulse"] = VitalPulse.Trim();
+        if (!string.IsNullOrWhiteSpace(VitalSpo2)) dict["spo2"] = VitalSpo2.Trim();
+        if (!string.IsNullOrWhiteSpace(VitalWeight)) dict["weight"] = VitalWeight.Trim();
+        return dict.Count == 0 ? null : JsonSerializer.Serialize(dict);
+    }
+
+    [RelayCommand]
+    public void AddDiagnosisChip(string tag)
+    {
+        if (IsFinalized || string.IsNullOrWhiteSpace(tag)) return;
+        if (string.IsNullOrWhiteSpace(DiagnosisSummary))
+            DiagnosisSummary = tag;
+        else if (!DiagnosisSummary.Contains(tag, StringComparison.OrdinalIgnoreCase))
+            DiagnosisSummary = $"{DiagnosisSummary.Trim().TrimEnd(',')}, {tag}";
+    }
+
+    [RelayCommand]
+    public void AddFromCatalog()
+    {
+        if (IsFinalized) return;
+        var m = SelectedCatalogMedicine;
+        if (m == null && !string.IsNullOrWhiteSpace(MedicineSearchText))
+        {
+            var term = MedicineSearchText.Trim();
+            m = CatalogMedicines.FirstOrDefault(x => string.Equals(x.Display, term, StringComparison.OrdinalIgnoreCase)
+                                                  || string.Equals(x.GenericName, term, StringComparison.OrdinalIgnoreCase));
+            if (m == null)
+            {
+                var matches = CatalogMedicines.Where(x => x.Display.Contains(term, StringComparison.OrdinalIgnoreCase)).ToList();
+                if (matches.Count == 1) m = matches[0];
+            }
+        }
+        if (m == null) { SetError("Select a medicine from the search list first."); return; }
+
+        var outOfStock = m.StockStatus == StockStatus.OutOfStock;
+        var vm = new PrescriptionLineVm
+        {
+            SuppressAutoQty = true,
+            MedicineId = m.Id,
+            MedicineName = m.GenericName,
+            Unit = m.BaseUnit,
+            DispensingSource = outOfStock ? "EXTERNAL_PHARMACY" : "IN_CLINIC",
+            QuantityPrescribed = 1,
+            QuantityDispensed = outOfStock ? 0 : 1,
+            StockBadge = $"{StockStatus.ToDisplayLabel(m.StockStatus)} • {m.BaseUnit}"
+        };
+        ApplyUnitDefaults(vm);
+        vm.SuppressAutoQty = false;
+        vm.RecalculateEstimatedQuantity();
+        Items.Add(vm);
+        SelectedCatalogMedicine = null;
+        MedicineSearchText = "";
+    }
+
+    private static void ApplyUnitDefaults(PrescriptionLineVm vm)
+    {
+        switch (vm.Unit.ToUpperInvariant())
+        {
+            case "AMPOULE":
+            case "VIAL":
+                vm.Route = "Injection (IM/IV)";
+                vm.Frequency = "Once only (STAT)";
+                vm.Duration = "Once only";
+                vm.Instructions = "Given in clinic";
+                break;
+            case "DROP":
+                vm.Route = "Drops";
+                vm.Dosage = "2 drops";
+                break;
+            case "TUBE":
+                vm.Route = "Apply on skin";
+                vm.Instructions = "Apply gently";
+                break;
+            case "ML":
+                vm.Dosage = "5 ml";
+                break;
+        }
+    }
+
+    [RelayCommand]
+    public void AddCustomExternal()
+    {
+        if (IsFinalized || string.IsNullOrWhiteSpace(CustomMedicineName)) return;
+        var vm = new PrescriptionLineVm
+        {
+            MedicineId = null,
+            MedicineName = CustomMedicineName.Trim(),
+            Unit = "TABLET",
+            DispensingSource = "EXTERNAL_PHARMACY",
+            QuantityPrescribed = 1,
+            QuantityDispensed = 0,
+            StockBadge = "Pharmacy"
+        };
+        vm.RecalculateEstimatedQuantity();
+        Items.Add(vm);
+        CustomMedicineName = "";
+    }
+
+    [RelayCommand]
+    public void RemoveItem(PrescriptionLineVm item)
+    {
+        if (IsFinalized) return;
+        Items.Remove(item);
+    }
+}
