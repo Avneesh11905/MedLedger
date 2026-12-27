@@ -1,4 +1,5 @@
 using MedLedger.Core.Entities;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace MedLedger.Infrastructure.Persistence;
@@ -328,12 +329,124 @@ public sealed class MedLedgerDbContext(DbContextOptions<MedLedgerDbContext> opti
         });
     }
 
+    private const string InitialMigrationId = "20261227180323_InitialCreate";
+    private const string EfProductVersion = "10.0.16";
+    private const int MaxPreMigrationBackups = 5;
+
+    public async Task MigrateWithBackupAsync(string dbPath, string backupDir, CancellationToken ct = default)
+    {
+        var dbExists = File.Exists(dbPath) && new FileInfo(dbPath).Length > 0;
+        if (dbExists)
+        {
+            var hasPatientsTable = await TableExistsAsync("patients", ct);
+            var hasHistoryTable = await TableExistsAsync("__EFMigrationsHistory", ct);
+            var hasHistoryRows = hasHistoryTable && await HistoryHasRowsAsync(ct);
+
+            // Legacy PCs created via EnsureCreatedAsync() have tables but no __EFMigrationsHistory.
+            // Baseline them cleanly so MigrateAsync() does not fail with "table already exists".
+            if (hasPatientsTable && !hasHistoryRows)
+            {
+                await BackupDatabaseFileAsync(dbPath, backupDir, "pre-baseline", ct);
+                await EnsureTreatmentsColumnAsync(ct);
+                await Database.ExecuteSqlRawAsync(
+                    "CREATE TABLE IF NOT EXISTS \"__EFMigrationsHistory\" (\"MigrationId\" TEXT NOT NULL CONSTRAINT \"PK___EFMigrationsHistory\" PRIMARY KEY, \"ProductVersion\" TEXT NOT NULL);",
+                    ct);
+                await Database.ExecuteSqlInterpolatedAsync(
+                    $"INSERT OR IGNORE INTO \"__EFMigrationsHistory\" (\"MigrationId\", \"ProductVersion\") VALUES ({InitialMigrationId}, {EfProductVersion});",
+                    ct);
+            }
+        }
+
+        var pending = (await Database.GetPendingMigrationsAsync(ct)).ToList();
+        if (pending.Count > 0)
+        {
+            if (dbExists)
+                await BackupDatabaseFileAsync(dbPath, backupDir, "pre-migration", ct);
+
+            await Database.MigrateAsync(ct);
+        }
+
+        await InitializeSqlitePragmasAsync(ct);
+    }
+
     public async Task InitializeSqlitePragmasAsync(CancellationToken ct = default)
     {
         await Database.ExecuteSqlRawAsync("PRAGMA journal_mode = WAL;", ct);
         await Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = ON;", ct);
         await Database.ExecuteSqlRawAsync("PRAGMA busy_timeout = 5000;", ct);
         await EnsureTreatmentsColumnAsync(ct);
+    }
+
+    private async Task<bool> TableExistsAsync(string tableName, CancellationToken ct)
+    {
+        var conn = Database.GetDbConnection();
+        var openedHere = conn.State != System.Data.ConnectionState.Open;
+        if (openedHere)
+            await conn.OpenAsync(ct);
+
+        try
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = $name LIMIT 1;";
+            var param = cmd.CreateParameter();
+            param.ParameterName = "$name";
+            param.Value = tableName;
+            cmd.Parameters.Add(param);
+            return await cmd.ExecuteScalarAsync(ct) is not null;
+        }
+        finally
+        {
+            if (openedHere)
+                await conn.CloseAsync();
+        }
+    }
+
+    private async Task<bool> HistoryHasRowsAsync(CancellationToken ct)
+    {
+        var conn = Database.GetDbConnection();
+        var openedHere = conn.State != System.Data.ConnectionState.Open;
+        if (openedHere)
+            await conn.OpenAsync(ct);
+
+        try
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT 1 FROM \"__EFMigrationsHistory\" LIMIT 1;";
+            return await cmd.ExecuteScalarAsync(ct) is not null;
+        }
+        finally
+        {
+            if (openedHere)
+                await conn.CloseAsync();
+        }
+    }
+
+    private static async Task BackupDatabaseFileAsync(string dbPath, string backupDir, string prefix, CancellationToken ct)
+    {
+        if (!File.Exists(dbPath) || new FileInfo(dbPath).Length == 0)
+            return;
+
+        Directory.CreateDirectory(backupDir);
+        var backupPath = Path.Combine(backupDir, $"{prefix}-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..6]}.db");
+
+        await using (var src = new SqliteConnection($"Data Source={dbPath};Pooling=False"))
+        await using (var dst = new SqliteConnection($"Data Source={backupPath};Pooling=False"))
+        {
+            await src.OpenAsync(ct);
+            await dst.OpenAsync(ct);
+            src.BackupDatabase(dst);
+            SqliteConnection.ClearPool(dst);
+            SqliteConnection.ClearPool(src);
+        }
+
+        // Keep only the most recent pre-migration backups so disk usage stays bounded.
+        var oldBackups = Directory.GetFiles(backupDir, $"{prefix}-*.db")
+            .OrderByDescending(File.GetLastWriteTimeUtc)
+            .Skip(MaxPreMigrationBackups);
+        foreach (var file in oldBackups)
+        {
+            try { File.Delete(file); } catch { }
+        }
     }
 
     private async Task EnsureTreatmentsColumnAsync(CancellationToken ct)

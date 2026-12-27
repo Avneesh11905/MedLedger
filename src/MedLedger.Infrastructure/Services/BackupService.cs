@@ -105,7 +105,7 @@ public sealed class BackupService(
                 }
             }
 
-            await db.InitializeSqlitePragmasAsync(ct);
+            await db.MigrateWithBackupAsync(paths.DatabasePath, Path.Combine(paths.RootDirectory, "backups"), ct);
             logger.LogInformation("Backup restored successfully.");
             return Result.Success();
         }

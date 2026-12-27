@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="..\MedLedger.Core\MedLedger.Core.csproj" />
     <ProjectReference Include="..\MedLedger.SharedKernel\MedLedger.SharedKernel.csproj" />

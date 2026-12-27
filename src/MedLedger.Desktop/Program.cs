@@ -74,10 +74,11 @@ internal static class Program
     private static async Task InitializeDatabaseAsync()
     {
         using var scope = Services.CreateScope();
+        var paths = scope.ServiceProvider.GetRequiredService<IAppPaths>();
         var dbFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<MedLedgerDbContext>>();
         await using var db = await dbFactory.CreateDbContextAsync();
-        await db.Database.EnsureCreatedAsync();
-        await db.InitializeSqlitePragmasAsync();
+        var backupDir = Path.Combine(paths.RootDirectory, "backups");
+        await db.MigrateWithBackupAsync(paths.DatabasePath, backupDir);
 
         var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("Startup");
         try
