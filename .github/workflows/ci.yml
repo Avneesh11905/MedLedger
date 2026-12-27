@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore dependencies
+        run: dotnet restore MedLedger.sln
+
+      - name: Build solution
+        run: dotnet build MedLedger.sln --no-restore --configuration Release
+
+      - name: Run tests
+        run: dotnet test tests/MedLedger.Tests/MedLedger.Tests.csproj --no-build --configuration Release --verbosity normal
