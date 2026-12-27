@@ -12,7 +12,7 @@ jobs:
   ci:
     uses: ./.github/workflows/ci.yml
 
-  release-windows:
+  build-windows:
     runs-on: windows-latest
     needs: ci
 
@@ -24,6 +24,8 @@ jobs:
         uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+          cache: true
+          cache-dependency-path: "**/*.csproj"
 
       - name: Resolve release version
         id: version
@@ -31,7 +33,7 @@ jobs:
         run: |
           $ver = "${{ github.ref_name }}".TrimStart('v')
           "version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          Write-Host "Packing MedLedger version $ver"
+          Write-Host "Packing MedLedger version $ver for Windows (win-x64)"
 
       - name: Publish self-contained win-x64 build
         run: >
@@ -68,19 +70,16 @@ jobs:
           --icon src/MedLedger.Desktop/Assets/medledger.ico
           --outputDir Releases
 
-      - name: Upload & publish GitHub Release
-        run: >
-          vpk upload github
-          --repoUrl "https://github.com/${{ github.repository }}"
-          --tag "${{ github.ref_name }}"
-          --releaseName "MedLedger ${{ github.ref_name }}"
-          --token "${{ secrets.GITHUB_TOKEN }}"
-          --outputDir Releases
-          --publish
+      - name: Upload Windows release artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: releases-win
+          path: Releases
+          retention-days: 1
 
-  release-macos:
+  build-macos:
     runs-on: macos-latest
-    needs: [ci, release-windows]
+    needs: ci
 
     steps:
       - name: Checkout repository
@@ -90,6 +89,8 @@ jobs:
         uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
+          cache: true
+          cache-dependency-path: "**/*.csproj"
 
       - name: Resolve release version
         id: version
@@ -152,14 +153,57 @@ jobs:
             --icon medledger.icns \
             --outputDir Releases
 
+      - name: Upload macOS release artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: releases-macos
+          path: Releases
+          retention-days: 1
+
+  publish-release:
+    runs-on: windows-latest
+    needs: [build-windows, build-macos]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Download Windows release artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: releases-win
+          path: Releases-win
+
+      - name: Download macOS release artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: releases-macos
+          path: Releases-macos
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Install Velopack CLI (vpk)
+        run: dotnet tool install -g vpk
+
+      - name: Publish Windows assets to GitHub Release
+        run: >
+          vpk upload github
+          --repoUrl "https://github.com/${{ github.repository }}"
+          --tag "${{ github.ref_name }}"
+          --releaseName "MedLedger ${{ github.ref_name }}"
+          --token "${{ secrets.GITHUB_TOKEN }}"
+          --outputDir Releases-win
+          --publish
+
       - name: Merge macOS assets into GitHub Release
-        shell: bash
-        run: |
-          export PATH="$PATH:$HOME/.dotnet/tools"
-          vpk upload github \
-            --repoUrl "https://github.com/${{ github.repository }}" \
-            --tag "${{ github.ref_name }}" \
-            --releaseName "MedLedger ${{ github.ref_name }}" \
-            --token "${{ secrets.GITHUB_TOKEN }}" \
-            --outputDir Releases \
-            --merge
+        run: >
+          vpk upload github
+          --repoUrl "https://github.com/${{ github.repository }}"
+          --tag "${{ github.ref_name }}"
+          --releaseName "MedLedger ${{ github.ref_name }}"
+          --token "${{ secrets.GITHUB_TOKEN }}"
+          --outputDir Releases-macos
+          --merge
