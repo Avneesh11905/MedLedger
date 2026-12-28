@@ -58,33 +58,12 @@
                 <StackPanel Grid.Column="1"><TextBlock Classes="label" Text="Doctor Phone"/><TextBox Text="{Binding DoctorPhone}"/></StackPanel>
               </Grid>
               <Separator Margin="0,6"/>
-              <TextBlock Classes="h2" Text="Default Consultation Fee &amp; Treatments"/>
-              <TextBlock Classes="muted" Text="Set your standard consultation fee and any fixed-price clinic treatments (e.g., Ayurveda therapies, dressing, ECG)."/>
+              <TextBlock Classes="h2" Text="Default Consultation Fee"/>
+              <TextBlock Classes="muted" Text="Set your standard consultation fee. Manage fixed-price clinic treatments and therapies from the Treatments tab in the sidebar." TextWrapping="Wrap"/>
               <StackPanel Width="240" HorizontalAlignment="Left">
                 <TextBlock Classes="label" Text="Default Consultation Fee"/>
                 <NumericUpDown Value="{Binding DefaultConsultationFee, Converter={x:Static conv:SafeDecimalConverter.Instance}}" Minimum="0" FormatString="N2"/>
               </StackPanel>
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBox Width="280" Watermark="Treatment name (e.g., Abhyanga, Shirodhara)..." Text="{Binding NewTreatmentName}"/>
-                <NumericUpDown Width="130" Value="{Binding NewTreatmentFee, Converter={x:Static conv:SafeDecimalConverter.Instance}}" Minimum="0" FormatString="N2"/>
-                <Button Classes="secondary" Content="+ Add Treatment" Command="{Binding AddTreatmentCommand}"/>
-              </StackPanel>
-              <ItemsControl ItemsSource="{Binding Treatments}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:ClinicTreatmentItem">
-                    <Border BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="0,6">
-                      <Grid ColumnDefinitions="*,120,Auto" ColumnSpacing="10">
-                        <TextBlock Grid.Column="0" Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="1" Text="{Binding Fee, StringFormat='Fee: {0:N2}'}" FontSize="12" Foreground="#0F766E" VerticalAlignment="Center" HorizontalAlignment="Right"/>
-                        <Button Grid.Column="2" Classes="danger" Content="Remove" Padding="8,3" FontSize="11"
-                                Command="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).RemoveTreatmentCommand}"
-                                CommandParameter="{Binding}"/>
-                      </Grid>
-                    </Border>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <TextBlock IsVisible="{Binding !Treatments.Count}" Classes="muted" Text="No treatments added yet."/>
             </StackPanel>
           </Border>
         </TabItem>

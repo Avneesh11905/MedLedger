@@ -70,6 +70,48 @@ public partial class ConsultationViewModel
     }
 
     [RelayCommand]
+    public async Task PreviewReportAsync()
+    {
+        if (!ConsultationId.HasValue || !IsFinalized || PreviewRequested is null) return;
+        var id = ConsultationId.Value;
+        await PreviewRequested(new PdfPreviewRequest(
+            "Patient Report Preview",
+            SelectedPaperSize,
+            paperSize => _reports.PreviewReportAsync(id, paperSize),
+            async paperSize =>
+            {
+                SelectedPaperSize = paperSize;
+                await GenerateAndOpenPdfAsync();
+            },
+            async paperSize =>
+            {
+                SelectedPaperSize = paperSize;
+                await SavePdfCopyForPaperSizeAsync(paperSize);
+            }));
+    }
+
+    [RelayCommand]
+    public async Task PreviewInvoiceAsync()
+    {
+        if (!ConsultationId.HasValue || !IsFinalized || PreviewRequested is null) return;
+        var id = ConsultationId.Value;
+        await PreviewRequested(new PdfPreviewRequest(
+            "Invoice Preview",
+            SelectedPaperSize,
+            paperSize => _reports.PreviewInvoiceAsync(id, paperSize),
+            async paperSize =>
+            {
+                SelectedPaperSize = paperSize;
+                await GenerateAndOpenInvoicePdfAsync();
+            },
+            async paperSize =>
+            {
+                SelectedPaperSize = paperSize;
+                await SaveInvoicePdfAsAsync();
+            }));
+    }
+
+    [RelayCommand]
     public async Task GenerateAndOpenInvoicePdfAsync()
     {
         if (!ConsultationId.HasValue || !IsFinalized) return;
@@ -106,13 +148,16 @@ public partial class ConsultationViewModel
     }
 
     [RelayCommand]
-    public async Task SavePdfCopyAsAsync()
+    public Task SavePdfCopyAsAsync()
+        => SavePdfCopyForPaperSizeAsync(SelectedPaperSize);
+
+    private async Task SavePdfCopyForPaperSizeAsync(string paperSize)
     {
         if (!ConsultationId.HasValue || !IsFinalized) return;
-        var targetReport = Reports.FirstOrDefault();
+        var targetReport = Reports.FirstOrDefault(r => string.Equals(r.PaperSize, paperSize, StringComparison.OrdinalIgnoreCase));
         if (targetReport == null)
         {
-            var gen = await _reports.GeneratePdfAsync(ConsultationId.Value, SelectedPaperSize);
+            var gen = await _reports.GeneratePdfAsync(ConsultationId.Value, paperSize);
             if (!gen.IsSuccess) { SetError(gen.Error!.Message); return; }
             targetReport = gen.Value!;
             Reports.Insert(0, targetReport);

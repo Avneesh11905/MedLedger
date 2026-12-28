@@ -57,16 +57,28 @@ public sealed class ConsultationService(
 
     public async Task<Result<Consultation>> SaveDraftAsync(Guid id, SaveConsultationCommand cmd, CancellationToken ct = default)
     {
-        await using var tx = await db.BeginImmediateAsync(ct);
-        var c = await db.Consultations.Include(x => x.PrescriptionItems).FirstOrDefaultAsync(x => x.Id == id, ct);
-        if (c is null) return Result<Consultation>.Failure("NOT_FOUND", "Consultation not found.");
-        if (c.Status != "DRAFT") return Result<Consultation>.Failure("IMMUTABLE", "Cannot edit a finalized consultation. Use an addendum.");
+        var validationError = ValidateDraftItems(cmd.Items);
+        if (validationError is not null)
+            return Result<Consultation>.Failure("VALIDATION", validationError);
 
-        ApplyDraftFields(c, cmd);
-        ReplaceDraftItems(c, cmd.Items);
-        await db.SaveChangesAsync(ct);
-        await tx.CommitAsync(ct);
-        return Result<Consultation>.Success(c);
+        await using var tx = await db.BeginImmediateAsync(ct);
+        try
+        {
+            var c = await db.Consultations.Include(x => x.PrescriptionItems).FirstOrDefaultAsync(x => x.Id == id, ct);
+            if (c is null) return Result<Consultation>.Failure("NOT_FOUND", "Consultation not found.");
+            if (c.Status != "DRAFT") return Result<Consultation>.Failure("IMMUTABLE", "Cannot edit a finalized consultation. Use an addendum.");
+
+            ApplyDraftFields(c, cmd);
+            ReplaceDraftItems(c, cmd.Items);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return Result<Consultation>.Success(c);
+        }
+        catch
+        {
+            db.ChangeTracker.Clear();
+            throw;
+        }
     }
 
     public async Task<Result> DiscardDraftAsync(Guid id, CancellationToken ct = default)
@@ -83,6 +95,10 @@ public sealed class ConsultationService(
     {
         var currency = await settings.GetAsync(SettingsKeys.CurrencyCode, DomainConstants.DefaultCurrency, ct);
         var deltas = new List<StockDelta>();
+
+        var validationError = ValidateDraftItems(cmd.Items);
+        if (validationError is not null)
+            return Result<FinalizeConsultationResult>.Failure("VALIDATION", validationError);
 
         await using var tx = await db.BeginImmediateAsync(ct);
         var c = await db.Consultations.Include(x => x.Appointment).Include(x => x.PrescriptionItems).FirstOrDefaultAsync(x => x.Id == id, ct);
@@ -309,11 +325,35 @@ public sealed class ConsultationService(
         c.UpdatedAt = UtcTime.NowUtc();
     }
 
+    private static string? ValidateDraftItems(IReadOnlyList<PrescriptionItemDraft> drafts)
+    {
+        foreach (var d in drafts)
+        {
+            var name = string.IsNullOrWhiteSpace(d.MedicineName) ? "Medicine" : d.MedicineName.Trim();
+            var prescMilli = ScaledMath.ToMilliUnits(d.QuantityPrescribed);
+            if (prescMilli <= 0)
+                return $"Total Qty for '{name}' must be greater than 0.";
+
+            if (d.DispensingSource != "EXTERNAL_PHARMACY")
+            {
+                var dispMilli = ScaledMath.ToMilliUnits(d.QuantityDispensed);
+                if (dispMilli < 0)
+                    return $"Given Now for '{name}' cannot be negative.";
+                if (dispMilli > prescMilli)
+                    return $"Given Now ({d.QuantityDispensed:0.##}) cannot be more than Total Qty ({d.QuantityPrescribed:0.##}) for '{name}'.";
+            }
+        }
+        return null;
+    }
+
     private void ReplaceDraftItems(Consultation c, IReadOnlyList<PrescriptionItemDraft> drafts)
     {
         if (c.PrescriptionItems.Count > 0)
-            db.PrescriptionItems.RemoveRange(c.PrescriptionItems);
-        c.PrescriptionItems.Clear();
+        {
+            var existing = c.PrescriptionItems.ToList();
+            db.PrescriptionItems.RemoveRange(existing);
+            c.PrescriptionItems.Clear();
+        }
 
         var now = UtcTime.NowUtc();
         foreach (var d in drafts)

@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MedLedger.Core.Contracts;
+using MedLedger.Desktop.Controls;
 using MedLedger.Desktop.Helpers;
 
 namespace MedLedger.Desktop.ViewModels;
@@ -37,17 +39,21 @@ public partial class AnalyticsViewModel : ViewModelBase
     [ObservableProperty] private string _totalRevenueText = "₹0.00";
     [ObservableProperty] private string _consultFeesText = "₹0.00";
     [ObservableProperty] private string _medChargesText = "₹0.00";
-    [ObservableProperty] private string _discountsText = "₹0.00";
     [ObservableProperty] private string _pendingUnpaidText = "₹0.00";
     [ObservableProperty] private string _avgPerVisitText = "—";
-    [ObservableProperty] private string _visitCountsText = "0 paid | 0 unpaid | 0 waived";
+    [ObservableProperty] private string _stockSpendPaidText = "₹0.00";
+    [ObservableProperty] private string _stockPayableUnpaidText = "₹0.00";
+    [ObservableProperty] private string _netCashFlowText = "₹0.00";
+    [ObservableProperty] private string _currencySymbol = "₹";
+    [ObservableProperty] private IReadOnlyList<ChartPoint> _dailyRevenueSeries = [];
+    [ObservableProperty] private IReadOnlyList<ChartPoint> _monthlyRevenueSeries = [];
+    [ObservableProperty] private IReadOnlyList<ChartPoint> _cashFlowSeries = [];
 
     public ObservableCollection<string> Insights { get; } = [];
     public ObservableCollection<StockTierRow> StockRows { get; } = [];
     public ObservableCollection<StatusCount> AppointmentStatuses { get; } = [];
     public ObservableCollection<BarItemVm> TopDiagnoses { get; } = [];
     public ObservableCollection<BarItemVm> PeakDays { get; } = [];
-    public ObservableCollection<BarItemVm> PaymentModes { get; } = [];
 
     public AnalyticsViewModel(IAnalyticsService analytics, IFileDialogService dialogs)
     {
@@ -55,7 +61,8 @@ public partial class AnalyticsViewModel : ViewModelBase
         _dialogs = dialogs;
     }
 
-    private string CurrentTabKey => SelectedTabIndex switch { 1 => "PATIENTS", 2 => "EARNINGS", _ => "STOCK" };
+    // Tab order: 0 = Earnings / Revenue, 1 = Patients & Appointments, 2 = Stock
+    private string CurrentTabKey => SelectedTabIndex switch { 1 => "PATIENTS", 2 => "STOCK", _ => "EARNINGS" };
 
     [RelayCommand]
     public async Task ApplyPresetAsync(string preset)
@@ -128,17 +135,43 @@ public partial class AnalyticsViewModel : ViewModelBase
 
             var earn = await _analytics.GetEarningsAnalyticsAsync(start, end, cur);
             var sym = SharedKernel.ScaledMath.CurrencySymbol(earn.CurrencyCode);
+            CurrencySymbol = sym;
             TotalRevenueText = $"{sym}{earn.TotalRevenue:N2}";
             ConsultFeesText = $"{sym}{earn.ConsultationFees:N2}";
             MedChargesText = $"{sym}{earn.MedicineCharges:N2}";
-            DiscountsText = $"{sym}{earn.Discounts:N2}";
             PendingUnpaidText = $"{sym}{earn.PendingUnpaid:N2}";
             AvgPerVisitText = earn.AvgRevenuePerVisit.HasValue ? $"{sym}{earn.AvgRevenuePerVisit:N2}" : "—";
-            VisitCountsText = $"{earn.PaidVisits} paid | {earn.UnpaidVisits} unpaid | {earn.WaivedVisits} waived";
+            StockSpendPaidText = $"{sym}{earn.StockSpendPaid:N2}";
+            StockPayableUnpaidText = $"{sym}{earn.StockPayableUnpaid:N2}";
+            NetCashFlowText = $"{sym}{earn.NetCashFlow:N2}";
 
-            PaymentModes.Clear();
-            var maxPm = earn.PaymentModeMix.Count > 0 ? earn.PaymentModeMix.Max(x => x.Count) : 1;
-            foreach (var pm in earn.PaymentModeMix) PaymentModes.Add(new BarItemVm(pm.Label, pm.Count, Math.Max(12, pm.Count * 180.0 / maxPm)));
+            // Daily earnings line/area series
+            DailyRevenueSeries = earn.DailyTrend
+                .Select(d =>
+                {
+                    var lbl = DateOnly.TryParse(d.Date, out var dt) ? dt.ToString("dd MMM", CultureInfo.InvariantCulture) : d.Date;
+                    return new ChartPoint(lbl, d.Amount);
+                })
+                .ToList();
+
+            // Monthly earnings bar series (aggregated from daily trend)
+            MonthlyRevenueSeries = earn.DailyTrend
+                .GroupBy(d => DateOnly.TryParse(d.Date, out var dt) ? new DateOnly(dt.Year, dt.Month, 1) : DateOnly.MinValue)
+                .Where(g => g.Key != DateOnly.MinValue)
+                .OrderBy(g => g.Key)
+                .Select(g => new ChartPoint(g.Key.ToString("MMM yy", CultureInfo.InvariantCulture), g.Sum(x => x.Amount), "#0284C7"))
+                .ToList();
+
+            // Revenue vs Stock Spend comparison bar chart (always shows real clinic totals!)
+            CashFlowSeries =
+            [
+                new("Revenue", earn.TotalRevenue, "#16A34A"),
+                new("Consult", earn.ConsultationFees, "#0284C7"),
+                new("Meds", earn.MedicineCharges, "#0D9488"),
+                new("Stock Paid", earn.StockSpendPaid, "#DC2626"),
+                new("Payable", earn.StockPayableUnpaid, "#EA580C"),
+                new("Net Flow", earn.NetCashFlow, earn.NetCashFlow >= 0m ? "#0F766E" : "#991B1B")
+            ];
         }
         catch (Exception ex)
         {

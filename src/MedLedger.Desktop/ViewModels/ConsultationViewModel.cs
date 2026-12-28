@@ -25,6 +25,38 @@ public partial class ConsultationViewModel : ViewModelBase
     [ObservableProperty] private bool _isFinalized;
     [ObservableProperty] private bool _isDraft = true;
     [ObservableProperty] private string _currencyCode = "INR";
+    [ObservableProperty] private string _autoSaveStatus = "";
+
+    private CancellationTokenSource? _autoSaveCts;
+    private readonly SemaphoreSlim _autoSaveGate = new(1, 1);
+    private readonly List<PrescriptionLineVm> _subscribedItems = [];
+    private bool _suppressAutoSave;
+    private bool _hasPendingAutoSave;
+
+    internal TimeSpan AutoSaveDebounce { get; set; } = TimeSpan.FromMilliseconds(700);
+    internal bool HasPendingAutoSave => _hasPendingAutoSave;
+
+    private static readonly HashSet<string> AutoSaveDraftProperties = new(StringComparer.Ordinal)
+    {
+        nameof(VitalBp), nameof(VitalTemp), nameof(VitalPulse), nameof(VitalSpo2), nameof(VitalWeight),
+        nameof(ChiefComplaint), nameof(DiagnosisSummary), nameof(ClinicalNotes),
+        nameof(FollowUpMode), nameof(FollowUpAmount), nameof(FollowUpDateValue),
+        nameof(ConsultationFee), nameof(MedicineCharge), nameof(DiscountAmount)
+    };
+
+    private static readonly HashSet<string> AutoSaveItemProperties = new(StringComparer.Ordinal)
+    {
+        nameof(PrescriptionLineVm.MedicineName),
+        nameof(PrescriptionLineVm.Unit),
+        nameof(PrescriptionLineVm.DispensingSource),
+        nameof(PrescriptionLineVm.Dosage),
+        nameof(PrescriptionLineVm.Frequency),
+        nameof(PrescriptionLineVm.Route),
+        nameof(PrescriptionLineVm.Duration),
+        nameof(PrescriptionLineVm.Instructions),
+        nameof(PrescriptionLineVm.QuantityPrescribed),
+        nameof(PrescriptionLineVm.QuantityDispensed)
+    };
 
     // Clinical fields — structured vitals + flexible follow-up + quick diagnosis chips
     [ObservableProperty] private string _vitalBp = "";
@@ -101,6 +133,8 @@ public partial class ConsultationViewModel : ViewModelBase
     public ObservableCollection<PatientConsultationDetailVm> PatientHistory { get; } = [];
 
     public event Func<Task>? BackRequested;
+    public event Func<PdfPreviewRequest, Task>? PreviewRequested;
+    public event Func<string, PrescriptionLineVm, bool, Task<PrescriptionLineVm?>>? MedicineEntryRequested;
 
     public ConsultationViewModel(IConsultationService consultations, IInventoryService inventory, IReportPdfService reports, IPatientService patients, IFileDialogService dialogs, ISettingsService settings)
     {
@@ -110,6 +144,146 @@ public partial class ConsultationViewModel : ViewModelBase
         _patients = patients;
         _dialogs = dialogs;
         _settings = settings;
+
+        PropertyChanged += OnDraftPropertyChanged;
+        Items.CollectionChanged += OnDraftCollectionChanged;
+        SelectedTreatments.CollectionChanged += OnDraftCollectionChanged;
+    }
+
+    private void OnDraftPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is not null && AutoSaveDraftProperties.Contains(e.PropertyName))
+            ScheduleAutoSave();
+    }
+
+    private void OnDraftCollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+    {
+        if (ReferenceEquals(sender, Items))
+            SyncItemSubscriptions();
+        ScheduleAutoSave();
+    }
+
+    private void OnPrescriptionLinePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is not null && AutoSaveItemProperties.Contains(e.PropertyName))
+            ScheduleAutoSave();
+    }
+
+    private void SyncItemSubscriptions()
+    {
+        foreach (var prev in _subscribedItems)
+            prev.PropertyChanged -= OnPrescriptionLinePropertyChanged;
+        _subscribedItems.Clear();
+
+        foreach (var item in Items)
+        {
+            item.PropertyChanged += OnPrescriptionLinePropertyChanged;
+            _subscribedItems.Add(item);
+        }
+    }
+
+    private void ScheduleAutoSave()
+    {
+        if (_suppressAutoSave || !ConsultationId.HasValue || IsFinalized)
+            return;
+
+        _hasPendingAutoSave = true;
+        AutoSaveStatus = "Saving draft…";
+
+        var oldCts = _autoSaveCts;
+        _autoSaveCts = new CancellationTokenSource();
+        oldCts?.Cancel();
+        oldCts?.Dispose();
+
+        var token = _autoSaveCts.Token;
+        _ = DebouncedAutoSaveAsync(token);
+    }
+
+    private async Task DebouncedAutoSaveAsync(CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(AutoSaveDebounce, ct);
+            await SaveDraftCoreAsync(ct);
+        }
+        catch (OperationCanceledException)
+        {
+            // Replaced by a newer edit or flushed explicitly.
+        }
+    }
+
+    private async Task SaveDraftCoreAsync(CancellationToken ct)
+    {
+        await _autoSaveGate.WaitAsync(ct);
+        try
+        {
+            if (!_hasPendingAutoSave || !ConsultationId.HasValue || IsFinalized)
+                return;
+
+            var id = ConsultationId.Value;
+            var cmd = BuildCommand(allowPayment: false);
+            _hasPendingAutoSave = false;
+
+            var res = await _consultations.SaveDraftAsync(id, cmd, ct);
+            if (!res.IsSuccess)
+            {
+                _hasPendingAutoSave = true;
+                if (ConsultationId == id && !IsFinalized)
+                {
+                    AutoSaveStatus = "Auto-save failed";
+                    SetError($"Draft auto-save failed: {res.Error!.Message}");
+                }
+                return;
+            }
+
+            if (ConsultationId == id && !IsFinalized)
+                AutoSaveStatus = _hasPendingAutoSave ? "Saving draft…" : $"Draft saved {DateTime.Now:hh:mm tt}";
+        }
+        catch (OperationCanceledException)
+        {
+            // Keep pending state intact so the next save or flush persists it.
+        }
+        catch (Exception ex)
+        {
+            _hasPendingAutoSave = true;
+            if (ConsultationId.HasValue && !IsFinalized)
+            {
+                AutoSaveStatus = "Auto-save failed";
+                SetError($"Draft auto-save failed: {ex.Message}");
+            }
+        }
+        finally
+        {
+            _autoSaveGate.Release();
+        }
+    }
+
+    private void CancelPendingTimer()
+    {
+        var oldCts = _autoSaveCts;
+        _autoSaveCts = null;
+        oldCts?.Cancel();
+        oldCts?.Dispose();
+    }
+
+    public async Task FlushPendingDraftAsync()
+    {
+        CancelPendingTimer();
+        if (_hasPendingAutoSave && ConsultationId.HasValue && !IsFinalized)
+            await SaveDraftCoreAsync(CancellationToken.None);
+        else
+        {
+            await _autoSaveGate.WaitAsync();
+            _autoSaveGate.Release();
+        }
+    }
+
+    private async Task CancelAndDrainAutoSaveAsync()
+    {
+        CancelPendingTimer();
+        _hasPendingAutoSave = false;
+        await _autoSaveGate.WaitAsync();
+        _autoSaveGate.Release();
     }
 
     partial void OnPaymentStatusChanged(string value) => OnPropertyChanged(nameof(IsPaymentModeEnabled));
@@ -139,6 +313,7 @@ public partial class ConsultationViewModel : ViewModelBase
     [RelayCommand]
     public async Task GoBackAsync()
     {
+        await FlushPendingDraftAsync();
         if (BackRequested != null) await BackRequested();
     }
 
@@ -146,6 +321,7 @@ public partial class ConsultationViewModel : ViewModelBase
     {
         try
         {
+            await FlushPendingDraftAsync();
             AppointmentId = appointmentId;
             SelectedTabIndex = 0;
             await LoadTreatmentsCatalogAsync();
@@ -180,10 +356,16 @@ public partial class ConsultationViewModel : ViewModelBase
 
     private async Task PopulateFromConsultationAsync(Consultation c)
     {
+        _suppressAutoSave = true;
+        CancelPendingTimer();
+        _hasPendingAutoSave = false;
+        try
+        {
         ConsultationId = c.Id;
         ConsultationStatus = c.Status;
         IsFinalized = c.Status == "FINALIZED";
         IsDraft = !IsFinalized;
+        AutoSaveStatus = IsDraft ? "Auto-save on" : "";
         CurrencyCode = c.CurrencyCode ?? "INR";
 
         var patientRes = await _patients.GetByIdAsync(c.PatientId);
@@ -291,6 +473,12 @@ public partial class ConsultationViewModel : ViewModelBase
         Reports.Clear();
         var rpts = await _reports.GetByConsultationAsync(c.Id);
         foreach (var r in rpts) Reports.Add(r);
+        }
+        finally
+        {
+            SyncItemSubscriptions();
+            _suppressAutoSave = false;
+        }
     }
 
     private async Task LoadPatientHistoryAsync(Guid patientId, Guid currentConsultationId, Patient? patient)
@@ -355,20 +543,6 @@ public partial class ConsultationViewModel : ViewModelBase
         SerializeTreatments());
 
     [RelayCommand]
-    public async Task SaveDraftAsync()
-    {
-        if (!ConsultationId.HasValue || IsFinalized) return;
-        var keptStatus = PaymentStatus;
-        var keptMode = PaymentMode;
-        var res = await _consultations.SaveDraftAsync(ConsultationId.Value, BuildCommand(allowPayment: false));
-        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
-        await PopulateFromConsultationAsync(res.Value!);
-        PaymentStatus = keptStatus;
-        PaymentMode = keptMode;
-        SetInfo("Draft saved. Selected payment status will apply when you finalize.");
-    }
-
-    [RelayCommand]
     public async Task DiscardDraftAsync()
     {
         if (!ConsultationId.HasValue || IsFinalized) return;
@@ -378,9 +552,11 @@ public partial class ConsultationViewModel : ViewModelBase
             confirmLabel: "Discard Draft",
             cancelLabel: "Keep Editing");
         if (!ok) return;
+        await CancelAndDrainAutoSaveAsync();
         var res = await _consultations.DiscardDraftAsync(ConsultationId.Value);
         if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
         ConsultationId = null;
+        AutoSaveStatus = "";
         Items.Clear();
         SetInfo("Draft discarded.");
     }
@@ -389,8 +565,10 @@ public partial class ConsultationViewModel : ViewModelBase
     public async Task FinalizeAsync()
     {
         if (!ConsultationId.HasValue || IsFinalized) return;
+        await CancelAndDrainAutoSaveAsync();
         var res = await _consultations.FinalizeAsync(ConsultationId.Value, BuildCommand(allowPayment: true));
         if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
+        AutoSaveStatus = "";
         await LoadCatalogAsync();
         await PopulateFromConsultationAsync(res.Value!.Consultation);
         SetInfo($"Consultation finalized! {res.Value.StockDeltas.Count} stock item(s) updated.");

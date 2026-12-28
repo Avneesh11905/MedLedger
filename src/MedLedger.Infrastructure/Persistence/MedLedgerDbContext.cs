@@ -15,6 +15,7 @@ public sealed class MedLedgerDbContext(DbContextOptions<MedLedgerDbContext> opti
     public DbSet<PrescriptionItem> PrescriptionItems => Set<PrescriptionItem>();
     public DbSet<ClinicalReport> ClinicalReports => Set<ClinicalReport>();
     public DbSet<Medicine> Medicines => Set<Medicine>();
+    public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<StockTransaction> StockTransactions => Set<StockTransaction>();
     public DbSet<NotificationOutbox> NotificationOutbox => Set<NotificationOutbox>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
@@ -253,6 +254,8 @@ public sealed class MedLedgerDbContext(DbContextOptions<MedLedgerDbContext> opti
                 t.HasCheckConstraint("chk_stx_sign", "(tx_type IN ('RESTOCK_IN', 'MANUAL_ADJUSTMENT_IN', 'RETURN_REVERSAL') AND quantity_delta > 0) OR (tx_type IN ('DISPENSED_OUT', 'MANUAL_ADJUSTMENT_OUT', 'EXPIRED_WRITE_OFF') AND quantity_delta < 0)");
                 t.HasCheckConstraint("chk_stx_reason", "tx_type NOT IN ('MANUAL_ADJUSTMENT_IN', 'MANUAL_ADJUSTMENT_OUT', 'EXPIRED_WRITE_OFF', 'RETURN_REVERSAL') OR (reason IS NOT NULL AND length(trim(reason)) > 0)");
                 t.HasCheckConstraint("chk_stx_rx_refs", "tx_type NOT IN ('DISPENSED_OUT', 'RETURN_REVERSAL') OR (reference_prescription_item_id IS NOT NULL AND reference_consultation_id IS NOT NULL)");
+                t.HasCheckConstraint("chk_stx_cost_nonneg", "total_cost IS NULL OR total_cost >= 0");
+                t.HasCheckConstraint("chk_stx_payment_status", "payment_status IS NULL OR payment_status IN ('PAID', 'UNPAID')");
             });
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id");
@@ -265,13 +268,38 @@ public sealed class MedLedgerDbContext(DbContextOptions<MedLedgerDbContext> opti
             e.Property(x => x.BatchNumber).HasColumnName("batch_number");
             e.Property(x => x.ExpiryDate).HasColumnName("expiry_date");
             e.Property(x => x.Reason).HasColumnName("reason");
+            e.Property(x => x.TotalCostMinor).HasColumnName("total_cost");
+            e.Property(x => x.SupplierId).HasColumnName("supplier_id");
+            e.Property(x => x.SupplierName).HasColumnName("supplier_name");
+            e.Property(x => x.SupplierPhone).HasColumnName("supplier_phone");
+            e.Property(x => x.PaymentStatus).HasColumnName("payment_status");
+            e.Property(x => x.PaymentMode).HasColumnName("payment_mode");
+            e.Property(x => x.PaidAt).HasColumnName("paid_at");
             e.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
             e.HasIndex(x => new { x.MedicineId, x.CreatedAt }).HasDatabaseName("ix_stock_tx_medicine_date");
+            e.HasIndex(x => x.SupplierId).HasDatabaseName("ix_stock_tx_supplier");
             e.HasIndex(x => x.ReferencePrescriptionItemId).IsUnique().HasDatabaseName("ux_stock_tx_single_dispense").HasFilter("tx_type = 'DISPENSED_OUT'");
             e.HasIndex(x => x.ReferencePrescriptionItemId).IsUnique().HasDatabaseName("ux_stock_tx_single_reversal").HasFilter("tx_type = 'RETURN_REVERSAL'");
             e.HasOne(x => x.Medicine).WithMany(m => m.StockTransactions).HasForeignKey(x => x.MedicineId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.Supplier).WithMany(s => s.StockTransactions).HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne(x => x.Consultation).WithMany(c => c.StockTransactions).HasForeignKey(x => x.ReferenceConsultationId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.PrescriptionItem).WithMany(p => p.StockTransactions).HasForeignKey(x => x.ReferencePrescriptionItemId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<Supplier>(e =>
+        {
+            e.ToTable("suppliers");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.Name).HasColumnName("name").IsRequired();
+            e.HasIndex(x => x.Name).IsUnique().HasDatabaseName("ux_suppliers_name");
+            e.Property(x => x.Phone).HasColumnName("phone");
+            e.Property(x => x.Address).HasColumnName("address");
+            e.Property(x => x.GstNumber).HasColumnName("gst_number");
+            e.Property(x => x.Notes).HasColumnName("notes");
+            e.Property(x => x.IsActive).HasColumnName("is_active");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
         });
 
         b.Entity<NotificationOutbox>(e =>
@@ -330,6 +358,8 @@ public sealed class MedLedgerDbContext(DbContextOptions<MedLedgerDbContext> opti
     }
 
     private const string InitialMigrationId = "20261227180323_InitialCreate";
+    private const string StockPurchasePaymentsMigrationId = "20261227214752_AddStockPurchasePayments";
+    private const string SuppliersTableMigrationId = "20261227224044_AddSuppliersTable";
     private const string EfProductVersion = "10.0.16";
     private const int MaxPreMigrationBackups = 5;
 
@@ -354,6 +384,18 @@ public sealed class MedLedgerDbContext(DbContextOptions<MedLedgerDbContext> opti
                 await Database.ExecuteSqlInterpolatedAsync(
                     $"INSERT OR IGNORE INTO \"__EFMigrationsHistory\" (\"MigrationId\", \"ProductVersion\") VALUES ({InitialMigrationId}, {EfProductVersion});",
                     ct);
+                if (await ColumnExistsAsync("stock_transactions", "paid_at", ct))
+                {
+                    await Database.ExecuteSqlInterpolatedAsync(
+                        $"INSERT OR IGNORE INTO \"__EFMigrationsHistory\" (\"MigrationId\", \"ProductVersion\") VALUES ({StockPurchasePaymentsMigrationId}, {EfProductVersion});",
+                        ct);
+                }
+                if (await TableExistsAsync("suppliers", ct))
+                {
+                    await Database.ExecuteSqlInterpolatedAsync(
+                        $"INSERT OR IGNORE INTO \"__EFMigrationsHistory\" (\"MigrationId\", \"ProductVersion\") VALUES ({SuppliersTableMigrationId}, {EfProductVersion});",
+                        ct);
+                }
             }
         }
 
@@ -367,6 +409,47 @@ public sealed class MedLedgerDbContext(DbContextOptions<MedLedgerDbContext> opti
         }
 
         await InitializeSqlitePragmasAsync(ct);
+        await BackfillSuppliersFromTransactionsAsync(ct);
+    }
+
+    private async Task BackfillSuppliersFromTransactionsAsync(CancellationToken ct)
+    {
+        var orphans = await StockTransactions
+            .Where(t => t.TxType == "RESTOCK_IN" && t.SupplierId == null && t.SupplierName != null && t.SupplierName != "")
+            .ToListAsync(ct);
+        if (orphans.Count == 0) return;
+
+        var existing = await Suppliers.ToListAsync(ct);
+        var byName = existing.ToDictionary(s => s.Name.Trim().ToLowerInvariant(), s => s);
+        var now = DateTimeOffset.UtcNow.ToString("O");
+
+        foreach (var tx in orphans)
+        {
+            var name = tx.SupplierName!.Trim();
+            if (name.Length == 0) continue;
+            var key = name.ToLowerInvariant();
+            if (!byName.TryGetValue(key, out var sup))
+            {
+                sup = new Supplier
+                {
+                    Id = Guid.NewGuid(),
+                    Name = name,
+                    Phone = string.IsNullOrWhiteSpace(tx.SupplierPhone) ? null : tx.SupplierPhone.Trim(),
+                    IsActive = true,
+                    CreatedAt = tx.CreatedAt,
+                    UpdatedAt = now
+                };
+                Suppliers.Add(sup);
+                byName[key] = sup;
+            }
+            else if (string.IsNullOrWhiteSpace(sup.Phone) && !string.IsNullOrWhiteSpace(tx.SupplierPhone))
+            {
+                sup.Phone = tx.SupplierPhone.Trim();
+            }
+            tx.SupplierId = sup.Id;
+        }
+
+        await SaveChangesAsync(ct);
     }
 
     public async Task InitializeSqlitePragmasAsync(CancellationToken ct = default)
@@ -413,6 +496,32 @@ public sealed class MedLedgerDbContext(DbContextOptions<MedLedgerDbContext> opti
             await using var cmd = conn.CreateCommand();
             cmd.CommandText = "SELECT 1 FROM \"__EFMigrationsHistory\" LIMIT 1;";
             return await cmd.ExecuteScalarAsync(ct) is not null;
+        }
+        finally
+        {
+            if (openedHere)
+                await conn.CloseAsync();
+        }
+    }
+
+    private async Task<bool> ColumnExistsAsync(string tableName, string columnName, CancellationToken ct)
+    {
+        var conn = Database.GetDbConnection();
+        var openedHere = conn.State != System.Data.ConnectionState.Open;
+        if (openedHere)
+            await conn.OpenAsync(ct);
+
+        try
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = $"PRAGMA table_info(\"{tableName}\");";
+            await using var reader = await cmd.ExecuteReaderAsync(ct);
+            while (await reader.ReadAsync(ct))
+            {
+                if (string.Equals(reader.GetString(1), columnName, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
         }
         finally
         {

@@ -18,7 +18,11 @@ public static class DependencyInjection
 {
     public static IServiceCollection RegisterServices(this IServiceCollection services)
     {
-        var appPaths = new AppPaths();
+#if DEBUG
+        var appPaths = new AppPaths(isDevelopment: true);
+#else
+        var appPaths = new AppPaths(isDevelopment: false);
+#endif
 
         services.AddSingleton<IAppPaths>(appPaths);
         services.AddSingleton<ISecretProtector, OsSecretProtector>();
@@ -45,6 +49,7 @@ public static class DependencyInjection
         services.AddTransient<IPatientService, PatientService>();
         services.AddTransient<IAppointmentService, AppointmentService>();
         services.AddTransient<IInventoryService, InventoryService>();
+        services.AddTransient<ISupplierService, SupplierService>();
         services.AddTransient<IConsultationService, ConsultationService>();
         services.AddTransient<IReportPdfService, ReportPdfService>();
         services.AddTransient<IAnalyticsService, AnalyticsService>();
@@ -55,6 +60,8 @@ public static class DependencyInjection
         services.AddTransient<AppointmentsViewModel>();
         services.AddTransient<ConsultationViewModel>();
         services.AddTransient<InventoryViewModel>();
+        services.AddTransient<SuppliersViewModel>();
+        services.AddTransient<TreatmentsViewModel>();
         services.AddTransient<AnalyticsViewModel>();
         services.AddTransient<SettingsViewModel>();
         services.AddSingleton<MainWindowViewModel>();

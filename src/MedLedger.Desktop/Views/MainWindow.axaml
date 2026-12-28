@@ -60,6 +60,12 @@
     <DataTemplate DataType="{x:Type vm:InventoryViewModel}">
       <views:InventoryView />
     </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:SuppliersViewModel}">
+      <views:SuppliersView />
+    </DataTemplate>
+    <DataTemplate DataType="{x:Type vm:TreatmentsViewModel}">
+      <views:TreatmentsView />
+    </DataTemplate>
     <DataTemplate DataType="{x:Type vm:AnalyticsViewModel}">
       <views:AnalyticsView />
     </DataTemplate>
@@ -78,13 +84,13 @@
       <DockPanel>
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="4,4,0,22"
                     Background="Transparent" PointerPressed="OnTitleBarPointerPressed">
-          <Border Width="36" Height="36" CornerRadius="8" Background="#1E293B" ClipToBounds="True"
+          <Border Width="48" Height="48" CornerRadius="10" Background="{Binding ClinicLogoBadgeBackground}" ClipToBounds="True"
                   IsVisible="{Binding HasClinicLogo}">
-            <Image Source="{Binding ClinicLogoBitmap}" Stretch="UniformToFill"/>
+            <Image Source="{Binding ClinicLogoBitmap}" Stretch="Uniform" Margin="2"/>
           </Border>
           <StackPanel VerticalAlignment="Center" Spacing="2">
             <TextBlock Text="MedLedger" FontSize="19" FontWeight="Bold" Foreground="#FFFFFF"/>
-            <TextBlock Text="{Binding ClinicName}" FontSize="11" Foreground="#94A3B8" TextTrimming="CharacterEllipsis" MaxWidth="150"/>
+            <TextBlock Text="{Binding ClinicName}" FontSize="11" Foreground="#94A3B8" TextTrimming="CharacterEllipsis" MaxWidth="140"/>
           </StackPanel>
         </StackPanel>
 
@@ -102,6 +108,10 @@
                   Command="{Binding NavigateCommand}" CommandParameter="Patients" Content="Patients"/>
           <Button Classes="nav" Classes.active="{Binding IsInventoryActive}"
                   Command="{Binding NavigateCommand}" CommandParameter="Inventory" Content="Medicine Stock"/>
+          <Button Classes="nav" Classes.active="{Binding IsSuppliersActive}"
+                  Command="{Binding NavigateCommand}" CommandParameter="Suppliers" Content="Suppliers"/>
+          <Button Classes="nav" Classes.active="{Binding IsTreatmentsActive}"
+                  Command="{Binding NavigateCommand}" CommandParameter="Treatments" Content="Treatments"/>
           <Button Classes="nav" Classes.active="{Binding IsAnalyticsActive}"
                   Command="{Binding NavigateCommand}" CommandParameter="Analytics" Content="Analytics"/>
           <Separator Background="#1E293B" Margin="0,8"/>
@@ -197,6 +207,16 @@
     <controls:WalkInDialog Grid.Column="0" Grid.ColumnSpan="2"
                            DataContext="{Binding WalkInDialog}"
                            ZIndex="180"/>
+
+    <!-- Medicine Add / Edit Modal -->
+    <controls:MedicineEntryDialog Grid.Column="0" Grid.ColumnSpan="2"
+                                  DataContext="{Binding MedicineEntryDialog}"
+                                  ZIndex="185"/>
+
+    <!-- PDF Preview Modal -->
+    <controls:PdfPreviewDialog Grid.Column="0" Grid.ColumnSpan="2"
+                               DataContext="{Binding PdfPreview}"
+                               ZIndex="195"/>
 
     <!-- Full-window Confirmation Modal -->
     <controls:ConfirmDialog Grid.Column="0" Grid.ColumnSpan="2"

@@ -5,44 +5,42 @@
              x:Class="MedLedger.Desktop.Views.InventoryView"
              x:DataType="vm:InventoryViewModel">
   <Grid RowDefinitions="Auto,Auto,*" RowSpacing="14">
-    <DockPanel Grid.Row="0">
-      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
-        <Button Classes="secondary" Content="Stock-In" Command="{Binding OpenRestockCommand}"/>
-        <Button Classes="secondary" Content="Adjust / Write-Off" Command="{Binding OpenAdjustCommand}"/>
-        <Button Classes="secondary" Content="Edit" Command="{Binding StartEditMedicineCommand}"/>
-        <Button Classes="secondary" Content="Archive / Restore" Command="{Binding ToggleArchiveCommand}"/>
+    <DockPanel Grid.Row="0" LastChildFill="True">
+      <WrapPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="12,0,0,0">
+        <Button Classes="info" Content="Stock-In" Margin="0,0,8,0" Command="{Binding OpenRestockCommand}"/>
+        <Button Classes="warning" Content="Adjust / Write-Off" Margin="0,0,8,0" Command="{Binding OpenAdjustCommand}"/>
+        <Button Classes="dark" Content="Edit" Margin="0,0,8,0" Command="{Binding StartEditMedicineCommand}"/>
+        <Button Classes="danger" Content="Archive / Restore" Margin="0,0,8,0" Command="{Binding ToggleArchiveCommand}"/>
         <Button Classes="primary" Content="+ New Medicine" Command="{Binding StartNewMedicineCommand}"/>
-      </StackPanel>
-      <StackPanel>
+      </WrapPanel>
+      <StackPanel VerticalAlignment="Center">
         <TextBlock Classes="h1" Text="Medicine Stock"/>
-        <TextBlock Classes="muted" Text="Registry, unit-safe ledger, CSV import, and live visual status badges"/>
+        <TextBlock Classes="muted" Text="Registry, unit-safe ledger, CSV import, and live visual status badges" TextWrapping="Wrap"/>
       </StackPanel>
     </DockPanel>
 
-    <StackPanel Grid.Row="1" Spacing="8">
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <TextBox Width="220" Watermark="Search SKU or name..." Text="{Binding SearchQuery}"/>
-        <ComboBox Width="140" ItemsSource="{Binding StatusFilters}" SelectedItem="{Binding StatusFilter}"/>
-        <CheckBox Content="Include archived" IsChecked="{Binding IncludeInactive}" VerticalAlignment="Center"/>
-        <Button Classes="secondary" Content="Search" Command="{Binding LoadCommand}"/>
-        <TextBox Width="200" Watermark="Select CSV file..." Text="{Binding CsvImportPath}"/>
-        <Button Classes="secondary" Content="Browse..." Command="{Binding BrowseCsvCommand}"/>
-        <Button Classes="secondary" Content="Import CSV" Command="{Binding ImportCsvCommand}"/>
-      </StackPanel>
-    </StackPanel>
+    <WrapPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Center">
+      <TextBox Width="210" Margin="0,0,8,6" Watermark="Search SKU or name..." Text="{Binding SearchQuery}"/>
+      <ComboBox Width="130" Margin="0,0,8,6" ItemsSource="{Binding StatusFilters}" SelectedItem="{Binding StatusFilter}"/>
+      <CheckBox Content="Include archived" Margin="0,0,10,6" IsChecked="{Binding IncludeInactive}" VerticalAlignment="Center"/>
+      <Button Classes="secondary" Content="Search" Margin="0,0,12,6" Command="{Binding LoadCommand}"/>
+      <TextBox Width="180" Margin="0,0,8,6" Watermark="Select CSV file..." Text="{Binding CsvImportPath}"/>
+      <Button Classes="secondary" Content="Browse..." Margin="0,0,8,6" Command="{Binding BrowseCsvCommand}"/>
+      <Button Classes="info" Content="Import CSV" Margin="0,0,0,6" Command="{Binding ImportCsvCommand}"/>
+    </WrapPanel>
 
     <Grid Grid.Row="2" ColumnDefinitions="3*,2*" Margin="-8,0">
       <!-- Registry -->
       <Border Grid.Column="0" Classes="card" Margin="8,0">
-        <ListBox ItemsSource="{Binding Medicines}" SelectedItem="{Binding SelectedMedicine}">
+        <ListBox ItemsSource="{Binding Medicines}" SelectedItem="{Binding SelectedMedicine}" Tapped="OnMedicineListTapped">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:MedicineRow">
-              <Grid ColumnDefinitions="110,*,90,90,100" Margin="0,4">
-                <TextBlock Grid.Column="0" Text="{Binding Sku}" FontSize="12" Foreground="#64748B" VerticalAlignment="Center"/>
+              <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" ColumnSpacing="8" Margin="0,4">
+                <TextBlock Grid.Column="0" Text="{Binding Sku}" FontSize="12" Foreground="#64748B" MinWidth="28" VerticalAlignment="Center"/>
                 <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="2" Text="{Binding BalanceText}" FontSize="12" HorizontalAlignment="Right" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="3" Text="{Binding PriceText}" FontSize="12" Foreground="#475569" HorizontalAlignment="Right" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                <Border Grid.Column="4" CornerRadius="999" Padding="8,2" HorizontalAlignment="Right" VerticalAlignment="Center"
+                <TextBlock Grid.Column="2" Text="{Binding BalanceText}" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="3" Text="{Binding PriceText}" FontSize="12" Foreground="#475569" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                <Border Grid.Column="4" CornerRadius="999" Padding="7,2" HorizontalAlignment="Right" VerticalAlignment="Center"
                         Background="{Binding Status, Converter={x:Static conv:StatusBadgeBackgroundConverter.Instance}}">
                   <TextBlock Text="{Binding DisplayStatus}" FontSize="10" FontWeight="Bold"
                              Foreground="{Binding Status, Converter={x:Static conv:StatusBadgeForegroundConverter.Instance}}"/>
@@ -114,9 +112,55 @@
                   <NumericUpDown Value="{Binding CriticalThreshold, Converter={x:Static conv:SafeDecimalConverter.Instance}}" Minimum="0"/>
                 </StackPanel>
               </Grid>
-              <StackPanel IsVisible="{Binding IsCreatingNew}">
-                <TextBlock Classes="label" Text="Opening Stock (optional, in Base Unit)"/>
+              <StackPanel IsVisible="{Binding IsCreatingNew}" Spacing="8">
+                <TextBlock Classes="label" Text="{Binding OpeningStockLabel}"/>
                 <NumericUpDown Value="{Binding OpeningStock, Converter={x:Static conv:SafeDecimalConverter.Instance}}" Minimum="0" HorizontalContentAlignment="Left"/>
+                <TextBlock Classes="muted" Text="{Binding OpeningStockHint}" IsVisible="{Binding HasOpeningStockHint}"/>
+                <StackPanel Spacing="8">
+                  <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                    <StackPanel Grid.Column="0">
+                      <TextBlock Classes="label" Text="Total Bill"/>
+                      <NumericUpDown Value="{Binding RestockTotalCost, Converter={x:Static conv:SafeDecimalConverter.Instance}}" Minimum="0" FormatString="N2"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1">
+                      <TextBlock Classes="label" Text="Payment Status"/>
+                      <ComboBox ItemsSource="{Binding PaymentStatuses}" SelectedItem="{Binding RestockPaymentStatus}" HorizontalAlignment="Stretch"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                      <TextBlock Classes="label" Text="Mode"/>
+                      <ComboBox ItemsSource="{Binding PaymentModes}" SelectedItem="{Binding RestockPaymentMode}" IsEnabled="{Binding IsRestockPaid}" HorizontalAlignment="Stretch"/>
+                    </StackPanel>
+                  </Grid>
+                  <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                    <StackPanel Grid.Column="0">
+                      <TextBlock Classes="label" Text="Supplier Name (opt)"/>
+                      <Grid>
+                        <AutoCompleteBox x:Name="SupplierBoxNew"
+                                         ItemsSource="{Binding SupplierOptions}"
+                                         Text="{Binding SupplierName, Mode=TwoWay}"
+                                         FilterMode="Contains"
+                                         MinimumPrefixLength="0"
+                                         MaxDropDownHeight="180"
+                                         Padding="8,5,28,5"
+                                         Watermark="Search or type supplier..."
+                                         GotFocus="OnSupplierBoxGotFocus"/>
+                        <Button HorizontalAlignment="Right" VerticalAlignment="Stretch" Width="28"
+                                Background="Transparent" BorderThickness="0" Padding="0"
+                                Focusable="False" Cursor="Hand"
+                                ToolTip.Tip="Show suppliers"
+                                Tag="{Binding #SupplierBoxNew}"
+                                Click="OnSupplierDropDownToggleClick">
+                          <Path Data="M 1,3 L 5,7 L 9,3" Stroke="#64748B" StrokeThickness="1.3"
+                                Width="10" Height="10" Stretch="Uniform" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                        </Button>
+                      </Grid>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1">
+                      <TextBlock Classes="label" Text="Supplier Phone (opt)"/>
+                      <TextBox Text="{Binding SupplierPhone}" Watermark="+91..."/>
+                    </StackPanel>
+                  </Grid>
+                </StackPanel>
               </StackPanel>
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <Button Classes="primary" Content="Save" Command="{Binding SaveMedicineCommand}"/>
@@ -127,7 +171,7 @@
             <!-- Restock Panel -->
             <StackPanel IsVisible="{Binding IsRestockOpen}" Spacing="8">
               <TextBlock Classes="h2" Text="Stock-In (Restock)"/>
-              <Grid ColumnDefinitions="*,*">
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                 <StackPanel Grid.Column="0">
                   <TextBlock Classes="label" Text="Quantity"/>
                   <NumericUpDown Value="{Binding RestockQty, Converter={x:Static conv:SafeDecimalConverter.Instance}, ConverterParameter=1}" Minimum="0.001"/>
@@ -135,6 +179,49 @@
                 <StackPanel Grid.Column="1">
                   <TextBlock Classes="label" Text="Input Unit"/>
                   <ComboBox ItemsSource="{Binding UnitOptions}" SelectedItem="{Binding RestockUnit}" HorizontalAlignment="Stretch"/>
+                </StackPanel>
+              </Grid>
+              <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                <StackPanel Grid.Column="0">
+                  <TextBlock Classes="label" Text="Total Bill"/>
+                  <NumericUpDown Value="{Binding RestockTotalCost, Converter={x:Static conv:SafeDecimalConverter.Instance}}" Minimum="0" FormatString="N2"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1">
+                  <TextBlock Classes="label" Text="Payment Status"/>
+                  <ComboBox ItemsSource="{Binding PaymentStatuses}" SelectedItem="{Binding RestockPaymentStatus}" HorizontalAlignment="Stretch"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                  <TextBlock Classes="label" Text="Mode"/>
+                  <ComboBox ItemsSource="{Binding PaymentModes}" SelectedItem="{Binding RestockPaymentMode}" IsEnabled="{Binding IsRestockPaid}" HorizontalAlignment="Stretch"/>
+                </StackPanel>
+              </Grid>
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <StackPanel Grid.Column="0">
+                  <TextBlock Classes="label" Text="Supplier Name (opt)"/>
+                  <Grid>
+                    <AutoCompleteBox x:Name="SupplierBoxRestock"
+                                     ItemsSource="{Binding SupplierOptions}"
+                                     Text="{Binding SupplierName, Mode=TwoWay}"
+                                     FilterMode="Contains"
+                                     MinimumPrefixLength="0"
+                                     MaxDropDownHeight="180"
+                                     Padding="8,5,28,5"
+                                     Watermark="Search or type supplier..."
+                                     GotFocus="OnSupplierBoxGotFocus"/>
+                    <Button HorizontalAlignment="Right" VerticalAlignment="Stretch" Width="28"
+                            Background="Transparent" BorderThickness="0" Padding="0"
+                            Focusable="False" Cursor="Hand"
+                            ToolTip.Tip="Show suppliers"
+                            Tag="{Binding #SupplierBoxRestock}"
+                            Click="OnSupplierDropDownToggleClick">
+                      <Path Data="M 1,3 L 5,7 L 9,3" Stroke="#64748B" StrokeThickness="1.3"
+                            Width="10" Height="10" Stretch="Uniform" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                    </Button>
+                  </Grid>
+                </StackPanel>
+                <StackPanel Grid.Column="1">
+                  <TextBlock Classes="label" Text="Supplier Phone (opt)"/>
+                  <TextBox Text="{Binding SupplierPhone}" Watermark="+91..."/>
                 </StackPanel>
               </Grid>
               <TextBlock Classes="label" Text="Batch Number"/>
@@ -146,6 +233,58 @@
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <Button Classes="primary" Content="Confirm Stock-In" Command="{Binding ConfirmRestockCommand}"/>
                 <Button Classes="secondary" Content="Cancel" Command="{Binding CloseRestockCommand}"/>
+              </StackPanel>
+            </StackPanel>
+
+            <!-- Edit Restock / Supplier Panel -->
+            <StackPanel IsVisible="{Binding IsEditRestockOpen}" Spacing="8">
+              <TextBlock Classes="h2" Text="Edit Supplier &amp; Payment"/>
+              <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                <StackPanel Grid.Column="0">
+                  <TextBlock Classes="label" Text="Total Bill"/>
+                  <NumericUpDown Value="{Binding RestockTotalCost, Converter={x:Static conv:SafeDecimalConverter.Instance}}" Minimum="0" FormatString="N2"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1">
+                  <TextBlock Classes="label" Text="Payment Status"/>
+                  <ComboBox ItemsSource="{Binding PaymentStatuses}" SelectedItem="{Binding RestockPaymentStatus}" HorizontalAlignment="Stretch"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                  <TextBlock Classes="label" Text="Mode"/>
+                  <ComboBox ItemsSource="{Binding PaymentModes}" SelectedItem="{Binding RestockPaymentMode}" IsEnabled="{Binding IsRestockPaid}" HorizontalAlignment="Stretch"/>
+                </StackPanel>
+              </Grid>
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <StackPanel Grid.Column="0">
+                  <TextBlock Classes="label" Text="Supplier Name (opt)"/>
+                  <Grid>
+                    <AutoCompleteBox x:Name="SupplierBoxEdit"
+                                     ItemsSource="{Binding SupplierOptions}"
+                                     Text="{Binding SupplierName, Mode=TwoWay}"
+                                     FilterMode="Contains"
+                                     MinimumPrefixLength="0"
+                                     MaxDropDownHeight="180"
+                                     Padding="8,5,28,5"
+                                     Watermark="Search or type supplier..."
+                                     GotFocus="OnSupplierBoxGotFocus"/>
+                    <Button HorizontalAlignment="Right" VerticalAlignment="Stretch" Width="28"
+                            Background="Transparent" BorderThickness="0" Padding="0"
+                            Focusable="False" Cursor="Hand"
+                            ToolTip.Tip="Show suppliers"
+                            Tag="{Binding #SupplierBoxEdit}"
+                            Click="OnSupplierDropDownToggleClick">
+                      <Path Data="M 1,3 L 5,7 L 9,3" Stroke="#64748B" StrokeThickness="1.3"
+                            Width="10" Height="10" Stretch="Uniform" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                    </Button>
+                  </Grid>
+                </StackPanel>
+                <StackPanel Grid.Column="1">
+                  <TextBlock Classes="label" Text="Supplier Phone (opt)"/>
+                  <TextBox Text="{Binding SupplierPhone}" Watermark="+91..."/>
+                </StackPanel>
+              </Grid>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Classes="primary" Content="Save Details" Command="{Binding SaveEditRestockCommand}"/>
+                <Button Classes="secondary" Content="Cancel" Command="{Binding CancelEditRestockCommand}"/>
               </StackPanel>
             </StackPanel>
 
@@ -166,25 +305,50 @@
 
             <!-- Transaction Ledger -->
             <StackPanel Spacing="8" IsVisible="{Binding IsLedgerVisible}">
-              <TextBlock Classes="h2" Text="Stock Ledger"/>
+              <DockPanel LastChildFill="True">
+                <CheckBox DockPanel.Dock="Right" Content="Unpaid only" IsChecked="{Binding OnlyUnpaidRestocks}"
+                          FontSize="11" VerticalAlignment="Center"/>
+                <TextBlock Classes="h2" Text="Stock Ledger" VerticalAlignment="Center"/>
+              </DockPanel>
               <ItemsControl ItemsSource="{Binding Ledger}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:LedgerRow">
-                    <Border BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="0,6">
-                      <Grid ColumnDefinitions="*,Auto">
-                        <StackPanel Grid.Column="0">
-                          <TextBlock Text="{Binding TxType}" FontSize="11" FontWeight="SemiBold"/>
-                          <TextBlock FontSize="10" Foreground="#64748B">
-                            <Run Text="{Binding CreatedAtLocal}"/>
-                            <Run Text=" • "/>
-                            <Run Text="{Binding Reason}"/>
-                          </TextBlock>
+                    <Border BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="0,8">
+                      <StackPanel Spacing="4">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                          <StackPanel Grid.Column="0" Spacing="1">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                              <TextBlock Text="{Binding TxType}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                              <Border IsVisible="{Binding HasPaymentStatus}" CornerRadius="999" Padding="6,1" VerticalAlignment="Center"
+                                      Background="{Binding PaymentStatus, Converter={x:Static conv:StatusBadgeBackgroundConverter.Instance}}">
+                                <TextBlock Text="{Binding PaymentStatus}" FontSize="9" FontWeight="Bold"
+                                           Foreground="{Binding PaymentStatus, Converter={x:Static conv:StatusBadgeForegroundConverter.Instance}}"/>
+                              </Border>
+                            </StackPanel>
+                            <TextBlock FontSize="10" Foreground="#64748B" TextWrapping="Wrap">
+                              <Run Text="{Binding CreatedAtLocal}"/>
+                              <Run Text=" • "/>
+                              <Run Text="{Binding Reason}"/>
+                            </TextBlock>
+                            <TextBlock IsVisible="{Binding HasSupplierLine}" Text="{Binding SupplierLine}" FontSize="10" Foreground="#475569" TextWrapping="Wrap"/>
+                          </StackPanel>
+                          <StackPanel Grid.Column="1" HorizontalAlignment="Right" Spacing="1">
+                            <TextBlock Text="{Binding DeltaText}" FontSize="12" FontWeight="Bold" HorizontalAlignment="Right"/>
+                            <TextBlock Text="{Binding BalanceAfterText, StringFormat='Bal: {0}'}" FontSize="10" Foreground="#64748B" HorizontalAlignment="Right"/>
+                            <TextBlock IsVisible="{Binding HasCostText}" Text="{Binding CostText}" FontSize="10" FontWeight="SemiBold" Foreground="#0F766E" HorizontalAlignment="Right"/>
+                          </StackPanel>
+                        </Grid>
+                        <StackPanel IsVisible="{Binding IsRestock}" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                          <Button Classes="secondary" Content="Edit Supplier / Bill"
+                                  Padding="8,2" FontSize="10"
+                                  Command="{Binding $parent[UserControl].((vm:InventoryViewModel)DataContext).OpenEditRestockCommand}"
+                                  CommandParameter="{Binding}"/>
+                          <Button IsVisible="{Binding CanMarkPaid}" Classes="warning" Content="Mark Paid"
+                                  Padding="8,2" FontSize="10"
+                                  Command="{Binding $parent[UserControl].((vm:InventoryViewModel)DataContext).MarkRestockPaidCommand}"
+                                  CommandParameter="{Binding}"/>
                         </StackPanel>
-                        <StackPanel Grid.Column="1" HorizontalAlignment="Right">
-                          <TextBlock Text="{Binding DeltaText}" FontSize="12" FontWeight="Bold" HorizontalAlignment="Right"/>
-                          <TextBlock Text="{Binding BalanceAfterText, StringFormat='Bal: {0}'}" FontSize="10" Foreground="#64748B" HorizontalAlignment="Right"/>
-                        </StackPanel>
-                      </Grid>
+                      </StackPanel>
                     </Border>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>

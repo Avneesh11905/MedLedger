@@ -1,0 +1,91 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MedLedger.Desktop.ViewModels"
+             xmlns:imaging="using:Avalonia.Media.Imaging"
+             x:Class="MedLedger.Desktop.Controls.PdfPreviewDialog"
+             x:DataType="vm:PdfPreviewDialogViewModel"
+             IsVisible="{Binding IsOpen}">
+  <UserControl.Styles>
+    <Style Selector="Border.preview-card">
+      <Setter Property="Background" Value="#FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#E2E8F0"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="MaxWidth" Value="960"/>
+      <Setter Property="BoxShadow" Value="0 20 40 -10 #400F172A, 0 4 12 -2 #200F172A"/>
+    </Style>
+    <Style Selector="Border.pdf-page">
+      <Setter Property="Background" Value="#FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#CBD5E1"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="Margin" Value="0,0,0,16"/>
+      <Setter Property="BoxShadow" Value="0 6 18 -4 #260F172A"/>
+    </Style>
+  </UserControl.Styles>
+
+  <Panel Background="#660F172A" PointerPressed="OnBackdropPointerPressed">
+    <Border Classes="preview-card"
+            Margin="36,28"
+            HorizontalAlignment="Stretch"
+            VerticalAlignment="Stretch"
+            PointerPressed="OnCardPointerPressed">
+      <Grid RowDefinitions="Auto,*,Auto">
+        <!-- Header -->
+        <Border Grid.Row="0" BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="20,14">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <TextBlock Text="Paper" FontSize="12" Foreground="#64748B" VerticalAlignment="Center"/>
+              <ComboBox Width="86" ItemsSource="{Binding PaperSizes}" SelectedItem="{Binding SelectedPaperSize}" IsEnabled="{Binding !IsLoading}"/>
+              <Button Classes="secondary" Content="✕" Padding="10,5" Command="{Binding CloseCommand}" IsCancel="True" ToolTip.Tip="Close preview"/>
+            </StackPanel>
+            <StackPanel Spacing="2">
+              <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="Bold" Foreground="#0F172A"/>
+              <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="#64748B"/>
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <!-- Rendered Page Canvas -->
+        <Border Grid.Row="1" Background="#E2E8F0">
+          <Panel>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" AllowAutoHide="False" Padding="24,20">
+              <ItemsControl ItemsSource="{Binding Pages}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="imaging:Bitmap">
+                    <Border Classes="pdf-page">
+                      <Image Source="{Binding}" MaxWidth="760" Stretch="Uniform"/>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+
+            <TextBlock Text="Rendering preview…" IsVisible="{Binding IsLoading}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                       FontSize="13" FontWeight="SemiBold" Foreground="#475569"/>
+
+            <Border IsVisible="{Binding HasError}" Background="#FEF2F2" BorderBrush="#FECACA"
+                    BorderThickness="1" CornerRadius="8" Padding="16,12"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24">
+              <TextBlock Text="{Binding ErrorText}" Foreground="#991B1B" FontSize="13" TextWrapping="Wrap"/>
+            </Border>
+          </Panel>
+        </Border>
+
+        <!-- Footer -->
+        <Border Grid.Row="2" BorderBrush="#E2E8F0" BorderThickness="0,0,0,0" Padding="20,12" Background="#F8FAFC" CornerRadius="0,0,12,12">
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+              <Button Classes="secondary" Content="Close" Command="{Binding CloseCommand}"/>
+              <Button Classes="secondary" Content="Save PDF..." Command="{Binding SaveAsCommand}" IsEnabled="{Binding !IsLoading}"/>
+              <Button Classes="primary" Content="Open / Print PDF" Command="{Binding OpenOrPrintCommand}" IsEnabled="{Binding !IsLoading}"/>
+            </StackPanel>
+            <TextBlock Text="Switch between A4 and A5 above to check page fit before printing or saving."
+                       FontSize="12" Foreground="#64748B" VerticalAlignment="Center" TextWrapping="Wrap"/>
+          </DockPanel>
+        </Border>
+      </Grid>
+    </Border>
+  </Panel>
+</UserControl>

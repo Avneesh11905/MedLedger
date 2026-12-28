@@ -57,10 +57,14 @@ public partial class PatientsViewModel : ViewModelBase
     [ObservableProperty] private PatientRow? _selectedPatient;
 
     public event Func<Guid, Task>? OpenConsultationRequested;
+    public event Func<Guid, Task>? BookAppointmentRequested;
 
     partial void OnOnlyUnpaidChanged(bool value) => _ = LoadAsync();
     partial void OnIncludeInactiveChanged(bool value) => _ = LoadAsync();
     [ObservableProperty] private Patient? _selectedPatientDetail;
+    public string SelectedPatientAgeText
+        => FormatAgeAtDate(SelectedPatientDetail?.DateOfBirth, SelectedPatientDetail?.IsDobEstimated ?? false, DateOnly.FromDateTime(DateTime.Today)) ?? "Age —";
+    partial void OnSelectedPatientDetailChanged(Patient? value) => OnPropertyChanged(nameof(SelectedPatientAgeText));
     [ObservableProperty] private bool _hasSelectedPatient;
     [ObservableProperty] private bool _isEditorOpen;
     [ObservableProperty] private bool _isEditing;
@@ -99,6 +103,14 @@ public partial class PatientsViewModel : ViewModelBase
         _pdfGenerator = pdfGenerator;
         _dialogs = dialogs;
         _paths = paths;
+    }
+
+    [RelayCommand]
+    public async Task BookAppointmentForSelectedAsync()
+    {
+        if (SelectedPatient == null) return;
+        if (BookAppointmentRequested != null)
+            await BookAppointmentRequested(SelectedPatient.Id);
     }
 
     [RelayCommand]
@@ -477,6 +489,34 @@ public partial class PatientsViewModel : ViewModelBase
         var res = await _patients.SetActiveAsync(SelectedPatient.Id, !SelectedPatient.IsActive);
         if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
         SetInfo(SelectedPatient.IsActive ? "Patient archived." : "Patient restored.");
+        await LoadAsync();
+    }
+
+    [RelayCommand]
+    public async Task ExportPatientsCsvAsync()
+    {
+        var suggested = $"MedLedger_Patients_{DateTime.Now:yyyyMMdd}.csv";
+        var dest = await _dialogs.PickSaveFileAsync("Export Patients CSV", suggested, "csv", "CSV Files", "*.csv");
+        if (string.IsNullOrWhiteSpace(dest)) return;
+
+        var res = await _patients.ExportPatientsCsvAsync(dest, includeInactive: IncludeInactive);
+        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
+        SetInfo($"Exported {res.Value} patient(s) to {Path.GetFileName(dest)}.");
+        DesktopShell.OpenUrlOrFile(dest);
+    }
+
+    [RelayCommand]
+    public async Task ImportPatientsCsvAsync()
+    {
+        var src = await _dialogs.PickOpenFileAsync("Import Patients CSV", "CSV Files", "*.csv");
+        if (string.IsNullOrWhiteSpace(src)) return;
+
+        var res = await _patients.ImportPatientsCsvAsync(src);
+        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
+        var summary = $"CSV import complete: {res.Value!.ImportedCount} imported, {res.Value.SkippedCount} skipped.";
+        if (res.Value.Errors.Count > 0)
+            summary += $" First issue: {res.Value.Errors[0]}";
+        SetInfo(summary);
         await LoadAsync();
     }
 }

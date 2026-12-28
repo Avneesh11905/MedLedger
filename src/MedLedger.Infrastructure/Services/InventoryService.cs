@@ -162,6 +162,38 @@ public sealed class InventoryService(MedLedgerDbContext db) : IInventoryService
             return Result<StockTransaction>.Failure("VALIDATION", $"Countable unit '{med.BaseUnit}' requires whole-number quantities.");
 
         var now = UtcTime.NowUtc();
+        string? paymentStatus = null;
+        string? paymentMode = null;
+        string? paidAt = null;
+        if (!string.IsNullOrWhiteSpace(cmd.PaymentStatus))
+        {
+            paymentStatus = cmd.PaymentStatus.Trim().ToUpperInvariant();
+            if (paymentStatus is not ("PAID" or "UNPAID"))
+                return Result<StockTransaction>.Failure("VALIDATION", "Payment status must be PAID or UNPAID.");
+
+            if (paymentStatus == "PAID")
+            {
+                paymentMode = string.IsNullOrWhiteSpace(cmd.PaymentMode) ? "CASH" : cmd.PaymentMode.Trim().ToUpperInvariant();
+                if (!DomainConstants.ValidPaymentModes.Contains(paymentMode))
+                    return Result<StockTransaction>.Failure("VALIDATION", "Invalid payment mode.");
+                paidAt = now;
+            }
+        }
+
+        long? totalCostMinor = null;
+        if (cmd.TotalCost.HasValue)
+        {
+            if (cmd.TotalCost.Value < 0)
+                return Result<StockTransaction>.Failure("VALIDATION", "Total cost cannot be negative.");
+            totalCostMinor = ScaledMath.ToMinorUnits(cmd.TotalCost.Value);
+        }
+        else if (paymentStatus is not null && med.UnitCostMinor.HasValue)
+        {
+            totalCostMinor = ScaledMath.ComputeLineChargeMinor(deltaMilli, med.UnitCostMinor.Value);
+        }
+
+        var supplier = await SupplierService.GetOrCreateAsync(db, cmd.SupplierName, cmd.SupplierPhone, now, ct);
+
         med.CurrentQuantityMilli += deltaMilli;
         med.UpdatedAt = now;
 
@@ -175,6 +207,13 @@ public sealed class InventoryService(MedLedgerDbContext db) : IInventoryService
             BatchNumber = cmd.BatchNumber?.Trim(),
             ExpiryDate = cmd.ExpiryDate,
             Reason = string.IsNullOrWhiteSpace(cmd.Reason) ? null : cmd.Reason.Trim(),
+            TotalCostMinor = totalCostMinor,
+            SupplierId = supplier?.Id,
+            SupplierName = supplier?.Name,
+            SupplierPhone = string.IsNullOrWhiteSpace(cmd.SupplierPhone) ? supplier?.Phone : cmd.SupplierPhone.Trim(),
+            PaymentStatus = paymentStatus,
+            PaymentMode = paymentMode,
+            PaidAt = paidAt,
             CreatedAt = now
         };
         db.StockTransactions.Add(entry);
@@ -358,15 +397,94 @@ public sealed class InventoryService(MedLedgerDbContext db) : IInventoryService
         return Result<StockTransaction>.Success(entry);
     }
 
-    public async Task<PagedResult<StockTransaction>> GetLedgerAsync(Guid medicineId, int page = 1, int pageSize = 50, CancellationToken ct = default)
+    public async Task<Result<StockTransaction>> MarkRestockPaidAsync(Guid transactionId, string paymentMode, CancellationToken ct = default)
+    {
+        var mode = string.IsNullOrWhiteSpace(paymentMode) ? "CASH" : paymentMode.Trim().ToUpperInvariant();
+        if (!DomainConstants.ValidPaymentModes.Contains(mode))
+            return Result<StockTransaction>.Failure("VALIDATION", "Invalid payment mode.");
+
+        await using var tx = await db.BeginImmediateAsync(ct);
+        var entry = await db.StockTransactions.FirstOrDefaultAsync(t => t.Id == transactionId, ct);
+        if (entry is null) return Result<StockTransaction>.Failure("NOT_FOUND", "Stock transaction not found.");
+        if (entry.TxType != "RESTOCK_IN")
+            return Result<StockTransaction>.Failure("VALIDATION", "Only RESTOCK_IN transactions can be marked paid.");
+        if (entry.PaymentStatus == "PAID")
+            return Result<StockTransaction>.Failure("ALREADY_PAID", "This restock is already marked paid.");
+
+        entry.PaymentStatus = "PAID";
+        entry.PaymentMode = mode;
+        entry.PaidAt = UtcTime.NowUtc();
+
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return Result<StockTransaction>.Success(entry);
+    }
+
+    public async Task<Result<StockTransaction>> UpdateRestockDetailsAsync(Guid transactionId, UpdateRestockDetailsCommand cmd, CancellationToken ct = default)
+    {
+        if (cmd.TotalCost.HasValue && cmd.TotalCost.Value < 0)
+            return Result<StockTransaction>.Failure("VALIDATION", "Total cost cannot be negative.");
+
+        string? paymentStatus = null;
+        string? paymentMode = null;
+        if (!string.IsNullOrWhiteSpace(cmd.PaymentStatus))
+        {
+            paymentStatus = cmd.PaymentStatus.Trim().ToUpperInvariant();
+            if (paymentStatus is not ("PAID" or "UNPAID"))
+                return Result<StockTransaction>.Failure("VALIDATION", "Payment status must be PAID or UNPAID.");
+
+            if (paymentStatus == "PAID")
+            {
+                paymentMode = string.IsNullOrWhiteSpace(cmd.PaymentMode) ? "CASH" : cmd.PaymentMode.Trim().ToUpperInvariant();
+                if (!DomainConstants.ValidPaymentModes.Contains(paymentMode))
+                    return Result<StockTransaction>.Failure("VALIDATION", "Invalid payment mode.");
+            }
+        }
+
+        await using var tx = await db.BeginImmediateAsync(ct);
+        var entry = await db.StockTransactions.FirstOrDefaultAsync(t => t.Id == transactionId, ct);
+        if (entry is null) return Result<StockTransaction>.Failure("NOT_FOUND", "Stock transaction not found.");
+        if (entry.TxType != "RESTOCK_IN")
+            return Result<StockTransaction>.Failure("VALIDATION", "Only RESTOCK_IN transactions can be edited.");
+
+        var supplier = await SupplierService.GetOrCreateAsync(db, cmd.SupplierName, cmd.SupplierPhone, UtcTime.NowUtc(), ct);
+
+        entry.TotalCostMinor = cmd.TotalCost.HasValue ? ScaledMath.ToMinorUnits(cmd.TotalCost.Value) : null;
+        entry.SupplierId = supplier?.Id;
+        entry.SupplierName = supplier?.Name;
+        entry.SupplierPhone = string.IsNullOrWhiteSpace(cmd.SupplierPhone) ? supplier?.Phone : cmd.SupplierPhone.Trim();
+        entry.PaymentStatus = paymentStatus;
+        entry.PaymentMode = paymentStatus == "PAID" ? paymentMode : null;
+        if (paymentStatus == "PAID")
+            entry.PaidAt ??= UtcTime.NowUtc();
+        else
+            entry.PaidAt = null;
+
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return Result<StockTransaction>.Success(entry);
+    }
+
+    public async Task<PagedResult<StockTransaction>> GetLedgerAsync(Guid medicineId, int page = 1, int pageSize = 50, bool onlyUnpaid = false, CancellationToken ct = default)
     {
         var q = db.StockTransactions.AsNoTracking().Where(t => t.MedicineId == medicineId);
+        if (onlyUnpaid)
+            q = q.Where(t => t.TxType == "RESTOCK_IN" && t.PaymentStatus == "UNPAID");
         var total = await q.CountAsync(ct);
         var items = await q.OrderByDescending(t => t.CreatedAt)
             .Skip((Math.Max(page, 1) - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);
         return new PagedResult<StockTransaction>(items, Math.Max(page, 1), pageSize, total);
+    }
+
+    public async Task<IReadOnlyList<SupplierOption>> GetSuppliersAsync(CancellationToken ct = default)
+    {
+        return await db.Suppliers.AsNoTracking()
+            .Where(s => s.IsActive)
+            .OrderBy(s => s.Name)
+            .Select(s => new SupplierOption(s.Name, s.Phone))
+            .ToListAsync(ct);
     }
 
     public async Task<Result<CsvImportResult>> ImportMedicinesCsvAsync(string filePath, CancellationToken ct = default)

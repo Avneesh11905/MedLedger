@@ -50,7 +50,6 @@ public partial class AppointmentsViewModel : ViewModelBase
     [ObservableProperty] private TimeSpan? _startTime = new TimeSpan(DateTime.Now.Hour, DateTime.Now.Minute, 0);
     [ObservableProperty] private int _durationMinutes = 15;
     [ObservableProperty] private string _chiefComplaint = "";
-    [ObservableProperty] private bool _isWalkIn;
     [ObservableProperty] private bool _allowOverlapOverride;
 
     public ObservableCollection<AppointmentRow> Schedule { get; } = [];
@@ -133,9 +132,16 @@ public partial class AppointmentsViewModel : ViewModelBase
         StartTime = new TimeSpan(DateTime.Now.Hour, (DateTime.Now.Minute / 5) * 5, 0);
         DurationMinutes = 15;
         ChiefComplaint = "";
-        IsWalkIn = false;
         AllowOverlapOverride = false;
         IsBookOpen = true;
+    }
+
+    public void OpenBookModalForPatient(Guid patientId)
+    {
+        OpenBookModal();
+        var match = PatientOptions.FirstOrDefault(x => x.Id == patientId);
+        if (match != null)
+            SelectedPatientOption = match;
     }
 
     [RelayCommand]
@@ -159,7 +165,7 @@ public partial class AppointmentsViewModel : ViewModelBase
             DurationMinutes <= 0 ? 15 : DurationMinutes,
             string.IsNullOrWhiteSpace(ChiefComplaint) ? null : ChiefComplaint.Trim(),
             null,
-            IsWalkIn,
+            IsWalkIn: false,
             AllowOverlapOverride));
 
         if (!res.IsSuccess) { SetError(res.Error!.Message); return; }

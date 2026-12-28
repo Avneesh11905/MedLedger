@@ -151,7 +151,7 @@ public partial class ConsultationViewModel
     }
 
     [RelayCommand]
-    public void AddFromCatalog()
+    public async Task AddFromCatalogAsync()
     {
         if (IsFinalized) return;
         var m = SelectedCatalogMedicine;
@@ -169,7 +169,7 @@ public partial class ConsultationViewModel
         if (m == null) { SetError("Select a medicine from the search list first."); return; }
 
         var outOfStock = m.StockStatus == StockStatus.OutOfStock;
-        var vm = new PrescriptionLineVm
+        var draft = new PrescriptionLineVm
         {
             SuppressAutoQty = true,
             MedicineId = m.Id,
@@ -180,10 +180,21 @@ public partial class ConsultationViewModel
             QuantityDispensed = outOfStock ? 0 : 1,
             StockBadge = $"{StockStatus.ToDisplayLabel(m.StockStatus)} • {m.BaseUnit}"
         };
-        ApplyUnitDefaults(vm);
-        vm.SuppressAutoQty = false;
-        vm.RecalculateEstimatedQuantity();
-        Items.Add(vm);
+        ApplyUnitDefaults(draft);
+        draft.SuppressAutoQty = false;
+        draft.RecalculateEstimatedQuantity();
+
+        if (MedicineEntryRequested != null)
+        {
+            var saved = await MedicineEntryRequested("Add Medicine", draft, false);
+            if (saved == null) return;
+            Items.Add(saved);
+        }
+        else
+        {
+            Items.Add(draft);
+        }
+
         SelectedCatalogMedicine = null;
         MedicineSearchText = "";
     }
@@ -214,10 +225,10 @@ public partial class ConsultationViewModel
     }
 
     [RelayCommand]
-    public void AddCustomExternal()
+    public async Task AddCustomExternalAsync()
     {
         if (IsFinalized || string.IsNullOrWhiteSpace(CustomMedicineName)) return;
-        var vm = new PrescriptionLineVm
+        var draft = new PrescriptionLineVm
         {
             MedicineId = null,
             MedicineName = CustomMedicineName.Trim(),
@@ -227,9 +238,29 @@ public partial class ConsultationViewModel
             QuantityDispensed = 0,
             StockBadge = "Pharmacy"
         };
-        vm.RecalculateEstimatedQuantity();
-        Items.Add(vm);
+        draft.RecalculateEstimatedQuantity();
+
+        if (MedicineEntryRequested != null)
+        {
+            var saved = await MedicineEntryRequested("Add Outside Medicine", draft, false);
+            if (saved == null) return;
+            Items.Add(saved);
+        }
+        else
+        {
+            Items.Add(draft);
+        }
+
         CustomMedicineName = "";
+    }
+
+    [RelayCommand]
+    public async Task EditItemAsync(PrescriptionLineVm item)
+    {
+        if (IsFinalized || MedicineEntryRequested == null) return;
+        var saved = await MedicineEntryRequested("Edit Medicine", item.Clone(), true);
+        if (saved == null) return;
+        item.CopyFrom(saved);
     }
 
     [RelayCommand]

@@ -14,11 +14,11 @@
   </UserControl.Styles>
   <Grid RowDefinitions="Auto,Auto,*" RowSpacing="14">
     <DockPanel Grid.Row="0">
-      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
-        <CalendarDatePicker SelectedDate="{Binding SelectedDate}" Width="150"/>
-        <Button Classes="secondary" Content="Refresh" Command="{Binding LoadCommand}"/>
-        <Button Classes="secondary" Content="+ Walk-In" Command="{Binding StartWalkInCommand}"/>
-        <Button Classes="primary" Content="+ Book Appointment" Command="{Binding OpenBookModalCommand}"/>
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <CalendarDatePicker SelectedDate="{Binding SelectedDate}" Width="150" Height="34" VerticalContentAlignment="Center"/>
+        <Button Classes="secondary" Content="Refresh" Height="34" VerticalContentAlignment="Center" Command="{Binding LoadCommand}"/>
+        <Button Classes="dark" Content="+ Walk-In" Height="34" VerticalContentAlignment="Center" Command="{Binding StartWalkInCommand}"/>
+        <Button Classes="primary" Content="+ Book Appointment" Height="34" VerticalContentAlignment="Center" Command="{Binding OpenBookModalCommand}"/>
       </StackPanel>
       <StackPanel>
         <TextBlock Classes="h1" Text="Appointments"/>
@@ -54,7 +54,6 @@
             </StackPanel>
           </Grid>
           <StackPanel Orientation="Horizontal" Spacing="16">
-            <CheckBox Content="Walk-in visit" IsChecked="{Binding IsWalkIn}"/>
             <CheckBox Content="Allow overlap override" IsChecked="{Binding AllowOverlapOverride}"/>
             <Button Classes="primary" Content="Save Booking" Command="{Binding BookCommand}"/>
             <Button Classes="secondary" Content="Cancel" Command="{Binding CloseBookModalCommand}"/>

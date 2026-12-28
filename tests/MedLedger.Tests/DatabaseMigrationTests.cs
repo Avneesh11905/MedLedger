@@ -26,8 +26,9 @@ public class DatabaseMigrationTests
             await db.MigrateWithBackupAsync(paths.DatabasePath, backupDir);
             Assert.Empty(await db.Database.GetPendingMigrationsAsync());
             var applied = (await db.Database.GetAppliedMigrationsAsync()).ToList();
-            Assert.Single(applied);
-            Assert.Equal("20261227180323_InitialCreate", applied[0]);
+            Assert.Contains("20261227180323_InitialCreate", applied);
+            Assert.Contains("20261227214752_AddStockPurchasePayments", applied);
+            Assert.Contains("20261227224044_AddSuppliersTable", applied);
         }
 
         Assert.True(File.Exists(paths.DatabasePath));

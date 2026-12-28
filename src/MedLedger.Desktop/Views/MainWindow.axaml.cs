@@ -122,7 +122,25 @@ public partial class MainWindow : Window
 
     private void OnMaximizeRestoreClick(object? sender, RoutedEventArgs e) => ToggleMaximize();
 
+    private bool _allowCloseAfterFlush;
+
     private void OnCloseClick(object? sender, RoutedEventArgs e) => Close();
+
+    protected override async void OnClosing(WindowClosingEventArgs e)
+    {
+        if (!_allowCloseAfterFlush && DataContext is MainWindowViewModel vm
+            && ReferenceEquals(vm.CurrentView, vm.Consultation)
+            && vm.Consultation.HasPendingAutoSave)
+        {
+            e.Cancel = true;
+            await vm.Consultation.FlushPendingDraftAsync();
+            _allowCloseAfterFlush = true;
+            Close();
+            return;
+        }
+
+        base.OnClosing(e);
+    }
 
     private void ToggleMaximize()
         => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;

@@ -1,0 +1,124 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MedLedger.Desktop.ViewModels"
+             xmlns:conv="using:MedLedger.Desktop.Converters"
+             x:Class="MedLedger.Desktop.Views.TreatmentsView"
+             x:DataType="vm:TreatmentsViewModel">
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Spacing="14" Margin="0,0,4,20">
+      <DockPanel LastChildFill="True">
+        <Border DockPanel.Dock="Right" Background="#F0FDFA" BorderBrush="#99F6E4" BorderThickness="1"
+                CornerRadius="999" Padding="12,5" VerticalAlignment="Center">
+          <TextBlock Text="{Binding CountSummary}" FontSize="12" FontWeight="SemiBold" Foreground="#0F766E"/>
+        </Border>
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock Classes="h1" Text="Treatments"/>
+          <TextBlock Classes="muted" Text="Manage fixed-price clinic treatments and therapies (e.g., Ayurveda therapies, dressing, ECG, procedures)" TextWrapping="Wrap"/>
+        </StackPanel>
+      </DockPanel>
+
+      <!-- Add Treatment Card -->
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="h2" Text="Add New Treatment"/>
+          <Grid ColumnDefinitions="*,180,Auto" ColumnSpacing="10">
+            <StackPanel Grid.Column="0">
+              <TextBlock Classes="label" Text="Treatment Name *"/>
+              <TextBox Height="34" VerticalContentAlignment="Center"
+                       Watermark="e.g., Abhyanga, Shirodhara, Dressing, ECG..."
+                       Text="{Binding NewTreatmentName}"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1">
+              <TextBlock Classes="label" Text="{Binding CurrencySymbolDisplay, StringFormat='Price ({0}) *'}"/>
+              <NumericUpDown Height="34" VerticalContentAlignment="Center"
+                             Value="{Binding NewTreatmentFee, Converter={x:Static conv:SafeDecimalConverter.Instance}}"
+                             Minimum="0" FormatString="N2"/>
+            </StackPanel>
+            <Button Grid.Column="2" Classes="primary" Content="+ Add Treatment"
+                    Height="34" Padding="16,0" VerticalAlignment="Bottom" VerticalContentAlignment="Center"
+                    Command="{Binding AddTreatmentCommand}"/>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- Edit Treatment Card (shown when editing a row) -->
+      <Border Classes="card" BorderBrush="#0D9488" IsVisible="{Binding IsEditing}">
+        <StackPanel Spacing="10">
+          <TextBlock Classes="h2" Text="Edit Treatment"/>
+          <Grid ColumnDefinitions="*,180,Auto,Auto" ColumnSpacing="10">
+            <StackPanel Grid.Column="0">
+              <TextBlock Classes="label" Text="Treatment Name *"/>
+              <TextBox Height="34" VerticalContentAlignment="Center" Text="{Binding EditName}"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1">
+              <TextBlock Classes="label" Text="{Binding CurrencySymbolDisplay, StringFormat='Price ({0}) *'}"/>
+              <NumericUpDown Height="34" VerticalContentAlignment="Center"
+                             Value="{Binding EditFee, Converter={x:Static conv:SafeDecimalConverter.Instance}}"
+                             Minimum="0" FormatString="N2"/>
+            </StackPanel>
+            <Button Grid.Column="2" Classes="primary" Content="Save"
+                    Height="34" Padding="16,0" VerticalAlignment="Bottom" VerticalContentAlignment="Center"
+                    Command="{Binding SaveEditCommand}"/>
+            <Button Grid.Column="3" Classes="secondary" Content="Cancel"
+                    Height="34" Padding="14,0" VerticalAlignment="Bottom" VerticalContentAlignment="Center"
+                    Command="{Binding CancelEditCommand}"/>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- Treatments Catalog List -->
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <DockPanel LastChildFill="True">
+            <TextBox DockPanel.Dock="Right" Width="260" Height="34" VerticalContentAlignment="Center"
+                     Watermark="Search treatments..." Text="{Binding SearchQuery}"/>
+            <TextBlock Classes="h2" Text="Treatment Catalog" VerticalAlignment="Center"/>
+          </DockPanel>
+
+          <!-- Column Headers -->
+          <Border Background="#F1F5F9" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="12,8"
+                  IsVisible="{Binding HasFilteredItems}">
+            <Grid ColumnDefinitions="*,140,160" ColumnSpacing="10">
+              <TextBlock Grid.Column="0" Text="TREATMENT" FontSize="11" FontWeight="Bold" Foreground="#475569"/>
+              <TextBlock Grid.Column="1" Text="PRICE" FontSize="11" FontWeight="Bold" Foreground="#475569" HorizontalAlignment="Right"/>
+              <TextBlock Grid.Column="2" Text="ACTIONS" FontSize="11" FontWeight="Bold" Foreground="#475569" HorizontalAlignment="Right"/>
+            </Grid>
+          </Border>
+
+          <ItemsControl ItemsSource="{Binding FilteredTreatments}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:TreatmentRowVm">
+                <Border BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="12,10">
+                  <Grid ColumnDefinitions="*,140,160" ColumnSpacing="10">
+                    <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold"
+                               Foreground="#0F172A" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    <TextBlock Grid.Column="1" Text="{Binding FeeText}" FontSize="13.5" FontWeight="Bold"
+                               Foreground="#0F766E" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">
+                      <Button Classes="dark" Content="Edit" Padding="12,5" FontSize="11.5"
+                              Command="{Binding $parent[UserControl].((vm:TreatmentsViewModel)DataContext).StartEditCommand}"
+                              CommandParameter="{Binding}"/>
+                      <Button Classes="danger" Content="Remove" Padding="12,5" FontSize="11.5"
+                              Command="{Binding $parent[UserControl].((vm:TreatmentsViewModel)DataContext).RemoveTreatmentCommand}"
+                              CommandParameter="{Binding}"/>
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="16"
+                  IsVisible="{Binding !HasItems}">
+            <TextBlock Classes="muted" HorizontalAlignment="Center"
+                       Text="No treatments added yet. Use the form above to add fixed-price treatments for consultations."/>
+          </Border>
+
+          <TextBlock Classes="muted" HorizontalAlignment="Center" Margin="0,8"
+                     IsVisible="{Binding HasItems}"
+                     Text="Changes save immediately and appear in the Treatments tab during consultations."/>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

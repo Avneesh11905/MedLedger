@@ -48,6 +48,7 @@ internal sealed class TestFixture : IDisposable
     public IPatientService Patients { get; }
     public IAppointmentService Appointments { get; }
     public IInventoryService Inventory { get; }
+    public ISupplierService Suppliers { get; }
     public IConsultationService Consultations { get; }
     public IReportPdfService Reports { get; }
     public IOutboxService Outbox { get; }
@@ -79,6 +80,7 @@ internal sealed class TestFixture : IDisposable
         Patients = new PatientService(Db);
         Appointments = new AppointmentService(Db, factory, Settings);
         Inventory = new InventoryService(Db);
+        Suppliers = new SupplierService(Db);
         Consultations = new ConsultationService(Db, Settings);
         Reports = new ReportPdfService(Db, Settings, new QuestPdfGenerator(), Paths, Outbox);
         Analytics = new AnalyticsService(Db, Settings, new QuestPdfGenerator(), Paths, Outbox);

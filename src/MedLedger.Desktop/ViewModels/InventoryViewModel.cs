@@ -9,7 +9,28 @@ using MedLedger.SharedKernel;
 namespace MedLedger.Desktop.ViewModels;
 
 public sealed record MedicineRow(Guid Id, string Sku, string Name, string BaseUnit, string BalanceText, string ThresholdText, string PriceText, string Status, string DisplayStatus, bool IsActive);
-public sealed record LedgerRow(string CreatedAtLocal, string TxType, string DeltaText, string BalanceAfterText, string Batch, string Reason);
+public sealed record LedgerRow(
+    Guid Id,
+    string CreatedAtLocal,
+    string TxType,
+    string DeltaText,
+    string BalanceAfterText,
+    string Batch,
+    string Reason,
+    string? PaymentStatus,
+    string? PaymentMode,
+    decimal? TotalCost,
+    string? CostText,
+    string? SupplierName,
+    string? SupplierPhone,
+    string? SupplierLine)
+{
+    public bool IsRestock => TxType == "RESTOCK_IN";
+    public bool HasPaymentStatus => !string.IsNullOrWhiteSpace(PaymentStatus);
+    public bool CanMarkPaid => PaymentStatus == "UNPAID";
+    public bool HasSupplierLine => !string.IsNullOrWhiteSpace(SupplierLine);
+    public bool HasCostText => !string.IsNullOrWhiteSpace(CostText);
+}
 
 public partial class InventoryViewModel : ViewModelBase
 {
@@ -42,19 +63,37 @@ public partial class InventoryViewModel : ViewModelBase
     [ObservableProperty] private decimal _openingStock;
 
     public bool IsCreatingNew => !IsEditing;
-    public bool IsLedgerVisible => !IsEditorOpen && !IsRestockOpen && !IsAdjustOpen;
+    public bool IsLedgerVisible => !IsEditorOpen && !IsRestockOpen && !IsAdjustOpen && !IsEditRestockOpen;
     public bool HasPackConfig => !string.IsNullOrWhiteSpace(PackUnit) && PackSize > 0;
     public string PerUnitPriceHint => HasPackConfig && PricesPerPack
         ? $"→ Saved per {BaseUnit}: Cost {UnitCost / PackSize:0.00}  |  Selling {UnitPrice / PackSize:0.00}"
         : $"Prices are per 1 {BaseUnit}.";
+    public string OpeningStockUnit => HasPackConfig && PricesPerPack ? PackUnit : BaseUnit;
+    public string OpeningStockLabel => $"Opening Stock (optional, in {OpeningStockUnit})";
+    public string OpeningStockHint => HasPackConfig && PricesPerPack && OpeningStock > 0
+        ? $"→ {OpeningStock * PackSize:0.###} {BaseUnit}(s) added to stock"
+        : "";
+    public bool HasOpeningStockHint => HasPackConfig && PricesPerPack && OpeningStock > 0;
 
     // Restock / Adjust
+    private Medicine? _restockMedicine;
     [ObservableProperty] private bool _isRestockOpen;
     [ObservableProperty] private decimal _restockQty = 10;
     [ObservableProperty] private string _restockUnit = "TABLET";
+    [ObservableProperty] private decimal _restockTotalCost;
+    [ObservableProperty] private string _restockPaymentStatus = "PAID";
+    [ObservableProperty] private string _restockPaymentMode = "CASH";
+    [ObservableProperty] private string _supplierName = "";
+    [ObservableProperty] private string _supplierPhone = "";
     [ObservableProperty] private string _batchNumber = "";
     [ObservableProperty] private DateTime? _expiryDateValue;
     [ObservableProperty] private string _restockReason = "";
+    [ObservableProperty] private bool _onlyUnpaidRestocks;
+
+    public bool IsRestockPaid => RestockPaymentStatus == "PAID";
+
+    [ObservableProperty] private bool _isEditRestockOpen;
+    [ObservableProperty] private Guid? _editingRestockId;
 
     [ObservableProperty] private bool _isAdjustOpen;
     [ObservableProperty] private string _adjustTxType = "MANUAL_ADJUSTMENT_OUT";
@@ -67,9 +106,12 @@ public partial class InventoryViewModel : ViewModelBase
     public string[] UnitOptions { get; } = DomainConstants.ValidUnits;
     public string[] PackUnitOptions { get; } = ["", .. DomainConstants.ValidUnits];
     public string[] AdjustTypes { get; } = ["MANUAL_ADJUSTMENT_IN", "MANUAL_ADJUSTMENT_OUT", "EXPIRED_WRITE_OFF"];
+    public string[] PaymentStatuses { get; } = ["PAID", "UNPAID"];
+    public string[] PaymentModes { get; } = DomainConstants.ValidPaymentModes;
 
     public ObservableCollection<MedicineRow> Medicines { get; } = [];
     public ObservableCollection<LedgerRow> Ledger { get; } = [];
+    public ObservableCollection<SupplierOption> SupplierOptions { get; } = [];
 
     public InventoryViewModel(IInventoryService inventory, IFileDialogService dialogs)
     {
@@ -89,23 +131,89 @@ public partial class InventoryViewModel : ViewModelBase
     partial void OnIsEditorOpenChanged(bool value) => OnPropertyChanged(nameof(IsLedgerVisible));
     partial void OnIsRestockOpenChanged(bool value) => OnPropertyChanged(nameof(IsLedgerVisible));
     partial void OnIsAdjustOpenChanged(bool value) => OnPropertyChanged(nameof(IsLedgerVisible));
+    partial void OnIsEditRestockOpenChanged(bool value) => OnPropertyChanged(nameof(IsLedgerVisible));
+    partial void OnOpeningStockChanged(decimal value)
+    {
+        OnPropertyChanged(nameof(OpeningStockHint));
+        OnPropertyChanged(nameof(HasOpeningStockHint));
+        RecalculateOpeningStockCost();
+    }
+    partial void OnRestockPaymentStatusChanged(string value) => OnPropertyChanged(nameof(IsRestockPaid));
+    partial void OnRestockQtyChanged(decimal value) => RecalculateRestockCost();
+    partial void OnRestockUnitChanged(string value) => RecalculateRestockCost();
+    partial void OnOnlyUnpaidRestocksChanged(bool value)
+    {
+        if (SelectedMedicine != null) _ = LoadLedgerAsync(SelectedMedicine.Id);
+    }
+    partial void OnSupplierNameChanged(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return;
+        var match = SupplierOptions.FirstOrDefault(s => string.Equals(s.Name, value.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (match is not null && !string.IsNullOrWhiteSpace(match.Phone))
+            SupplierPhone = match.Phone;
+    }
+
+    private async Task LoadSuppliersAsync()
+    {
+        var suppliers = await _inventory.GetSuppliersAsync();
+        SupplierOptions.Clear();
+        foreach (var s in suppliers) SupplierOptions.Add(s);
+    }
+
+    private void RecalculateRestockCost()
+    {
+        if (_restockMedicine?.UnitCostMinor is not long unitCostMinor || unitCostMinor <= 0 || RestockQty <= 0)
+            return;
+
+        decimal baseQty = RestockQty;
+        if (!string.IsNullOrWhiteSpace(_restockMedicine.PackUnit)
+            && _restockMedicine.PackSizeMilli is long packSizeMilli && packSizeMilli > 0
+            && string.Equals(RestockUnit, _restockMedicine.PackUnit, StringComparison.OrdinalIgnoreCase))
+        {
+            baseQty = RestockQty * ScaledMath.FromMilliUnits(packSizeMilli);
+        }
+
+        RestockTotalCost = Math.Round(baseQty * ScaledMath.FromMinorUnits(unitCostMinor), 2, MidpointRounding.AwayFromZero);
+    }
 
     private void CloseAllPanels()
     {
         IsEditorOpen = false;
         IsRestockOpen = false;
         IsAdjustOpen = false;
+        IsEditRestockOpen = false;
+    }
+
+    private void RecalculateOpeningStockCost()
+    {
+        if (!IsEditorOpen || IsEditing || OpeningStock <= 0 || UnitCost <= 0) return;
+        // When PricesPerPack is checked, OpeningStock and UnitCost are both in PackUnit.
+        RestockTotalCost = Math.Round(OpeningStock * UnitCost, 2, MidpointRounding.AwayFromZero);
     }
 
     private void NotifyPriceHints()
     {
         OnPropertyChanged(nameof(HasPackConfig));
         OnPropertyChanged(nameof(PerUnitPriceHint));
+        OnPropertyChanged(nameof(OpeningStockUnit));
+        OnPropertyChanged(nameof(OpeningStockLabel));
+        OnPropertyChanged(nameof(OpeningStockHint));
+        OnPropertyChanged(nameof(HasOpeningStockHint));
+        RecalculateOpeningStockCost();
     }
+    public void ShowLedger() => CloseAllPanels();
+
     partial void OnSelectedMedicineChanged(MedicineRow? value)
     {
-        if (value != null) _ = LoadLedgerAsync(value.Id);
-        else Ledger.Clear();
+        if (value != null)
+        {
+            CloseAllPanels();
+            _ = LoadLedgerAsync(value.Id);
+        }
+        else
+        {
+            Ledger.Clear();
+        }
     }
 
     [RelayCommand]
@@ -134,6 +242,8 @@ public partial class InventoryViewModel : ViewModelBase
 
             if (prevId.HasValue)
                 SelectedMedicine = Medicines.FirstOrDefault(m => m.Id == prevId.Value);
+
+            await LoadSuppliersAsync();
         }
         catch (Exception ex)
         {
@@ -145,17 +255,30 @@ public partial class InventoryViewModel : ViewModelBase
     {
         Ledger.Clear();
         var unit = SelectedMedicine?.BaseUnit ?? "UNIT";
-        var page = await _inventory.GetLedgerAsync(medicineId, 1, 50);
+        var page = await _inventory.GetLedgerAsync(medicineId, 1, 50, OnlyUnpaidRestocks);
         foreach (var tx in page.Items)
         {
             var local = TimeZoneInfo.ConvertTime(UtcTime.ParseUtc(tx.CreatedAt), TimeZoneInfo.Local).ToString("yyyy-MM-dd HH:mm");
             var sign = tx.QuantityDeltaMilli >= 0 ? "+" : "";
+            var costText = tx.TotalCostMinor.HasValue
+                ? ScaledMath.FormatMoney(tx.TotalCostMinor.Value, "INR") + (tx.PaymentStatus == "PAID" && !string.IsNullOrWhiteSpace(tx.PaymentMode) ? $" ({tx.PaymentMode})" : "")
+                : null;
+            var supplierParts = new[] { tx.SupplierName, tx.SupplierPhone }.Where(s => !string.IsNullOrWhiteSpace(s)).ToArray();
+            var supplierLine = supplierParts.Length > 0 ? $"Supplier: {string.Join(" • ", supplierParts)}" : null;
             Ledger.Add(new LedgerRow(
+                tx.Id,
                 local, tx.TxType,
                 $"{sign}{ScaledMath.FormatQuantity(tx.QuantityDeltaMilli, unit)}",
                 ScaledMath.FormatQuantity(tx.BalanceAfterMilli, unit),
                 tx.BatchNumber ?? "—",
-                tx.Reason ?? "—"));
+                tx.Reason ?? "—",
+                tx.PaymentStatus,
+                tx.PaymentMode,
+                tx.TotalCostMinor.HasValue ? ScaledMath.FromMinorUnits(tx.TotalCostMinor.Value) : null,
+                costText,
+                tx.SupplierName,
+                tx.SupplierPhone,
+                supplierLine));
         }
     }
 
@@ -179,6 +302,11 @@ public partial class InventoryViewModel : ViewModelBase
         LowThreshold = 20;
         CriticalThreshold = 5;
         OpeningStock = 0;
+        RestockTotalCost = 0;
+        RestockPaymentStatus = "PAID";
+        RestockPaymentMode = "CASH";
+        SupplierName = "";
+        SupplierPhone = "";
         OnPropertyChanged(nameof(IsCreatingNew));
         CloseAllPanels();
         IsEditorOpen = true;
@@ -208,6 +336,11 @@ public partial class InventoryViewModel : ViewModelBase
         LowThreshold = ScaledMath.FromMilliUnits(m.LowThresholdMilli);
         CriticalThreshold = ScaledMath.FromMilliUnits(m.CriticalThresholdMilli);
         OpeningStock = 0;
+        RestockTotalCost = 0;
+        RestockPaymentStatus = "PAID";
+        RestockPaymentMode = "CASH";
+        SupplierName = "";
+        SupplierPhone = "";
         OnPropertyChanged(nameof(IsCreatingNew));
         CloseAllPanels();
         IsEditorOpen = true;
@@ -248,7 +381,14 @@ public partial class InventoryViewModel : ViewModelBase
 
         if (!IsEditing && OpeningStock > 0)
         {
-            var restock = await _inventory.RestockAsync(res.Value!.Id, new RestockCommand(OpeningStock, BaseUnit, null, null, "Opening stock"));
+            var openingUnit = OpeningStockUnit;
+            var restock = await _inventory.RestockAsync(res.Value!.Id, new RestockCommand(
+                OpeningStock, openingUnit, null, null, "Opening stock",
+                RestockTotalCost,
+                string.IsNullOrWhiteSpace(SupplierName) ? null : SupplierName.Trim(),
+                string.IsNullOrWhiteSpace(SupplierPhone) ? null : SupplierPhone.Trim(),
+                RestockPaymentStatus,
+                RestockPaymentStatus == "PAID" ? RestockPaymentMode : null));
             if (!restock.IsSuccess)
             {
                 SetError($"Saved medicine '{res.Value.GenericName}', but opening stock failed: {restock.Error!.Message}");
@@ -256,7 +396,7 @@ public partial class InventoryViewModel : ViewModelBase
                 await LoadAsync();
                 return;
             }
-            SetInfo($"Saved medicine {res.Value.GenericName} with opening stock of {OpeningStock:0.###} {BaseUnit}.");
+            SetInfo($"Saved medicine {res.Value.GenericName} with opening stock of {OpeningStock:0.###} {openingUnit}.");
         }
         else
         {
@@ -268,11 +408,19 @@ public partial class InventoryViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    public void OpenRestock()
+    public async Task OpenRestockAsync()
     {
         if (SelectedMedicine == null) return;
+        var res = await _inventory.GetByIdAsync(SelectedMedicine.Id);
+        _restockMedicine = res.IsSuccess ? res.Value : null;
         RestockQty = 10;
         RestockUnit = SelectedMedicine.BaseUnit;
+        RestockTotalCost = 0;
+        RecalculateRestockCost();
+        RestockPaymentStatus = "PAID";
+        RestockPaymentMode = "CASH";
+        SupplierName = "";
+        SupplierPhone = "";
         BatchNumber = "";
         ExpiryDateValue = null;
         RestockReason = "";
@@ -293,12 +441,74 @@ public partial class InventoryViewModel : ViewModelBase
             RestockQty, RestockUnit,
             string.IsNullOrWhiteSpace(BatchNumber) ? null : BatchNumber.Trim(),
             ExpiryDateValue?.ToString("yyyy-MM-dd"),
-            string.IsNullOrWhiteSpace(RestockReason) ? null : RestockReason.Trim()));
+            string.IsNullOrWhiteSpace(RestockReason) ? null : RestockReason.Trim(),
+            RestockTotalCost,
+            string.IsNullOrWhiteSpace(SupplierName) ? null : SupplierName.Trim(),
+            string.IsNullOrWhiteSpace(SupplierPhone) ? null : SupplierPhone.Trim(),
+            RestockPaymentStatus,
+            RestockPaymentStatus == "PAID" ? RestockPaymentMode : null));
         if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
         IsRestockOpen = false;
-        SetInfo($"Restocked {targetName}.");
+        SetInfo($"Restocked {targetName} ({RestockPaymentStatus}).");
         await LoadAsync();
         await LoadLedgerAsync(targetId);
+    }
+
+    [RelayCommand]
+    public async Task MarkRestockPaidAsync(LedgerRow row)
+    {
+        if (SelectedMedicine == null) return;
+        var amount = row.HasCostText ? row.CostText : "this restock";
+        var supplier = !string.IsNullOrWhiteSpace(row.SupplierName) ? $" to {row.SupplierName}" : "";
+        var mode = await ConfirmChoiceAsync(
+            "Mark Restock Paid?",
+            $"Choose how {amount}{supplier} was paid. This moves it into Stock Spend (Paid) in Analytics.",
+            choiceLabel: "Payment Mode",
+            choices: PaymentModes,
+            defaultChoice: "CASH",
+            confirmLabel: "Mark Paid",
+            cancelLabel: "Cancel",
+            isDanger: false);
+        if (string.IsNullOrWhiteSpace(mode)) return;
+
+        var res = await _inventory.MarkRestockPaidAsync(row.Id, mode);
+        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
+        SetInfo($"Marked restock paid via {mode}.");
+        await LoadLedgerAsync(SelectedMedicine.Id);
+    }
+
+    [RelayCommand]
+    public void OpenEditRestock(LedgerRow row)
+    {
+        if (!row.IsRestock) return;
+        EditingRestockId = row.Id;
+        RestockTotalCost = row.TotalCost ?? 0m;
+        RestockPaymentStatus = string.IsNullOrWhiteSpace(row.PaymentStatus) ? "PAID" : row.PaymentStatus;
+        RestockPaymentMode = string.IsNullOrWhiteSpace(row.PaymentMode) ? "CASH" : row.PaymentMode;
+        SupplierName = row.SupplierName ?? "";
+        SupplierPhone = row.SupplierPhone ?? "";
+        CloseAllPanels();
+        IsEditRestockOpen = true;
+    }
+
+    [RelayCommand]
+    public void CancelEditRestock() => IsEditRestockOpen = false;
+
+    [RelayCommand]
+    public async Task SaveEditRestockAsync()
+    {
+        if (!EditingRestockId.HasValue || SelectedMedicine == null) return;
+        var res = await _inventory.UpdateRestockDetailsAsync(EditingRestockId.Value, new UpdateRestockDetailsCommand(
+            RestockTotalCost,
+            string.IsNullOrWhiteSpace(SupplierName) ? null : SupplierName.Trim(),
+            string.IsNullOrWhiteSpace(SupplierPhone) ? null : SupplierPhone.Trim(),
+            RestockPaymentStatus,
+            RestockPaymentStatus == "PAID" ? RestockPaymentMode : null));
+        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
+        IsEditRestockOpen = false;
+        SetInfo("Updated restock supplier & payment details.");
+        await LoadSuppliersAsync();
+        await LoadLedgerAsync(SelectedMedicine.Id);
     }
 
     [RelayCommand]

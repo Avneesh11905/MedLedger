@@ -74,6 +74,18 @@ public class ReportOutboxAndBackupTests
         Assert.Equal("A5", report.Value!.PaperSize);
         Assert.Single(await fx.Reports.GetByPatientAsync(p.Id));
 
+        // Preview renders PNG pages without creating extra report rows or failing
+        var rptPreview = await fx.Reports.PreviewReportAsync(draft.Id, "A4");
+        Assert.True(rptPreview.IsSuccess);
+        Assert.NotEmpty(rptPreview.Value!);
+        Assert.Equal(new byte[] { 0x89, 0x50, 0x4E, 0x47 }, rptPreview.Value![0].Take(4).ToArray());
+        Assert.Single(await fx.Reports.GetByPatientAsync(p.Id));
+
+        var invPreview = await fx.Reports.PreviewInvoiceAsync(draft.Id, "A5");
+        Assert.True(invPreview.IsSuccess);
+        Assert.NotEmpty(invPreview.Value!);
+        Assert.Equal(new byte[] { 0x89, 0x50, 0x4E, 0x47 }, invPreview.Value![0].Take(4).ToArray());
+
         // Validation failure for empty email
         Assert.False((await fx.Reports.EmailPdfAsync(report.Value.Id, "")).IsSuccess);
 
@@ -166,12 +178,18 @@ public class ReportOutboxAndBackupTests
     {
         public InvoicePdfModel? LastInvoice { get; private set; }
         public byte[] GenerateConsultationPdf(ConsultationPdfModel model) => [1, 2, 3];
+        public IReadOnlyList<byte[]> RenderConsultationPreviewPages(ConsultationPdfModel model) => [[1, 2, 3]];
         public byte[] GenerateAnalyticsPdf(AnalyticsPdfModel model) => [1, 2, 3];
         public byte[] GeneratePatientHistoryPdf(PatientHistoryPdfModel model) => [1, 2, 3];
         public byte[] GenerateInvoicePdf(InvoicePdfModel model)
         {
             LastInvoice = model;
             return [1, 2, 3];
+        }
+        public IReadOnlyList<byte[]> RenderInvoicePreviewPages(InvoicePdfModel model)
+        {
+            LastInvoice = model;
+            return [[1, 2, 3]];
         }
     }
 

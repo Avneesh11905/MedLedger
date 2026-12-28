@@ -228,4 +228,173 @@ public class InventoryAndConsultationTests
         var undo = await fx.Inventory.UndoReturnStockAsync(item.Id, "Undo attempt");
         Assert.Equal("INSUFFICIENT_STOCK", undo.Error?.Code);
     }
+
+    [Fact]
+    public async Task Restock_Payment_Tracking_And_Earnings_CashFlow_Work()
+    {
+        using var fx = new TestFixture();
+        var today = DateOnly.FromDateTime(DateTime.Now);
+
+        var p = (await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "Meera Joshi", null, false, "FEMALE", null, "+919877770011",
+            null, null, null, null, null, null, null, null, "NONE", false))).Value!.Patient;
+        var med = (await fx.Inventory.CreateAsync(new MedicineUpsertCommand(
+            "MED-PAY1", "Amox", null, null, null, null, 5m, 10m, "TABLET", null, null, 10m, 2m))).Value!;
+
+        // 1) Restock UNPAID with supplier details + explicit bill total
+        var unpaid = await fx.Inventory.RestockAsync(med.Id, new RestockCommand(
+            20m, "TABLET", null, null, "Supplier order",
+            TotalCost: 95m, SupplierName: "Apollo Pharma", SupplierPhone: "+919800001111",
+            PaymentStatus: "UNPAID", PaymentMode: null));
+        Assert.True(unpaid.IsSuccess);
+        Assert.Equal("UNPAID", unpaid.Value!.PaymentStatus);
+        Assert.Null(unpaid.Value.PaidAt);
+        Assert.Null(unpaid.Value.PaymentMode);
+        Assert.Equal("Apollo Pharma", unpaid.Value.SupplierName);
+        Assert.Equal("+919800001111", unpaid.Value.SupplierPhone);
+        Assert.Equal(9500, unpaid.Value.TotalCostMinor);
+
+        // 2) Restock PAID without explicit TotalCost -> auto-computes qty * unit cost (10 * 5 = 50)
+        var paid = await fx.Inventory.RestockAsync(med.Id, new RestockCommand(
+            10m, "TABLET", null, null, "Walk-in buy",
+            TotalCost: null, SupplierName: "MedPlus", SupplierPhone: null,
+            PaymentStatus: "PAID", PaymentMode: "UPI"));
+        Assert.True(paid.IsSuccess);
+        Assert.Equal("PAID", paid.Value!.PaymentStatus);
+        Assert.Equal("UPI", paid.Value.PaymentMode);
+        Assert.NotNull(paid.Value.PaidAt);
+        Assert.Equal(5000, paid.Value.TotalCostMinor);
+
+        // Only-unpaid ledger filter returns only the unpaid row
+        var unpaidLedger = await fx.Inventory.GetLedgerAsync(med.Id, 1, 50, onlyUnpaid: true);
+        Assert.Single(unpaidLedger.Items);
+        Assert.Equal(unpaid.Value.Id, unpaidLedger.Items[0].Id);
+
+        // Finalize a paid consultation for ₹300
+        var appt = (await fx.Appointments.BookAsync(new BookAppointmentCommand(p.Id, DateTimeOffset.UtcNow, 15, "Fever", null, true, true))).Value!;
+        await fx.Appointments.UpdateStatusAsync(appt.Id, "CHECKED_IN");
+        var draft = (await fx.Consultations.GetOrCreateDraftAsync(appt.Id)).Value!;
+        Assert.True((await fx.Consultations.FinalizeAsync(draft.Id, new SaveConsultationCommand(
+            null, "Fever", "Viral", null, null, 300m, 0m, 0m, "PAID", "CASH", []))).IsSuccess);
+
+        var earnBefore = await fx.Analytics.GetEarningsAnalyticsAsync(today, today, "INR");
+        Assert.Equal(300m, earnBefore.TotalRevenue);
+        Assert.Equal(50m, earnBefore.StockSpendPaid);
+        Assert.Equal(95m, earnBefore.StockPayableUnpaid);
+        Assert.Equal(250m, earnBefore.NetCashFlow);
+
+        // Mark unpaid restock paid via CARD -> moves from payable to spend
+        var marked = await fx.Inventory.MarkRestockPaidAsync(unpaid.Value.Id, "CARD");
+        Assert.True(marked.IsSuccess);
+        Assert.Equal("PAID", marked.Value!.PaymentStatus);
+        Assert.Equal("CARD", marked.Value.PaymentMode);
+
+        // Already paid guard
+        Assert.Equal("ALREADY_PAID", (await fx.Inventory.MarkRestockPaidAsync(unpaid.Value.Id, "CASH")).Error?.Code);
+
+        var earnAfter = await fx.Analytics.GetEarningsAnalyticsAsync(today, today, "INR");
+        Assert.Equal(145m, earnAfter.StockSpendPaid);
+        Assert.Equal(0m, earnAfter.StockPayableUnpaid);
+        Assert.Equal(155m, earnAfter.NetCashFlow);
+
+        // Update supplier & payment details on an existing restock row
+        var edited = await fx.Inventory.UpdateRestockDetailsAsync(paid.Value.Id, new UpdateRestockDetailsCommand(
+            60m, "Updated Pharma", "+919900002222", "UNPAID", null));
+        Assert.True(edited.IsSuccess);
+        Assert.Equal("Updated Pharma", edited.Value!.SupplierName);
+        Assert.Equal("+919900002222", edited.Value.SupplierPhone);
+        Assert.Equal("UNPAID", edited.Value.PaymentStatus);
+        Assert.Null(edited.Value.PaidAt);
+        Assert.Null(edited.Value.PaymentMode);
+        Assert.Equal(6000, edited.Value.TotalCostMinor);
+
+        // Supplier table keeps all created/auto-upserted suppliers
+        var suppliers = await fx.Inventory.GetSuppliersAsync();
+        Assert.Equal(3, suppliers.Count);
+        Assert.Contains(suppliers, s => s.Name == "Apollo Pharma" && s.Phone == "+919800001111");
+        Assert.Contains(suppliers, s => s.Name == "MedPlus");
+        Assert.Contains(suppliers, s => s.Name == "Updated Pharma" && s.Phone == "+919900002222");
+    }
+
+    [Fact]
+    public async Task SupplierService_Crud_Summaries_And_Rename_Sync_Work()
+    {
+        using var fx = new TestFixture();
+        var med = (await fx.Inventory.CreateAsync(new MedicineUpsertCommand(
+            "MED-SUP", "Paracetamol", null, null, null, null, 2m, 5m, "TABLET", null, null, 10m, 2m))).Value!;
+
+        var created = await fx.Suppliers.CreateAsync(new SupplierUpsertCommand("Sun Pharma", "+919800001234", "Pune", "27aabcu9603r1zm", "Net 15"));
+        Assert.True(created.IsSuccess);
+        Assert.Equal("27AABCU9603R1ZM", created.Value!.GstNumber);
+
+        // Duplicate name rejected (case-insensitive)
+        var dup = await fx.Suppliers.CreateAsync(new SupplierUpsertCommand("sun pharma", null, null, null, null));
+        Assert.Equal("DUPLICATE", dup.Error?.Code);
+
+        // Restock auto-links by name
+        var r1 = await fx.Inventory.RestockAsync(med.Id, new RestockCommand(
+            10m, "TABLET", null, null, "Order 1", 200m, "sun pharma", null, "PAID", "UPI"));
+        var r2 = await fx.Inventory.RestockAsync(med.Id, new RestockCommand(
+            15m, "TABLET", null, null, "Order 2", 350m, "Sun Pharma", null, "UNPAID", null));
+        Assert.Equal(created.Value.Id, r1.Value!.SupplierId);
+        Assert.Equal(created.Value.Id, r2.Value!.SupplierId);
+
+        var summary = (await fx.Suppliers.SearchAsync("Sun")).Single();
+        Assert.Equal(2, summary.RestockCount);
+        Assert.Equal(200m, summary.TotalPaid);
+        Assert.Equal(350m, summary.TotalUnpaid);
+
+        var unpaidOnly = await fx.Suppliers.GetTransactionsAsync(created.Value.Id, onlyUnpaid: true);
+        Assert.Single(unpaidOnly);
+        Assert.Equal(r2.Value.Id, unpaidOnly[0].Id);
+
+        // Renaming supplier syncs snapshots on linked stock_transactions
+        var upd = await fx.Suppliers.UpdateAsync(created.Value.Id, new SupplierUpsertCommand("Sun Distributors", "+919811119999", "Mumbai", "27AABCU9603R1ZM", null));
+        Assert.True(upd.IsSuccess);
+        var txAfter = await fx.Db.StockTransactions.FindAsync(r1.Value.Id);
+        Assert.Equal("Sun Distributors", txAfter!.SupplierName);
+        Assert.Equal("+919811119999", txAfter.SupplierPhone);
+
+        // Archive hides from default search & autocomplete
+        Assert.True((await fx.Suppliers.SetActiveAsync(created.Value.Id, false)).IsSuccess);
+        Assert.Empty(await fx.Suppliers.SearchAsync(null, includeInactive: false));
+        Assert.Empty(await fx.Inventory.GetSuppliersAsync());
+        Assert.Single(await fx.Suppliers.SearchAsync(null, includeInactive: true));
+    }
+
+    [Fact]
+    public async Task SaveDraft_Validates_GivenNow_And_Recovers_Cleanly()
+    {
+        using var fx = new TestFixture();
+        var p = (await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "Test Patient", null, false, "MALE", null, "+919800001234",
+            null, null, null, null, null, null, null, null, "NONE", false))).Value!.Patient;
+        var med = (await fx.Inventory.CreateAsync(new MedicineUpsertCommand(
+            "MED-CROC1", "Crocine", null, null, null, null, 2m, 5m, "TABLET", null, null, 10m, 2m))).Value!;
+        var appt = (await fx.Appointments.BookAsync(new BookAppointmentCommand(p.Id, DateTimeOffset.UtcNow, 15, "Fever", null, true, false))).Value!;
+        await fx.Appointments.UpdateStatusAsync(appt.Id, "CHECKED_IN");
+        var draft = (await fx.Consultations.GetOrCreateDraftAsync(appt.Id)).Value!;
+
+        // Initial valid draft save (7 prescribed, 7 dispensed)
+        var initial = await fx.Consultations.SaveDraftAsync(draft.Id, new SaveConsultationCommand(
+            null, "Fever", "Viral", null, null, 100m, null, 0m, null, null,
+            [new PrescriptionItemDraft(null, med.Id, med.GenericName, "TABLET", "IN_CLINIC", "1 tab", "0-0-1", "Oral", "7 days", "After meal", 7m, 7m)]));
+        Assert.True(initial.IsSuccess);
+
+        // Invalid: Given Now (8) > Total Qty (7) -> friendly validation error, NOT EF/SQLite exception
+        var invalid = await fx.Consultations.SaveDraftAsync(draft.Id, new SaveConsultationCommand(
+            null, "Fever", "Viral", null, null, 100m, null, 0m, null, null,
+            [new PrescriptionItemDraft(null, med.Id, med.GenericName, "TABLET", "IN_CLINIC", "1 tab", "0-0-1", "Oral", "7 days", "After meal", 7m, 8m)]));
+        Assert.True(invalid.IsFailure);
+        Assert.Equal("VALIDATION", invalid.Error!.Code);
+        Assert.Contains("cannot be more than Total Qty", invalid.Error.Message);
+
+        // Follow-up valid save (Given Now = 5) succeeds without 'Collection was modified'
+        var recovered = await fx.Consultations.SaveDraftAsync(draft.Id, new SaveConsultationCommand(
+            null, "Fever", "Viral", null, null, 100m, null, 0m, null, null,
+            [new PrescriptionItemDraft(null, med.Id, med.GenericName, "TABLET", "IN_CLINIC", "1 tab", "0-0-1", "Oral", "7 days", "After meal", 7m, 5m)]));
+        Assert.True(recovered.IsSuccess);
+        Assert.Single(recovered.Value!.PrescriptionItems);
+        Assert.Equal(5000, recovered.Value.PrescriptionItems.Single().QuantityDispensedMilli);
+    }
 }

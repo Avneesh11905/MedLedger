@@ -43,16 +43,73 @@ public partial class PrescriptionLineVm : ObservableObject
     public bool CanReturnStock => StockDeducted && !HasReturnReversal;
     public bool IsInClinic => DispensingSource == "IN_CLINIC";
     public bool IsExternal => !IsInClinic;
+    public string SourceShortLabel => IsInClinic ? "In Clinic" : "Pharmacy";
+    public string SourceBadgeBg => IsInClinic ? "#F0FDFA" : "#EFF6FF";
+    public string SourceBadgeFg => IsInClinic ? "#0F766E" : "#1D4ED8";
+    public string DoseRouteSummary => string.Join(" • ", new[]
+    {
+        string.IsNullOrWhiteSpace(Dosage) ? null : Dosage.Trim(),
+        string.IsNullOrWhiteSpace(Route) ? null : Route.Replace(" (by mouth)", "").Trim()
+    }.Where(s => !string.IsNullOrWhiteSpace(s)));
+    public string TotalQtyText => $"{QuantityPrescribed:0.##}";
+    public string GivenNowText => IsInClinic ? $"{QuantityDispensed:0.##}" : "—";
 
     partial void OnStockDeductedChanged(bool value) => OnPropertyChanged(nameof(CanReturnStock));
     partial void OnHasReturnReversalChanged(bool value) => OnPropertyChanged(nameof(CanReturnStock));
-    partial void OnDosageChanged(string value) => RecalculateEstimatedQuantity();
+    partial void OnDosageChanged(string value)
+    {
+        OnPropertyChanged(nameof(DoseRouteSummary));
+        RecalculateEstimatedQuantity();
+    }
+    partial void OnRouteChanged(string value) => OnPropertyChanged(nameof(DoseRouteSummary));
     partial void OnFrequencyChanged(string value) => RecalculateEstimatedQuantity();
     partial void OnDurationChanged(string value) => RecalculateEstimatedQuantity();
+    partial void OnQuantityPrescribedChanged(decimal value) => OnPropertyChanged(nameof(TotalQtyText));
+    partial void OnQuantityDispensedChanged(decimal value) => OnPropertyChanged(nameof(GivenNowText));
     partial void OnUnitChanged(string value)
     {
         OnPropertyChanged(nameof(DoseWatermark));
         RecalculateEstimatedQuantity();
+    }
+
+    public PrescriptionLineVm Clone()
+    {
+        var copy = new PrescriptionLineVm
+        {
+            SuppressAutoQty = true,
+            Id = Id,
+            MedicineId = MedicineId,
+            MedicineName = MedicineName,
+            Unit = Unit,
+            DispensingSource = DispensingSource,
+            Dosage = Dosage,
+            Frequency = Frequency,
+            Route = Route,
+            Duration = Duration,
+            Instructions = Instructions,
+            QuantityPrescribed = QuantityPrescribed,
+            QuantityDispensed = QuantityDispensed,
+            StockDeducted = StockDeducted,
+            StockReturned = StockReturned,
+            HasReturnReversal = HasReturnReversal,
+            StockBadge = StockBadge
+        };
+        copy.SuppressAutoQty = false;
+        return copy;
+    }
+
+    public void CopyFrom(PrescriptionLineVm src)
+    {
+        SuppressAutoQty = true;
+        DispensingSource = src.DispensingSource;
+        Dosage = src.Dosage;
+        Frequency = src.Frequency;
+        Route = src.Route;
+        Duration = src.Duration;
+        Instructions = src.Instructions;
+        QuantityPrescribed = src.QuantityPrescribed;
+        QuantityDispensed = src.IsInClinic ? src.QuantityDispensed : 0m;
+        SuppressAutoQty = false;
     }
 
     public string DoseWatermark => Unit.ToUpperInvariant() switch
@@ -99,7 +156,7 @@ public partial class PrescriptionLineVm : ObservableObject
 
         var wasMatched = IsInClinic && QuantityDispensed == QuantityPrescribed;
         QuantityPrescribed = estimated.Value;
-        if (wasMatched)
+        if (wasMatched || (IsInClinic && QuantityDispensed > estimated.Value))
             QuantityDispensed = estimated.Value;
     }
 
@@ -180,6 +237,10 @@ public partial class PrescriptionLineVm : ObservableObject
             QuantityDispensed = QuantityPrescribed;
         OnPropertyChanged(nameof(IsInClinic));
         OnPropertyChanged(nameof(IsExternal));
+        OnPropertyChanged(nameof(SourceShortLabel));
+        OnPropertyChanged(nameof(SourceBadgeBg));
+        OnPropertyChanged(nameof(SourceBadgeFg));
+        OnPropertyChanged(nameof(GivenNowText));
     }
 
     partial void OnDispensingSourceChanged(string value)
@@ -189,6 +250,10 @@ public partial class PrescriptionLineVm : ObservableObject
             SelectedSource = match;
         OnPropertyChanged(nameof(IsInClinic));
         OnPropertyChanged(nameof(IsExternal));
+        OnPropertyChanged(nameof(SourceShortLabel));
+        OnPropertyChanged(nameof(SourceBadgeBg));
+        OnPropertyChanged(nameof(SourceBadgeFg));
+        OnPropertyChanged(nameof(GivenNowText));
     }
 }
 

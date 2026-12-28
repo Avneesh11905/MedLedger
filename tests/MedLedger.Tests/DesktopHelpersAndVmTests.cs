@@ -1,3 +1,4 @@
+using MedLedger.Core.Contracts;
 using MedLedger.Desktop.Helpers;
 using MedLedger.Desktop.ViewModels;
 using MedLedger.SharedKernel;
@@ -177,5 +178,94 @@ public class DesktopHelpersAndVmTests
         {
             if (File.Exists(tmp)) File.Delete(tmp);
         }
+    }
+
+    private sealed class NoOpFileDialogService : IFileDialogService
+    {
+        public Task<string?> PickOpenFileAsync(string title, string filterName, params string[] extensions) => Task.FromResult<string?>(null);
+        public Task<string?> PickSaveFileAsync(string title, string suggestedFileName, string defaultExt, string filterName, params string[] extensions) => Task.FromResult<string?>(null);
+        public Task<string?> PickFolderAsync(string title) => Task.FromResult<string?>(null);
+    }
+
+    [Fact]
+    public async Task ConsultationViewModel_AutoSaves_Draft_Changes_And_Flushes_Immediately()
+    {
+        using var fx = new TestFixture();
+        var patient = (await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "Auto Save Patient", "1990-01-01", false, "MALE", null, "+919900112233",
+            null, null, null, null, null, null, null, null, "NONE", false))).Value!.Patient;
+        var appt = (await fx.Appointments.BookAsync(new BookAppointmentCommand(
+            patient.Id, DateTimeOffset.UtcNow, 15, "Cough", null, true, false))).Value!;
+        await fx.Appointments.UpdateStatusAsync(appt.Id, "CHECKED_IN");
+
+        var vm = new ConsultationViewModel(fx.Consultations, fx.Inventory, fx.Reports, fx.Patients, new NoOpFileDialogService(), fx.Settings)
+        {
+            AutoSaveDebounce = TimeSpan.FromMilliseconds(50)
+        };
+
+        await vm.OpenAppointmentAsync(appt.Id);
+        Assert.False(vm.HasPendingAutoSave);
+        Assert.Equal("Auto-save on", vm.AutoSaveStatus);
+
+        // Selecting payment status stays intact across auto-saves (not overwritten by SaveDraftAsync)
+        vm.PaymentStatus = "PAID";
+        vm.PaymentMode = "UPI";
+
+        // Editing clinical field triggers debounced auto-save
+        vm.DiagnosisSummary = "Viral Fever";
+        vm.CustomMedicineName = "Paracetamol 500mg";
+        await vm.AddCustomExternalAsync();
+        Assert.True(vm.HasPendingAutoSave);
+
+        await Task.Delay(250);
+        Assert.False(vm.HasPendingAutoSave);
+        Assert.StartsWith("Draft saved ", vm.AutoSaveStatus);
+        Assert.Equal("PAID", vm.PaymentStatus);
+        Assert.Equal("UPI", vm.PaymentMode);
+        Assert.Single(vm.Items);
+
+        // Editing an item property triggers auto-save; FlushPendingDraftAsync saves before debounce
+        vm.AutoSaveDebounce = TimeSpan.FromSeconds(10);
+        vm.Items[0].Instructions = "After dinner";
+        Assert.True(vm.HasPendingAutoSave);
+
+        await vm.FlushPendingDraftAsync();
+        Assert.False(vm.HasPendingAutoSave);
+
+        var reloaded = (await fx.Consultations.GetByIdAsync(vm.ConsultationId!.Value)).Value!;
+        Assert.Equal("Viral Fever", reloaded.DiagnosisSummary);
+        Assert.Single(reloaded.PrescriptionItems);
+        Assert.Equal("After dinner", reloaded.PrescriptionItems.First().Instructions);
+        Assert.Equal("DRAFT", reloaded.Status);
+    }
+
+    [Fact]
+    public async Task ConsultationViewModel_Finalize_Cancels_Pending_AutoSave_Cleanly()
+    {
+        using var fx = new TestFixture();
+        var patient = (await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "Finalize Auto Patient", "1992-05-05", false, "FEMALE", null, "+919900445566",
+            null, null, null, null, null, null, null, null, "NONE", false))).Value!.Patient;
+        var appt = (await fx.Appointments.BookAsync(new BookAppointmentCommand(
+            patient.Id, DateTimeOffset.UtcNow, 15, "Fever", null, true, false))).Value!;
+        await fx.Appointments.UpdateStatusAsync(appt.Id, "CHECKED_IN");
+
+        var vm = new ConsultationViewModel(fx.Consultations, fx.Inventory, fx.Reports, fx.Patients, new NoOpFileDialogService(), fx.Settings)
+        {
+            AutoSaveDebounce = TimeSpan.FromSeconds(10)
+        };
+
+        await vm.OpenAppointmentAsync(appt.Id);
+        vm.DiagnosisSummary = "Migraine";
+        Assert.True(vm.HasPendingAutoSave);
+
+        await vm.FinalizeAsync();
+        Assert.True(vm.IsFinalized);
+        Assert.False(vm.HasPendingAutoSave);
+        Assert.Equal("", vm.AutoSaveStatus);
+
+        var reloaded = (await fx.Consultations.GetByIdAsync(vm.ConsultationId!.Value)).Value!;
+        Assert.Equal("FINALIZED", reloaded.Status);
+        Assert.Equal("Migraine", reloaded.DiagnosisSummary);
     }
 }

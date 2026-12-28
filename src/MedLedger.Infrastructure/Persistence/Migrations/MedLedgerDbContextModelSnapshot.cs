@@ -856,6 +856,18 @@ namespace MedLedger.Infrastructure.Persistence.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("medicine_id");
 
+                    b.Property<string>("PaidAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("paid_at");
+
+                    b.Property<string>("PaymentMode")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("payment_mode");
+
+                    b.Property<string>("PaymentStatus")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("payment_status");
+
                     b.Property<long>("QuantityDeltaMilli")
                         .HasColumnType("INTEGER")
                         .HasColumnName("quantity_delta");
@@ -872,6 +884,22 @@ namespace MedLedger.Infrastructure.Persistence.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("reference_prescription_item_id");
 
+                    b.Property<Guid?>("SupplierId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("supplier_id");
+
+                    b.Property<string>("SupplierName")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("supplier_name");
+
+                    b.Property<string>("SupplierPhone")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("supplier_phone");
+
+                    b.Property<long?>("TotalCostMinor")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("total_cost");
+
                     b.Property<string>("TxType")
                         .IsRequired()
                         .HasColumnType("TEXT")
@@ -886,12 +914,19 @@ namespace MedLedger.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ux_stock_tx_single_reversal")
                         .HasFilter("tx_type = 'RETURN_REVERSAL'");
 
+                    b.HasIndex("SupplierId")
+                        .HasDatabaseName("ix_stock_tx_supplier");
+
                     b.HasIndex("MedicineId", "CreatedAt")
                         .HasDatabaseName("ix_stock_tx_medicine_date");
 
                     b.ToTable("stock_transactions", null, t =>
                         {
                             t.HasCheckConstraint("chk_stx_balance_nonneg", "balance_after >= 0");
+
+                            t.HasCheckConstraint("chk_stx_cost_nonneg", "total_cost IS NULL OR total_cost >= 0");
+
+                            t.HasCheckConstraint("chk_stx_payment_status", "payment_status IS NULL OR payment_status IN ('PAID', 'UNPAID')");
 
                             t.HasCheckConstraint("chk_stx_reason", "tx_type NOT IN ('MANUAL_ADJUSTMENT_IN', 'MANUAL_ADJUSTMENT_OUT', 'EXPIRED_WRITE_OFF', 'RETURN_REVERSAL') OR (reason IS NOT NULL AND length(trim(reason)) > 0)");
 
@@ -901,6 +936,57 @@ namespace MedLedger.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("chk_stx_type", "tx_type IN ('RESTOCK_IN', 'DISPENSED_OUT', 'MANUAL_ADJUSTMENT_IN', 'MANUAL_ADJUSTMENT_OUT', 'EXPIRED_WRITE_OFF', 'RETURN_REVERSAL')");
                         });
+                });
+
+            modelBuilder.Entity("MedLedger.Core.Entities.Supplier", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Address")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("address");
+
+                    b.Property<string>("CreatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("GstNumber")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("gst_number");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("notes");
+
+                    b.Property<string>("Phone")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("phone");
+
+                    b.Property<string>("UpdatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ux_suppliers_name");
+
+                    b.ToTable("suppliers", (string)null);
                 });
 
             modelBuilder.Entity("MedLedger.Core.Entities.Appointment", b =>
@@ -1001,11 +1087,18 @@ namespace MedLedger.Infrastructure.Persistence.Migrations
                         .HasForeignKey("ReferencePrescriptionItemId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("MedLedger.Core.Entities.Supplier", "Supplier")
+                        .WithMany("StockTransactions")
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("Consultation");
 
                     b.Navigation("Medicine");
 
                     b.Navigation("PrescriptionItem");
+
+                    b.Navigation("Supplier");
                 });
 
             modelBuilder.Entity("MedLedger.Core.Entities.Appointment", b =>
@@ -1041,6 +1134,11 @@ namespace MedLedger.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("MedLedger.Core.Entities.PrescriptionItem", b =>
+                {
+                    b.Navigation("StockTransactions");
+                });
+
+            modelBuilder.Entity("MedLedger.Core.Entities.Supplier", b =>
                 {
                     b.Navigation("StockTransactions");
                 });

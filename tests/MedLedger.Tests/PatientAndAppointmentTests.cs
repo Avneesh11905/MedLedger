@@ -225,4 +225,62 @@ public class PatientAndAppointmentTests
         Assert.Equal("Flu", hist.Value[0].DiagnosisSummary);
         Assert.Equal("Cold", hist.Value[1].DiagnosisSummary);
     }
+
+    [Fact]
+    public async Task Patient_CsvExport_And_Import_RoundTrips_Deduplicates_And_Validates()
+    {
+        using var fx = new TestFixture();
+        await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "Asha Rao", "1990-05-12", false, "FEMALE", "B+", "+919811112222",
+            null, "asha@example.com", "12, MG Road\nApt \"4B\"", null, null,
+            "Penicillin, Dust", "Asthma", "Prefers morning", "WHATSAPP", true));
+
+        var exportPath = Path.Combine(Path.GetTempPath(), $"medledger-pts-exp-{Guid.NewGuid():N}.csv");
+        var importPath = Path.Combine(Path.GetTempPath(), $"medledger-pts-imp-{Guid.NewGuid():N}.csv");
+        try
+        {
+            var exp = await fx.Patients.ExportPatientsCsvAsync(exportPath, includeInactive: true);
+            Assert.True(exp.IsSuccess);
+            Assert.Equal(1, exp.Value);
+
+            // Re-importing exported file skips duplicate cleanly
+            var reimp = await fx.Patients.ImportPatientsCsvAsync(exportPath);
+            Assert.True(reimp.IsSuccess);
+            Assert.Equal(0, reimp.Value!.ImportedCount);
+            Assert.Equal(1, reimp.Value.SkippedCount);
+
+            // Import into a second fresh DB (round-trip preserves quoted commas/quotes/newlines + flexible DOB + skips invalid)
+            using var fx2 = new TestFixture();
+            var roundTrip = await fx2.Patients.ImportPatientsCsvAsync(exportPath);
+            Assert.True(roundTrip.IsSuccess);
+            Assert.Equal(1, roundTrip.Value!.ImportedCount);
+            Assert.Equal(0, roundTrip.Value.SkippedCount);
+
+            var imported = (await fx2.Patients.SearchAsync("Asha", 1, 10, true)).Items.Single();
+            Assert.Equal("1990-05-12", imported.DateOfBirth);
+            Assert.Equal("12, MG Road\nApt \"4B\"", imported.Address);
+            Assert.Equal("Penicillin, Dust", imported.Allergies);
+            Assert.Equal("WHATSAPP", imported.PreferredChannel);
+            Assert.True(imported.EmailOptIn);
+
+            // Custom minimal CSV with flexible DOB + 1 invalid sex row
+            await File.WriteAllTextAsync(importPath,
+                "full_name,sex,phone_e164,date_of_birth\n" +
+                "Rohan Shah,MALE,+919822223333,11/9/05\n" +
+                "Bad Row,UNKNOWN,+919833334444,\n");
+            var custom = await fx2.Patients.ImportPatientsCsvAsync(importPath);
+            Assert.True(custom.IsSuccess);
+            Assert.Equal(1, custom.Value!.ImportedCount);
+            Assert.Equal(1, custom.Value.SkippedCount);
+            Assert.Single(custom.Value.Errors);
+
+            var rohan = (await fx2.Patients.SearchAsync("Rohan", 1, 10, true)).Items.Single();
+            Assert.Equal("2005-09-11", rohan.DateOfBirth);
+        }
+        finally
+        {
+            if (File.Exists(exportPath)) File.Delete(exportPath);
+            if (File.Exists(importPath)) File.Delete(importPath);
+        }
+    }
 }

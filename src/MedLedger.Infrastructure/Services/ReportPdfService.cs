@@ -19,15 +19,15 @@ public sealed class ReportPdfService(
     ILogger<ReportPdfService>? logger = null) : IReportPdfService
 {
     private sealed record TreatmentLine(string Name, decimal Fee);
-    public async Task<Result<ClinicalReport>> GeneratePdfAsync(Guid consultationId, string paperSize = "A4", CancellationToken ct = default)
+    private async Task<Result<(Consultation Consultation, ConsultationPdfModel Model)>> BuildConsultationModelAsync(Guid consultationId, string paperSize, Func<Task<string>> reportCodeProvider, CancellationToken ct)
     {
         var c = await db.Consultations.AsNoTracking()
             .Include(x => x.Patient)
             .Include(x => x.PrescriptionItems)
             .Include(x => x.Addendums)
             .FirstOrDefaultAsync(x => x.Id == consultationId, ct);
-        if (c is null) return Result<ClinicalReport>.Failure("NOT_FOUND", "Consultation not found.");
-        if (c.Status != "FINALIZED") return Result<ClinicalReport>.Failure("INVALID_STATUS", "Cannot generate PDF for a DRAFT consultation.");
+        if (c is null) return Result<(Consultation, ConsultationPdfModel)>.Failure("NOT_FOUND", "Consultation not found.");
+        if (c.Status != "FINALIZED") return Result<(Consultation, ConsultationPdfModel)>.Failure("INVALID_STATUS", "Cannot generate PDF for a DRAFT consultation.");
 
         var cfg = await settings.GetAllAsync(ct);
         var inClinic = new List<PdfPrescriptionLine>();
@@ -58,8 +58,7 @@ public sealed class ReportPdfService(
             }
         }
 
-        await using var tx = await db.BeginImmediateAsync(ct);
-        var reportCode = await CounterHelper.NextReportCodeAsync(db, ct);
+        var reportCode = await reportCodeProvider();
         var nowLocal = DateTime.Now;
         var visitLocal = c.FinalizedAt is not null ? TimeZoneInfo.ConvertTime(UtcTime.ParseUtc(c.FinalizedAt), TimeZoneInfo.Local).ToString("dd MMM yyyy") : nowLocal.ToString("dd MMM yyyy");
         var logoAbs = paths.ResolveExistingPath(cfg.GetValueOrDefault(SettingsKeys.ClinicLogoPath, ""));
@@ -129,8 +128,26 @@ public sealed class ReportPdfService(
             nowLocal.ToString("dd MMM yyyy HH:mm"),
             billingText);
 
+        return Result<(Consultation, ConsultationPdfModel)>.Success((c, model));
+    }
+
+    public async Task<Result<IReadOnlyList<byte[]>>> PreviewReportAsync(Guid consultationId, string paperSize = "A4", CancellationToken ct = default)
+    {
+        var built = await BuildConsultationModelAsync(consultationId, paperSize, () => Task.FromResult("PREVIEW"), ct);
+        if (!built.IsSuccess) return Result<IReadOnlyList<byte[]>>.Failure(built.Error!.Code, built.Error.Message);
+        return Result<IReadOnlyList<byte[]>>.Success(pdfGenerator.RenderConsultationPreviewPages(built.Value!.Model));
+    }
+
+    public async Task<Result<ClinicalReport>> GeneratePdfAsync(Guid consultationId, string paperSize = "A4", CancellationToken ct = default)
+    {
+        await using var tx = await db.BeginImmediateAsync(ct);
+        var built = await BuildConsultationModelAsync(consultationId, paperSize, () => CounterHelper.NextReportCodeAsync(db, ct), ct);
+        if (!built.IsSuccess) return Result<ClinicalReport>.Failure(built.Error!.Code, built.Error.Message);
+
+        var (c, model) = built.Value!;
+        var nowLocal = DateTime.Now;
         var pdfBytes = pdfGenerator.GenerateConsultationPdf(model);
-        var relPath = $"reports/{nowLocal:yyyy}/{nowLocal:MM}/{reportCode}.pdf";
+        var relPath = $"reports/{nowLocal:yyyy}/{nowLocal:MM}/{model.ReportCode}.pdf";
         var absPath = paths.ResolveRelative(relPath);
         Directory.CreateDirectory(Path.GetDirectoryName(absPath)!);
         await File.WriteAllBytesAsync(absPath, pdfBytes, ct);
@@ -139,9 +156,9 @@ public sealed class ReportPdfService(
         var report = new ClinicalReport
         {
             Id = Guid.NewGuid(),
-            ReportCode = reportCode,
+            ReportCode = model.ReportCode,
             ConsultationId = c.Id,
-            ReportSnapshotJson = JsonSerializer.Serialize(new { model.ReportCode, model.DiagnosisSummary, inClinic = inClinic.Count, external = external.Count }),
+            ReportSnapshotJson = JsonSerializer.Serialize(new { model.ReportCode, model.DiagnosisSummary, inClinic = model.InClinicItems.Count, external = model.ExternalItems.Count }),
             LocalFilePath = relPath,
             PaperSize = model.PaperSize,
             Sha256Hash = hash,
@@ -153,14 +170,14 @@ public sealed class ReportPdfService(
         return Result<ClinicalReport>.Success(report);
     }
 
-    public async Task<Result<string>> GenerateInvoicePdfAsync(Guid consultationId, string paperSize = "A4", string? destPath = null, CancellationToken ct = default)
+    private async Task<Result<InvoicePdfModel>> BuildInvoiceModelAsync(Guid consultationId, string paperSize, Func<Task<string>> invoiceCodeProvider, CancellationToken ct)
     {
         var c = await db.Consultations.AsNoTracking()
             .Include(x => x.Patient)
             .Include(x => x.PrescriptionItems)
             .FirstOrDefaultAsync(x => x.Id == consultationId, ct);
-        if (c is null) return Result<string>.Failure("NOT_FOUND", "Consultation not found.");
-        if (c.Status != "FINALIZED") return Result<string>.Failure("INVALID_STATUS", "Cannot generate an invoice for a DRAFT consultation.");
+        if (c is null) return Result<InvoicePdfModel>.Failure("NOT_FOUND", "Consultation not found.");
+        if (c.Status != "FINALIZED") return Result<InvoicePdfModel>.Failure("INVALID_STATUS", "Cannot generate an invoice for a DRAFT consultation.");
 
         var cfg = await settings.GetAllAsync(ct);
         string? GetOpt(string key) => cfg.TryGetValue(key, out var val) && !string.IsNullOrWhiteSpace(val) ? val : null;
@@ -223,9 +240,7 @@ public sealed class ReportPdfService(
         var discount = c.DiscountAmountMinor;
         var total = Math.Max(0, subtotal - discount);
 
-        await using var tx = await db.BeginImmediateAsync(ct);
-        var invoiceCode = await CounterHelper.NextInvoiceCodeAsync(db, ct);
-        await tx.CommitAsync(ct);
+        var invoiceCode = await invoiceCodeProvider();
 
         var nowLocal = DateTime.Now;
         var visitLocal = c.FinalizedAt is not null
@@ -261,10 +276,29 @@ public sealed class ReportPdfService(
             paidAtLocal,
             nowLocal.ToString("dd MMM yyyy HH:mm"));
 
+        return Result<InvoicePdfModel>.Success(model);
+    }
+
+    public async Task<Result<IReadOnlyList<byte[]>>> PreviewInvoiceAsync(Guid consultationId, string paperSize = "A4", CancellationToken ct = default)
+    {
+        var built = await BuildInvoiceModelAsync(consultationId, paperSize, () => Task.FromResult("PREVIEW"), ct);
+        if (!built.IsSuccess) return Result<IReadOnlyList<byte[]>>.Failure(built.Error!.Code, built.Error.Message);
+        return Result<IReadOnlyList<byte[]>>.Success(pdfGenerator.RenderInvoicePreviewPages(built.Value!));
+    }
+
+    public async Task<Result<string>> GenerateInvoicePdfAsync(Guid consultationId, string paperSize = "A4", string? destPath = null, CancellationToken ct = default)
+    {
+        await using var tx = await db.BeginImmediateAsync(ct);
+        var built = await BuildInvoiceModelAsync(consultationId, paperSize, () => CounterHelper.NextInvoiceCodeAsync(db, ct), ct);
+        if (!built.IsSuccess) return Result<string>.Failure(built.Error!.Code, built.Error.Message);
+        await tx.CommitAsync(ct);
+
+        var model = built.Value!;
+        var nowLocal = DateTime.Now;
         var pdfBytes = pdfGenerator.GenerateInvoicePdf(model);
         var targetPath = !string.IsNullOrWhiteSpace(destPath)
             ? destPath
-            : paths.ResolveRelative($"reports/{nowLocal:yyyy}/{nowLocal:MM}/{invoiceCode}.pdf");
+            : paths.ResolveRelative($"reports/{nowLocal:yyyy}/{nowLocal:MM}/{model.InvoiceNumber}.pdf");
         Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
         await File.WriteAllBytesAsync(targetPath, pdfBytes, ct);
         return Result<string>.Success(targetPath);

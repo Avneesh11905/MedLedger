@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Text.Json;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -11,11 +10,6 @@ using MedLedger.Desktop.Helpers;
 using MedLedger.SharedKernel;
 
 namespace MedLedger.Desktop.ViewModels;
-
-public sealed record ClinicTreatmentItem(string Name, decimal Fee)
-{
-    public override string ToString() => Name == "None" ? "None" : $"{Name} ({Fee:N2})";
-}
 
 public partial class SettingsViewModel : ViewModelBase
 {
@@ -45,10 +39,6 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty] private string _defaultDuration = "15";
     [ObservableProperty] private decimal _defaultConsultationFee;
 
-    // Treatments catalog editor
-    [ObservableProperty] private string _newTreatmentName = "";
-    [ObservableProperty] private decimal _newTreatmentFee;
-    public ObservableCollection<ClinicTreatmentItem> Treatments { get; } = [];
     public bool HasClinicLogo => ClinicLogoPreview != null;
 
     // Email & WhatsApp
@@ -138,21 +128,6 @@ public partial class SettingsViewModel : ViewModelBase
         DefaultDuration = Get(SettingsKeys.DefaultAppointmentDuration, "15");
         DefaultConsultationFee = decimal.TryParse(Get(SettingsKeys.DefaultConsultationFee, "0"), out var dcf) ? dcf : 0m;
 
-        Treatments.Clear();
-        var rawTreatments = Get(SettingsKeys.TreatmentsCatalogJson, "");
-        if (!string.IsNullOrWhiteSpace(rawTreatments))
-        {
-            try
-            {
-                var items = JsonSerializer.Deserialize<List<ClinicTreatmentItem>>(rawTreatments);
-                if (items != null)
-                {
-                    foreach (var t in items) Treatments.Add(t);
-                }
-            }
-            catch { }
-        }
-
         EmailProviderMode = Get(SettingsKeys.EmailProviderMode, "MOCK_LOG");
         SmtpHost = Get(SettingsKeys.SmtpHost, "smtp.resend.com");
         SmtpPort = Get(SettingsKeys.SmtpPort, "465");
@@ -241,33 +216,6 @@ public partial class SettingsViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    public async Task AddTreatmentAsync()
-    {
-        if (string.IsNullOrWhiteSpace(NewTreatmentName)) return;
-        var added = new ClinicTreatmentItem(NewTreatmentName.Trim(), Math.Max(0, NewTreatmentFee));
-        Treatments.Add(added);
-        NewTreatmentName = "";
-        NewTreatmentFee = 0;
-        await SaveTreatmentsAsync($"Added & saved treatment: {added.Name}.");
-    }
-
-    [RelayCommand]
-    public async Task RemoveTreatmentAsync(ClinicTreatmentItem item)
-    {
-        Treatments.Remove(item);
-        await SaveTreatmentsAsync($"Removed & saved treatment: {item.Name}.");
-    }
-
-    private async Task SaveTreatmentsAsync(string statusMessage)
-    {
-        await _settings.SaveAsync(new Dictionary<string, string>
-        {
-            [SettingsKeys.TreatmentsCatalogJson] = JsonSerializer.Serialize(Treatments.ToList())
-        });
-        SetInfo(statusMessage);
-    }
-
-    [RelayCommand]
     public async Task SaveSettingsAsync()
     {
         await _settings.SaveAsync(new Dictionary<string, string>
@@ -284,7 +232,6 @@ public partial class SettingsViewModel : ViewModelBase
             [SettingsKeys.CurrencyCode] = string.IsNullOrWhiteSpace(CurrencyCode) ? "INR" : CurrencyCode.Trim().ToUpperInvariant(),
             [SettingsKeys.DefaultAppointmentDuration] = string.IsNullOrWhiteSpace(DefaultDuration) ? "15" : DefaultDuration.Trim(),
             [SettingsKeys.DefaultConsultationFee] = DefaultConsultationFee.ToString("0.00"),
-            [SettingsKeys.TreatmentsCatalogJson] = JsonSerializer.Serialize(Treatments.ToList()),
 
             [SettingsKeys.EmailProviderMode] = EmailProviderMode,
             [SettingsKeys.SmtpHost] = SmtpHost.Trim(),

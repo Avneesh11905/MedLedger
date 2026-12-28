@@ -1,0 +1,155 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MedLedger.Desktop.ViewModels"
+             xmlns:conv="using:MedLedger.Desktop.Converters"
+             x:Class="MedLedger.Desktop.Views.SuppliersView"
+             x:DataType="vm:SuppliersViewModel">
+  <Grid RowDefinitions="Auto,Auto,*" RowSpacing="14">
+    <DockPanel Grid.Row="0">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+        <Button Classes="primary" Content="+ New Supplier" Command="{Binding StartNewSupplierCommand}"/>
+      </StackPanel>
+      <StackPanel>
+        <TextBlock Classes="h1" Text="Suppliers"/>
+        <TextBlock Classes="muted" Text="Distributors, contacts, GSTIN, purchase history, and unpaid payables"/>
+      </StackPanel>
+    </DockPanel>
+
+    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="10">
+      <TextBox Width="280" Watermark="Search name, phone, or GSTIN..." Text="{Binding SearchQuery}"/>
+      <Button Classes="secondary" Content="Search" Command="{Binding LoadCommand}"/>
+      <CheckBox Content="Show archived" IsChecked="{Binding IncludeInactive}" VerticalAlignment="Center"/>
+    </StackPanel>
+
+    <Grid Grid.Row="2" ColumnDefinitions="2*,3*" ColumnSpacing="14">
+      <!-- Directory -->
+      <Border Grid.Column="0" Classes="card">
+        <ListBox ItemsSource="{Binding Suppliers}" SelectedItem="{Binding SelectedSupplier}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:SupplierRow">
+              <Grid ColumnDefinitions="*,Auto" Margin="0,4">
+                <StackPanel Grid.Column="0" Spacing="2">
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Text="{Binding PhoneText}" FontSize="11" Foreground="#64748B"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" HorizontalAlignment="Right" Spacing="2">
+                  <Border IsVisible="{Binding HasUnpaid}" CornerRadius="999" Padding="7,1" Background="#FFEDD5" HorizontalAlignment="Right">
+                    <TextBlock Text="{Binding UnpaidText, StringFormat='DUE {0}'}" FontSize="10" FontWeight="Bold" Foreground="#9A3412"/>
+                  </Border>
+                  <TextBlock Text="{Binding RestockCount, StringFormat='{}{0} orders'}" FontSize="10" Foreground="#64748B" HorizontalAlignment="Right"/>
+                </StackPanel>
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Border>
+
+      <!-- Detail / Editor -->
+      <Border Grid.Column="1" Classes="card">
+        <ScrollViewer Padding="0,0,12,0">
+          <StackPanel Spacing="12">
+            <!-- Editor -->
+            <StackPanel IsVisible="{Binding IsEditorOpen}" Spacing="10">
+              <TextBlock Classes="h2" Text="{Binding EditorTitle}"/>
+              <StackPanel>
+                <TextBlock Classes="label" Text="Supplier Name *"/>
+                <TextBox Text="{Binding Name}" Watermark="e.g., Apollo Distributors"/>
+              </StackPanel>
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                <StackPanel Grid.Column="0">
+                  <TextBlock Classes="label" Text="Phone"/>
+                  <TextBox Text="{Binding Phone}" Watermark="+91..."/>
+                </StackPanel>
+                <StackPanel Grid.Column="1">
+                  <TextBlock Classes="label" Text="GSTIN (optional)"/>
+                  <TextBox Text="{Binding GstNumber}" Watermark="e.g., 27AABCU9603R1ZM"/>
+                </StackPanel>
+              </Grid>
+              <StackPanel>
+                <TextBlock Classes="label" Text="Address (optional)"/>
+                <TextBox Text="{Binding Address}" AcceptsReturn="True" Height="56"/>
+              </StackPanel>
+              <StackPanel>
+                <TextBlock Classes="label" Text="Notes (optional)"/>
+                <TextBox Text="{Binding Notes}" AcceptsReturn="True" Height="52"/>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Classes="primary" Content="Save Supplier" Command="{Binding SaveSupplierCommand}"/>
+                <Button Classes="secondary" Content="Cancel" Command="{Binding CancelEditorCommand}"/>
+              </StackPanel>
+            </StackPanel>
+
+            <!-- Empty prompt -->
+            <TextBlock IsVisible="{Binding !IsDetailVisible}" Classes="muted"
+                       Text="Select a supplier to view purchases and payables, or click + New Supplier."
+                       Margin="0,12"/>
+
+            <!-- Selected Supplier Detail -->
+            <StackPanel IsVisible="{Binding IsDetailVisible}" Spacing="12">
+              <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="12,10">
+                <StackPanel Spacing="8">
+                  <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                      <Button Classes="warning" Content="Edit" Padding="10,4" FontSize="11" Command="{Binding StartEditSupplierCommand}"/>
+                      <Button Classes="danger" Content="Archive / Restore" Padding="10,4" FontSize="11" Command="{Binding ToggleArchiveCommand}"/>
+                    </StackPanel>
+                    <StackPanel Spacing="2">
+                      <TextBlock Text="{Binding SelectedSupplier.Name}" FontSize="17" FontWeight="Bold" Foreground="#0F172A"/>
+                      <TextBlock FontSize="12" Foreground="#64748B">
+                        <Run Text="{Binding SelectedSupplier.PhoneText}"/>
+                        <Run Text=" • GSTIN: "/>
+                        <Run Text="{Binding SelectedSupplier.GstText}"/>
+                      </TextBlock>
+                    </StackPanel>
+                  </DockPanel>
+                  <UniformGrid Columns="3">
+                    <StackPanel><TextBlock Classes="muted" Text="Orders"/><TextBlock Text="{Binding SelectedSupplier.RestockCount}" FontSize="16" FontWeight="Bold"/></StackPanel>
+                    <StackPanel><TextBlock Classes="muted" Text="Total Paid"/><TextBlock Text="{Binding SelectedSupplier.PaidText}" FontSize="16" FontWeight="Bold" Foreground="#166534"/></StackPanel>
+                    <StackPanel><TextBlock Classes="muted" Text="Total Unpaid"/><TextBlock Text="{Binding SelectedSupplier.UnpaidText}" FontSize="16" FontWeight="Bold" Foreground="#9A3412"/></StackPanel>
+                  </UniformGrid>
+                </StackPanel>
+              </Border>
+
+              <DockPanel>
+                <CheckBox DockPanel.Dock="Right" Content="Unpaid only" IsChecked="{Binding OnlyUnpaidTxs}" FontSize="11" VerticalAlignment="Center"/>
+                <TextBlock Classes="h2" Text="Purchase Ledger" VerticalAlignment="Center"/>
+              </DockPanel>
+
+              <ItemsControl ItemsSource="{Binding Transactions}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SupplierTxRow">
+                    <Border BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="0,8">
+                      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                        <StackPanel Grid.Column="0" Spacing="1">
+                          <TextBlock Text="{Binding MedicineName}" FontSize="12" FontWeight="SemiBold"/>
+                          <TextBlock FontSize="10" Foreground="#64748B">
+                            <Run Text="{Binding DateLocal}"/>
+                            <Run Text=" • "/>
+                            <Run Text="{Binding QtyText}"/>
+                          </TextBlock>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding CostText}" FontSize="12" FontWeight="Bold" HorizontalAlignment="Right"/>
+                          <Border IsVisible="{Binding HasPaymentStatus}" CornerRadius="999" Padding="6,1" HorizontalAlignment="Right"
+                                  Background="{Binding PaymentStatus, Converter={x:Static conv:StatusBadgeBackgroundConverter.Instance}}">
+                            <TextBlock Text="{Binding PaymentStatus}" FontSize="9" FontWeight="Bold"
+                                       Foreground="{Binding PaymentStatus, Converter={x:Static conv:StatusBadgeForegroundConverter.Instance}}"/>
+                          </Border>
+                        </StackPanel>
+                        <Button Grid.Column="2" IsVisible="{Binding CanMarkPaid}" Classes="warning" Content="Mark Paid"
+                                Padding="8,3" FontSize="10" VerticalAlignment="Center"
+                                Command="{Binding $parent[UserControl].((vm:SuppliersViewModel)DataContext).MarkTxPaidCommand}"
+                                CommandParameter="{Binding}"/>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock IsVisible="{Binding !Transactions.Count}" Classes="muted" Text="No restock purchases recorded for this supplier yet."/>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

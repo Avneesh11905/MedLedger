@@ -23,10 +23,14 @@ public partial class MainWindowViewModel : ViewModelBase
     public PatientsViewModel Patients { get; }
     public ConsultationViewModel Consultation { get; }
     public InventoryViewModel Inventory { get; }
+    public SuppliersViewModel Suppliers { get; }
+    public TreatmentsViewModel Treatments { get; }
     public AnalyticsViewModel Analytics { get; }
     public SettingsViewModel Settings { get; }
     public ToastHostViewModel Toasts { get; } = new();
     public ConfirmDialogViewModel ConfirmDialog { get; } = new();
+    public MedicineEntryDialogViewModel MedicineEntryDialog { get; } = new();
+    public PdfPreviewDialogViewModel PdfPreview { get; } = new();
     public WalkInDialogViewModel WalkInDialog { get; }
     public SetupWizardDialogViewModel SetupWizard { get; }
 
@@ -34,6 +38,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty] private ViewModelBase _currentView;
     [ObservableProperty] private string _clinicName = "MedLedger Clinic";
     [ObservableProperty] private Bitmap? _clinicLogoBitmap;
+    [ObservableProperty] private string _clinicLogoBadgeBackground = "#1E293B";
     [ObservableProperty] private WindowIcon? _appWindowIcon;
     [ObservableProperty] private bool _showBackupBanner;
     [ObservableProperty] private string _backupBannerText = "";
@@ -54,6 +59,8 @@ public partial class MainWindowViewModel : ViewModelBase
     public bool IsAppointmentsActive => ActiveSection is "Appointments" or "Consultation";
     public bool IsPatientsActive => ActiveSection == "Patients";
     public bool IsInventoryActive => ActiveSection == "Inventory";
+    public bool IsSuppliersActive => ActiveSection == "Suppliers";
+    public bool IsTreatmentsActive => ActiveSection == "Treatments";
     public bool IsAnalyticsActive => ActiveSection == "Analytics";
     public bool IsSettingsActive => ActiveSection == "Settings";
 
@@ -69,6 +76,8 @@ public partial class MainWindowViewModel : ViewModelBase
         PatientsViewModel patientsVm,
         ConsultationViewModel consultation,
         InventoryViewModel inventory,
+        SuppliersViewModel suppliers,
+        TreatmentsViewModel treatments,
         AnalyticsViewModel analytics,
         SettingsViewModel settingsVm)
     {
@@ -83,6 +92,8 @@ public partial class MainWindowViewModel : ViewModelBase
         Patients = patientsVm;
         Consultation = consultation;
         Inventory = inventory;
+        Suppliers = suppliers;
+        Treatments = treatments;
         Analytics = analytics;
         Settings = settingsVm;
         WalkInDialog = new WalkInDialogViewModel(patients, appointments, settings);
@@ -95,6 +106,11 @@ public partial class MainWindowViewModel : ViewModelBase
         Appointments.OpenConsultationRequested += async apptId => await OpenConsultationAsync(apptId);
         Appointments.WalkInRequested += async () => await WalkInDialog.OpenAsync();
         Patients.OpenConsultationRequested += async apptId => await OpenConsultationAsync(apptId);
+        Patients.BookAppointmentRequested += async patientId =>
+        {
+            await NavigateAsync("Appointments");
+            Appointments.OpenBookModalForPatient(patientId);
+        };
         WalkInDialog.OpenConsultationRequested += async apptId => await OpenConsultationAsync(apptId);
         SetupWizard.Completed += async () =>
         {
@@ -102,12 +118,15 @@ public partial class MainWindowViewModel : ViewModelBase
             await Dashboard.LoadAsync();
         };
         Consultation.BackRequested += async () => await NavigateAsync("Appointments");
+        Consultation.PreviewRequested += req => PdfPreview.ShowAsync(req);
+        Consultation.MedicineEntryRequested += (title, draft, isEdit) => MedicineEntryDialog.ShowAsync(title, draft, isEdit);
         Settings.SettingsChanged += async () => await RefreshHeaderAsync();
 
-        foreach (var vm in new ViewModelBase[] { this, dashboard, appointmentsVm, patientsVm, consultation, inventory, analytics, settingsVm, WalkInDialog, SetupWizard })
+        foreach (var vm in new ViewModelBase[] { this, dashboard, appointmentsVm, patientsVm, consultation, inventory, suppliers, treatments, analytics, settingsVm, WalkInDialog, SetupWizard })
         {
             vm.NotificationRaised += (msg, isError) => Toasts.Show(msg, isError);
             vm.ConfirmationHandler = req => ConfirmDialog.ShowAsync(req);
+            vm.ChoiceConfirmationHandler = req => ConfirmDialog.ShowChoiceAsync(req);
         }
     }
 
@@ -132,13 +151,13 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
 
         // Avoid prompting existing clinics that already configured their profile before onboarding existed.
+        // Note: SettingsService.GetAllAsync() injects defaults ("MedLedger Clinic" / "Dr.") when unset.
         var name = Get(SettingsKeys.ClinicName);
         var doctor = Get(SettingsKeys.DoctorName);
         var logo = Get(SettingsKeys.ClinicLogoPath);
-        var looksConfigured =
-            (!string.IsNullOrWhiteSpace(name) && !string.Equals(name, "MedLedger Clinic", StringComparison.OrdinalIgnoreCase)) ||
-            !string.IsNullOrWhiteSpace(doctor) ||
-            !string.IsNullOrWhiteSpace(logo);
+        var hasCustomName = !string.IsNullOrWhiteSpace(name) && !string.Equals(name, "MedLedger Clinic", StringComparison.OrdinalIgnoreCase);
+        var hasCustomDoctor = !string.IsNullOrWhiteSpace(doctor) && !string.Equals(doctor.Trim(), "Dr.", StringComparison.OrdinalIgnoreCase);
+        var looksConfigured = hasCustomName || hasCustomDoctor || !string.IsNullOrWhiteSpace(logo);
 
         if (looksConfigured)
         {
@@ -147,8 +166,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         var fee = decimal.TryParse(Get(SettingsKeys.DefaultConsultationFee), out var parsedFee) ? parsedFee : 0m;
-        var initialName = string.Equals(name, "MedLedger Clinic", StringComparison.OrdinalIgnoreCase) ? "" : name;
-        SetupWizard.Open(initialName, doctor, fee);
+        SetupWizard.Open(hasCustomName ? name : "", hasCustomDoctor ? doctor : "", fee);
     }
 
     private void OnUpdateStateChanged(UpdateState state)
@@ -222,6 +240,12 @@ public partial class MainWindowViewModel : ViewModelBase
 
         var logoRel = await _settings.GetAsync(SettingsKeys.ClinicLogoPath, "");
         var logoBadge = await _settings.GetAsync(SettingsKeys.ClinicLogoBadge, "TRANSPARENT");
+        ClinicLogoBadgeBackground = ClinicIconHelper.NormalizeBadge(logoBadge) switch
+        {
+            "WHITE" => "#FFFFFF",
+            "NAVY" => "#0F172A",
+            _ => "#1E293B"
+        };
         ClinicLogoBitmap?.Dispose();
         ClinicLogoBitmap = null;
         WindowIcon? nextIcon = null;
@@ -275,6 +299,8 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsAppointmentsActive));
         OnPropertyChanged(nameof(IsPatientsActive));
         OnPropertyChanged(nameof(IsInventoryActive));
+        OnPropertyChanged(nameof(IsSuppliersActive));
+        OnPropertyChanged(nameof(IsTreatmentsActive));
         OnPropertyChanged(nameof(IsAnalyticsActive));
         OnPropertyChanged(nameof(IsSettingsActive));
     }
@@ -289,6 +315,9 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     public async Task NavigateAsync(string section)
     {
+        if (ReferenceEquals(CurrentView, Consultation) && section != "Consultation")
+            await Consultation.FlushPendingDraftAsync();
+
         ActiveSection = section;
         switch (section)
         {
@@ -307,6 +336,14 @@ public partial class MainWindowViewModel : ViewModelBase
             case "Inventory":
                 CurrentView = Inventory;
                 await Inventory.LoadAsync();
+                break;
+            case "Suppliers":
+                CurrentView = Suppliers;
+                await Suppliers.LoadAsync();
+                break;
+            case "Treatments":
+                CurrentView = Treatments;
+                await Treatments.LoadAsync();
                 break;
             case "Analytics":
                 CurrentView = Analytics;

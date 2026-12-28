@@ -220,9 +220,23 @@ public sealed class AnalyticsService(
             .Select(g => (g.Key, ScaledMath.FromMinorUnits(g.Sum(c => (c.ConsultationFeeMinor ?? 0) + (c.MedicineChargeMinor ?? 0) - c.DiscountAmountMinor))))
             .ToList();
 
+        var stockPaidMinor = await db.StockTransactions.AsNoTracking()
+            .Where(t => t.TxType == "RESTOCK_IN" && t.PaymentStatus == "PAID" && t.PaidAt != null && t.TotalCostMinor != null
+                     && string.Compare(t.PaidAt, startUtc) >= 0 && string.Compare(t.PaidAt, endUtc) < 0)
+            .SumAsync(t => t.TotalCostMinor!.Value, ct);
+
+        var stockUnpaidMinor = await db.StockTransactions.AsNoTracking()
+            .Where(t => t.TxType == "RESTOCK_IN" && t.PaymentStatus == "UNPAID" && t.TotalCostMinor != null
+                     && string.Compare(t.CreatedAt, startUtc) >= 0 && string.Compare(t.CreatedAt, endUtc) < 0)
+            .SumAsync(t => t.TotalCostMinor!.Value, ct);
+
+        var netRevenue = ScaledMath.FromMinorUnits(netTotal);
+        var stockSpendPaid = ScaledMath.FromMinorUnits(stockPaidMinor);
+        var stockPayableUnpaid = ScaledMath.FromMinorUnits(stockUnpaidMinor);
+
         return new EarningsAnalyticsDto(
             currency,
-            ScaledMath.FromMinorUnits(netTotal),
+            netRevenue,
             ScaledMath.FromMinorUnits(grossConsult),
             ScaledMath.FromMinorUnits(grossMeds),
             ScaledMath.FromMinorUnits(discounts),
@@ -232,7 +246,10 @@ public sealed class AnalyticsService(
             waivedCount,
             avg,
             modeMix,
-            trend);
+            trend,
+            stockSpendPaid,
+            stockPayableUnpaid,
+            netRevenue - stockSpendPaid);
     }
 
     public async Task<Result<string>> ExportCsvAsync(string tab, DateOnly startDate, DateOnly endDate, string destPath, string? currencyCode = null, CancellationToken ct = default)
@@ -263,6 +280,9 @@ public sealed class AnalyticsService(
                 sb.AppendLine($"MedicineCharges,{e.MedicineCharges}");
                 sb.AppendLine($"Discounts,{e.Discounts}");
                 sb.AppendLine($"PendingUnpaid,{e.PendingUnpaid}");
+                sb.AppendLine($"StockSpendPaid,{e.StockSpendPaid}");
+                sb.AppendLine($"StockPayableUnpaid,{e.StockPayableUnpaid}");
+                sb.AppendLine($"NetCashFlow,{e.NetCashFlow}");
                 sb.AppendLine($"AvgRevenuePerVisit,{e.AvgRevenuePerVisit?.ToString() ?? ""}");
                 break;
             default:
@@ -274,41 +294,261 @@ public sealed class AnalyticsService(
 
     public async Task<Result<string>> ExportPdfAsync(string tab, DateOnly startDate, DateOnly endDate, string destPath, string? currencyCode = null, CancellationToken ct = default)
     {
-        var clinic = await settings.GetAsync(SettingsKeys.ClinicName, "MedLedger Clinic", ct);
-        var logoAbs = paths.ResolveExistingPath(await settings.GetAsync(SettingsKeys.ClinicLogoPath, "", ct));
+        var cfg = await settings.GetAllAsync(ct);
+        string? GetOpt(string key) => cfg.TryGetValue(key, out var v) && !string.IsNullOrWhiteSpace(v) ? v.Trim() : null;
 
-        var range = $"{startDate:yyyy-MM-dd} to {endDate:yyyy-MM-dd}";
+        var clinic = cfg.GetValueOrDefault(SettingsKeys.ClinicName, "MedLedger Clinic");
+        var clinicAddress = GetOpt(SettingsKeys.ClinicAddress);
+        var clinicPhone = GetOpt(SettingsKeys.ClinicPhone);
+        var clinicRegNo = GetOpt(SettingsKeys.ClinicRegNo);
+        var logoAbs = paths.ResolveExistingPath(GetOpt(SettingsKeys.ClinicLogoPath) ?? "");
+
+        var daysCount = Math.Max(1, endDate.DayNumber - startDate.DayNumber + 1);
+        var range = $"{startDate:dd MMM yyyy} – {endDate:dd MMM yyyy} ({daysCount} {(daysCount == 1 ? "day" : "days")})";
+        var generated = DateTime.Now.ToString("dd MMM yyyy HH:mm");
+        var insights = await GetClinicInsightsAsync(startDate, endDate, currencyCode, ct);
+
+        static string FmtMoney(string sym, decimal amount)
+            => amount < 0m ? $"-{sym}{Math.Abs(amount):N2}" : $"{sym}{amount:N2}";
+
+        static string FmtCompact(string sym, decimal amount)
+        {
+            var abs = Math.Abs(amount);
+            var prefix = amount < 0m ? $"-{sym}" : sym;
+            if (abs >= 100000m) return $"{prefix}{abs / 100000m:0.#}L";
+            if (abs >= 1000m) return $"{prefix}{abs / 1000m:0.#}k";
+            return $"{prefix}{abs:0.##}";
+        }
+
         AnalyticsPdfModel model;
         switch (tab.ToUpperInvariant())
         {
             case "STOCK":
+            {
                 var s = await GetStockAnalyticsAsync(startDate, endDate, ct);
-                model = new AnalyticsPdfModel("Stock Analytics", range, clinic,
-                    [("Active Meds", s.ActiveMeds.ToString()), ("Dispense Tx", s.DispenseTx.ToString()), ("Low/Crit/Out", s.LowCritOutCount.ToString()), ("Dormant", s.DormantCount.ToString())],
-                    ["SKU", "Medicine", "Tier", "Dispensed", "Balance", "Days Left"],
-                    s.Rows.Select(r => (IReadOnlyList<string>)[r.Sku, r.Name, r.Tier, $"{r.NetDispensed} {r.Unit}", $"{r.CurrentBalance} {r.Unit}", r.EstDaysLeft?.ToString() ?? "—"]).ToList(),
-                    DateTime.Now.ToString("dd MMM yyyy HH:mm"),
-                    logoAbs);
+                var charts = new List<AnalyticsPdfChart>
+                {
+                    new("Usage Tier Distribution", "Active & moved medicines by dispense frequency",
+                        [
+                            new("MOST", s.MostCount, $"{s.MostCount}", "#0D9488"),
+                            new("MODERATE", s.ModerateCount, $"{s.ModerateCount}", "#0284C7"),
+                            new("LEAST", s.LeastCount, $"{s.LeastCount}", "#D97706"),
+                            new("DORMANT", s.DormantCount, $"{s.DormantCount}", "#64748B")
+                        ])
+                };
+                var sections = new List<AnalyticsPdfTableSection>
+                {
+                    new("Unit-Safe Medicine Usage Ranking",
+                        ["SKU", "Medicine", "Tier", "Tx", "Dispensed", "Balance", "Days Left", "Δ vs Prior"],
+                        s.Rows.Select(r => (IReadOnlyList<string>)
+                        [
+                            r.Sku,
+                            r.Name,
+                            r.Tier,
+                            r.DispenseTx.ToString(),
+                            $"{r.NetDispensed:0.##} {r.Unit}",
+                            $"{r.CurrentBalance:0.##} {r.Unit}",
+                            r.EstDaysLeft.HasValue ? $"{r.EstDaysLeft}d" : "—",
+                            r.PeriodDeltaPct.HasValue ? $"{(r.PeriodDeltaPct >= 0 ? "+" : "")}{r.PeriodDeltaPct:0.#}%" : "—"
+                        ]).ToList(),
+                        "No medicines found for this period.",
+                        [1.0f, 2.4f, 1.0f, 0.6f, 1.3f, 1.3f, 0.9f, 1.0f],
+                        [false, false, false, true, true, true, true, true],
+                        $"Tiers — MOST: {s.MostCount}  |  MODERATE: {s.ModerateCount}  |  LEAST: {s.LeastCount}  |  DORMANT: {s.DormantCount}")
+                };
+                model = new AnalyticsPdfModel(
+                    "Stock Analytics",
+                    range,
+                    clinic,
+                    [
+                        new("Active Meds", s.ActiveMeds.ToString(), "In inventory catalog", "#0284C7"),
+                        new("Dispense Tx", s.DispenseTx.ToString(), "Outward stock entries", "#0D9488"),
+                        new("Restock Tx", s.RestockTx.ToString(), "Inward stock entries", "#166534"),
+                        new("Low / Crit / Out", s.LowCritOutCount.ToString(), "Needs attention", "#B45309"),
+                        new("Dormant", s.DormantCount.ToString(), "0 dispenses in range", "#64748B")
+                    ],
+                    sections,
+                    generated,
+                    logoAbs, clinicAddress, clinicPhone, clinicRegNo,
+                    "Inventory movement, tiers & reorder risk",
+                    insights,
+                    charts);
                 break;
+            }
             case "PATIENTS":
+            {
                 var p = await GetPatientAnalyticsAsync(startDate, endDate, ct);
-                model = new AnalyticsPdfModel("Patient & Appointment Analytics", range, clinic,
-                    [("Total Visits", p.TotalVisits.ToString()), ("New Patients", p.NewPatients.ToString()), ("Returning", p.ReturningPatients.ToString()), ("Cancel/No-Show", p.CancelNoShowRatePct.HasValue ? $"{p.CancelNoShowRatePct}%" : "—")],
-                    ["Status", "Count"],
-                    p.AppointmentStatuses.Select(x => (IReadOnlyList<string>)[x.Status, x.Count.ToString()]).ToList(),
-                    DateTime.Now.ToString("dd MMM yyyy HH:mm"),
-                    logoAbs);
+                var charts = new List<AnalyticsPdfChart>
+                {
+                    new("Peak Clinic Days", "Finalized visits by weekday",
+                        p.PeakDays.Select(d => new AnalyticsPdfBarItem(d.Label.Length > 3 ? d.Label[..3] : d.Label, d.Count, d.Count.ToString(), "#0284C7")).ToList(),
+                        EmptyText: "No finalized visits in this period."),
+                    new("Top Diagnoses", "Most frequent diagnoses recorded",
+                        p.TopDiagnoses.Take(6).Select(d => new AnalyticsPdfBarItem(d.Label.Length > 14 ? d.Label[..13] + "…" : d.Label, d.Count, d.Count.ToString(), "#0D9488")).ToList(),
+                        EmptyText: "No diagnoses recorded in this period.")
+                };
+                var sections = new List<AnalyticsPdfTableSection>
+                {
+                    new("Appointment Status Breakdown",
+                        ["Status", "Count", "Share"],
+                        p.AppointmentStatuses.Select(x =>
+                        {
+                            var totalAppts = p.AppointmentStatuses.Sum(a => a.Count);
+                            var share = totalAppts > 0 ? $"{x.Count * 100m / totalAppts:0.#}%" : "0%";
+                            return (IReadOnlyList<string>)[x.Status, x.Count.ToString(), share];
+                        }).ToList(),
+                        "No appointments scheduled in this period.",
+                        [2.5f, 1.0f, 1.0f],
+                        [false, true, true]),
+                    new("Top Diagnoses",
+                        ["Diagnosis", "Visits"],
+                        p.TopDiagnoses.Select(d => (IReadOnlyList<string>)[d.Label, d.Count.ToString()]).ToList(),
+                        "No finalized diagnoses recorded in this period.",
+                        [3.5f, 1.0f],
+                        [false, true]),
+                    new("Visits Per Day",
+                        ["Date", "Finalized Visits"],
+                        p.VisitsPerDay.Select(v => (IReadOnlyList<string>)[v.Label, v.Count.ToString()]).ToList(),
+                        "No finalized visits recorded in this period.",
+                        [2.5f, 1.0f],
+                        [false, true])
+                };
+                model = new AnalyticsPdfModel(
+                    "Patient & Appointment Analytics",
+                    range,
+                    clinic,
+                    [
+                        new("Total Visits", p.TotalVisits.ToString(), "Finalized consultations", "#0284C7"),
+                        new("New Patients", p.NewPatients.ToString(), "First visit in range", "#0D9488"),
+                        new("Returning Patients", p.ReturningPatients.ToString(), "Repeat visits", "#075985"),
+                        new("Cancel / No-Show", p.CancelNoShowRatePct.HasValue ? $"{p.CancelNoShowRatePct:0.0}%" : "—", "Of booked appointments", "#9A3412")
+                    ],
+                    sections,
+                    generated,
+                    logoAbs, clinicAddress, clinicPhone, clinicRegNo,
+                    "Patient volume, retention & diagnoses",
+                    insights,
+                    charts);
                 break;
+            }
             case "EARNINGS":
+            {
                 var e = await GetEarningsAnalyticsAsync(startDate, endDate, currencyCode, ct);
                 var sym = ScaledMath.CurrencySymbol(e.CurrencyCode);
-                model = new AnalyticsPdfModel("Earnings Analytics", range, clinic,
-                    [("Total Revenue", $"{sym}{e.TotalRevenue:N2}"), ("Consult Fees", $"{sym}{e.ConsultationFees:N2}"), ("Med Charges", $"{sym}{e.MedicineCharges:N2}"), ("Pending", $"{sym}{e.PendingUnpaid:N2}")],
-                    ["Date", $"Collected ({e.CurrencyCode})"],
-                    e.DailyTrend.Select(x => (IReadOnlyList<string>)[x.Date, $"{sym}{x.Amount:N2}"]).ToList(),
-                    DateTime.Now.ToString("dd MMM yyyy HH:mm"),
-                    logoAbs);
+                var (startUtc, endUtc) = UtcTime.LocalDateRangeToUtc(startDate, endDate);
+
+                // Pull actual stock restock purchases in this period so every rupee of Stock Paid / Payable is itemized
+                var restocks = await db.StockTransactions.AsNoTracking()
+                    .Include(t => t.Medicine)
+                    .Where(t => t.TxType == "RESTOCK_IN"
+                             && string.Compare(t.CreatedAt, startUtc) >= 0 && string.Compare(t.CreatedAt, endUtc) < 0)
+                    .OrderByDescending(t => t.CreatedAt)
+                    .ToListAsync(ct);
+
+                var totalGross = e.ConsultationFees + e.MedicineCharges;
+                static string PctOf(decimal part, decimal whole)
+                    => whole > 0m ? $"{part * 100m / whole:0.#}%" : "—";
+
+                var charts = new List<AnalyticsPdfChart>
+                {
+                    new("Revenue vs Stock Spend", $"Comparison in {e.CurrencyCode}",
+                        [
+                            new("Revenue", e.TotalRevenue, FmtCompact(sym, e.TotalRevenue), "#16A34A"),
+                            new("Consult", e.ConsultationFees, FmtCompact(sym, e.ConsultationFees), "#0284C7"),
+                            new("Meds", e.MedicineCharges, FmtCompact(sym, e.MedicineCharges), "#0D9488"),
+                            new("Stock Paid", e.StockSpendPaid, FmtCompact(sym, e.StockSpendPaid), "#DC2626"),
+                            new("Payable", e.StockPayableUnpaid, FmtCompact(sym, e.StockPayableUnpaid), "#EA580C"),
+                            new("Net Flow", e.NetCashFlow, FmtCompact(sym, e.NetCashFlow), e.NetCashFlow >= 0m ? "#0F766E" : "#991B1B")
+                        ]),
+                    new("Daily Revenue Trend", "Collected net revenue per day",
+                        e.DailyTrend.Select(d =>
+                        {
+                            var lbl = DateOnly.TryParse(d.Date, out var dt) ? dt.ToString("dd MMM") : d.Date;
+                            return new AnalyticsPdfBarItem(lbl, d.Amount, FmtCompact(sym, d.Amount), "#0D9488");
+                        }).ToList(),
+                        IsLineChart: true,
+                        EmptyText: "No paid consultations recorded in this period.")
+                };
+
+                var summaryRows = new List<IReadOnlyList<string>>
+                {
+                    new[] { "Consultation Fees (Gross)", FmtMoney(sym, e.ConsultationFees), PctOf(e.ConsultationFees, totalGross), $"{e.PaidVisits} paid visit(s)" },
+                    new[] { "Medicine Charges (Gross)", FmtMoney(sym, e.MedicineCharges), PctOf(e.MedicineCharges, totalGross), "Dispensed in-clinic" },
+                    new[] { "Discounts Applied", e.Discounts > 0m ? $"-{sym}{e.Discounts:N2}" : FmtMoney(sym, 0m), PctOf(e.Discounts, totalGross), "On paid consultations" },
+                    new[] { "Total Revenue (Net)", FmtMoney(sym, e.TotalRevenue), "—", "Consult + Meds − Discounts" },
+                    new[] { "Pending Patient Receivables", FmtMoney(sym, e.PendingUnpaid), "—", $"{e.UnpaidVisits} unpaid visit(s)" },
+                    new[] { "Stock Spend (Paid)", FmtMoney(sym, e.StockSpendPaid), "—", $"{restocks.Count(t => t.PaymentStatus == "PAID")} paid purchase(s)" },
+                    new[] { "Stock Payable (Unpaid)", FmtMoney(sym, e.StockPayableUnpaid), "—", $"{restocks.Count(t => t.PaymentStatus == "UNPAID")} open bill(s)" },
+                    new[] { "Net Cash Flow", FmtMoney(sym, e.NetCashFlow), "—", "Total Revenue − Stock Paid" }
+                };
+
+                var stockRows = restocks.Select(t =>
+                {
+                    var dtLocal = TimeZoneInfo.ConvertTime(UtcTime.ParseUtc(t.CreatedAt), TimeZoneInfo.Local).ToString("dd MMM yyyy");
+                    var medName = t.Medicine is null ? "—" : t.Medicine.GenericName;
+                    var unit = t.Medicine?.BaseUnit ?? "";
+                    var qty = $"{ScaledMath.FromMilliUnits(t.QuantityDeltaMilli):0.##} {unit}".Trim();
+                    var sup = string.IsNullOrWhiteSpace(t.SupplierName) ? "—" : t.SupplierName;
+                    var status = string.IsNullOrWhiteSpace(t.PaymentStatus) ? "—" : t.PaymentStatus;
+                    var amt = t.TotalCostMinor.HasValue ? FmtMoney(sym, ScaledMath.FromMinorUnits(t.TotalCostMinor.Value)) : "—";
+                    return (IReadOnlyList<string>)[dtLocal, medName, sup, qty, status, amt];
+                }).ToList();
+
+                var totalModeCount = e.PaymentModeMix.Sum(x => x.Count);
+                var modeRows = e.PaymentModeMix.Select(pm =>
+                    (IReadOnlyList<string>)[pm.Label, pm.Count.ToString(), totalModeCount > 0 ? $"{pm.Count * 100m / totalModeCount:0.#}%" : "0%"]).ToList();
+
+                var sections = new List<AnalyticsPdfTableSection>
+                {
+                    new("Financial Summary Breakdown",
+                        ["Line Item", $"Amount ({e.CurrencyCode})", "% of Gross", "Notes"],
+                        summaryRows,
+                        ColumnWeights: [2.4f, 1.3f, 0.9f, 2.0f],
+                        RightAlignColumns: [false, true, true, false]),
+                    new("Stock Purchases & Supplier Payments",
+                        ["Date", "Medicine", "Supplier", "Qty", "Status", "Amount"],
+                        stockRows,
+                        "No stock restock transactions recorded in this period.",
+                        [1.1f, 1.8f, 1.8f, 1.0f, 0.9f, 1.2f],
+                        [false, false, false, true, false, true],
+                        restocks.Count > 0 ? $"{restocks.Count} restock entry/entries  •  Paid: {FmtMoney(sym, e.StockSpendPaid)}  •  Unpaid: {FmtMoney(sym, e.StockPayableUnpaid)}" : null),
+                    new("Payment Mode Mix (Paid Visits > 0)",
+                        ["Payment Mode", "Visits", "Share"],
+                        modeRows,
+                        "No paid consultations recorded in this period.",
+                        [2.5f, 1.0f, 1.0f],
+                        [false, true, true],
+                        $"Visits: {e.PaidVisits} paid  |  {e.UnpaidVisits} unpaid  |  {e.WaivedVisits} waived  •  Discounts: {FmtMoney(sym, e.Discounts)}"),
+                    new("Daily Collections Ledger",
+                        ["Date", $"Collected ({e.CurrencyCode})"],
+                        e.DailyTrend.Select(x => (IReadOnlyList<string>)[x.Date, FmtMoney(sym, x.Amount)]).ToList(),
+                        "No daily revenue collected in this period.",
+                        [2.5f, 1.5f],
+                        [false, true])
+                };
+
+                model = new AnalyticsPdfModel(
+                    "Earnings & Cash Flow Report",
+                    range,
+                    clinic,
+                    [
+                        new("Total Revenue (Net)", FmtMoney(sym, e.TotalRevenue), $"{e.PaidVisits} paid visit(s)", "#166534"),
+                        new("Consult Fees", FmtMoney(sym, e.ConsultationFees), "Gross consultation fees", "#0284C7"),
+                        new("Medicine Charges", FmtMoney(sym, e.MedicineCharges), "Gross dispensed charges", "#0D9488"),
+                        new("Avg Revenue / Visit", e.AvgRevenuePerVisit.HasValue ? FmtMoney(sym, e.AvgRevenuePerVisit.Value) : "—", "Non-zero paid visits", "#334155"),
+                        new("Pending (Unpaid)", FmtMoney(sym, e.PendingUnpaid), $"{e.UnpaidVisits} unpaid visit(s)", "#9A3412"),
+                        new("Stock Spend (Paid)", FmtMoney(sym, e.StockSpendPaid), "Supplier bills paid", "#991B1B"),
+                        new("Stock Payable", FmtMoney(sym, e.StockPayableUnpaid), "Open supplier bills", "#B45309"),
+                        new("Net Cash Flow", FmtMoney(sym, e.NetCashFlow), "Revenue − Stock Paid", e.NetCashFlow >= 0m ? "#0F766E" : "#991B1B")
+                    ],
+                    sections,
+                    generated,
+                    logoAbs, clinicAddress, clinicPhone, clinicRegNo,
+                    $"Currency: {e.CurrencyCode}  •  Paid/Unpaid Visits: {e.PaidVisits}/{e.UnpaidVisits}",
+                    insights,
+                    charts);
                 break;
+            }
             default:
                 return Result<string>.Failure("INVALID_TAB", "Tab must be STOCK, PATIENTS, or EARNINGS.");
         }

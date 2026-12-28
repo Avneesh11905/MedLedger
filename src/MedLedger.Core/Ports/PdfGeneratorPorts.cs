@@ -70,15 +70,48 @@ public sealed record PatientHistoryPdfModel(
     string GeneratedAtLocal,
     string? ClinicLogoAbsPath = null);
 
+public sealed record AnalyticsPdfKpi(
+    string Label,
+    string Value,
+    string? Subtext = null,
+    string? AccentHex = null);
+
+public sealed record AnalyticsPdfBarItem(
+    string Label,
+    decimal Value,
+    string ValueText,
+    string ColorHex);
+
+public sealed record AnalyticsPdfChart(
+    string Title,
+    string Subtitle,
+    IReadOnlyList<AnalyticsPdfBarItem> Items,
+    bool IsLineChart = false,
+    string EmptyText = "No data recorded for this period.");
+
+public sealed record AnalyticsPdfTableSection(
+    string Title,
+    IReadOnlyList<string> Headers,
+    IReadOnlyList<IReadOnlyList<string>> Rows,
+    string EmptyText = "No records found for this period.",
+    IReadOnlyList<float>? ColumnWeights = null,
+    IReadOnlyList<bool>? RightAlignColumns = null,
+    string? FooterNote = null);
+
 public sealed record AnalyticsPdfModel(
     string Title,
     string DateRangeText,
     string ClinicName,
-    IReadOnlyList<(string Label, string Value)> Kpis,
-    IReadOnlyList<string> Headers,
-    IReadOnlyList<IReadOnlyList<string>> Rows,
+    IReadOnlyList<AnalyticsPdfKpi> Kpis,
+    IReadOnlyList<AnalyticsPdfTableSection> Sections,
     string GeneratedAtLocal,
-    string? ClinicLogoAbsPath = null);
+    string? ClinicLogoAbsPath = null,
+    string? ClinicAddress = null,
+    string? ClinicPhone = null,
+    string? ClinicRegNo = null,
+    string? Subtitle = null,
+    IReadOnlyList<string>? Insights = null,
+    IReadOnlyList<AnalyticsPdfChart>? Charts = null);
 
 public sealed record PdfInvoiceLine(
     string Description,
@@ -114,7 +147,9 @@ public sealed record InvoicePdfModel(
 public interface IPdfGenerator
 {
     byte[] GenerateConsultationPdf(ConsultationPdfModel model);
+    IReadOnlyList<byte[]> RenderConsultationPreviewPages(ConsultationPdfModel model);
     byte[] GenerateInvoicePdf(InvoicePdfModel model);
+    IReadOnlyList<byte[]> RenderInvoicePreviewPages(InvoicePdfModel model);
     byte[] GenerateAnalyticsPdf(AnalyticsPdfModel model);
     byte[] GeneratePatientHistoryPdf(PatientHistoryPdfModel model);
 }

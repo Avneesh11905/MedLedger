@@ -8,11 +8,15 @@ public sealed record ConfirmRequest(
     string Message,
     string ConfirmLabel = "Confirm",
     string CancelLabel = "Keep / Cancel",
-    bool IsDanger = true);
+    bool IsDanger = true,
+    string? ChoiceLabel = null,
+    IReadOnlyList<string>? ChoiceOptions = null,
+    string? DefaultChoice = null);
 
 public sealed partial class ConfirmDialogViewModel : ObservableObject
 {
     private TaskCompletionSource<bool>? _pending;
+    private TaskCompletionSource<string?>? _pendingChoice;
 
     [ObservableProperty] private bool _isOpen;
     [ObservableProperty] private string _title = "";
@@ -20,6 +24,10 @@ public sealed partial class ConfirmDialogViewModel : ObservableObject
     [ObservableProperty] private string _confirmLabel = "Confirm";
     [ObservableProperty] private string _cancelLabel = "Cancel";
     [ObservableProperty] private bool _isDanger = true;
+    [ObservableProperty] private bool _hasChoice;
+    [ObservableProperty] private string _choiceLabel = "";
+    [ObservableProperty] private IReadOnlyList<string> _choiceOptions = [];
+    [ObservableProperty] private string? _selectedChoice;
 
     public bool IsInfo => !IsDanger;
 
@@ -27,16 +35,49 @@ public sealed partial class ConfirmDialogViewModel : ObservableObject
 
     public Task<bool> ShowAsync(ConfirmRequest request)
     {
-        _pending?.TrySetResult(false);
+        CancelPending();
+        ApplyRequest(request);
+        HasChoice = false;
+        ChoiceLabel = "";
+        ChoiceOptions = [];
+        SelectedChoice = null;
+        IsOpen = true;
+
+        _pending = new TaskCompletionSource<bool>();
+        return _pending.Task;
+    }
+
+    public Task<string?> ShowChoiceAsync(ConfirmRequest request)
+    {
+        CancelPending();
+        ApplyRequest(request);
+        ChoiceOptions = request.ChoiceOptions ?? [];
+        ChoiceLabel = request.ChoiceLabel ?? "Select option";
+        SelectedChoice = request.DefaultChoice is not null && ChoiceOptions.Contains(request.DefaultChoice)
+            ? request.DefaultChoice
+            : ChoiceOptions.FirstOrDefault();
+        HasChoice = ChoiceOptions.Count > 0;
+        IsOpen = true;
+
+        _pendingChoice = new TaskCompletionSource<string?>();
+        return _pendingChoice.Task;
+    }
+
+    private void ApplyRequest(ConfirmRequest request)
+    {
         Title = request.Title;
         Message = request.Message;
         ConfirmLabel = request.ConfirmLabel;
         CancelLabel = request.CancelLabel;
         IsDanger = request.IsDanger;
-        IsOpen = true;
+    }
 
-        _pending = new TaskCompletionSource<bool>();
-        return _pending.Task;
+    private void CancelPending()
+    {
+        _pending?.TrySetResult(false);
+        _pending = null;
+        _pendingChoice?.TrySetResult(null);
+        _pendingChoice = null;
     }
 
     [RelayCommand]
@@ -49,7 +90,10 @@ public sealed partial class ConfirmDialogViewModel : ObservableObject
     {
         IsOpen = false;
         var tcs = _pending;
+        var choiceTcs = _pendingChoice;
         _pending = null;
+        _pendingChoice = null;
         tcs?.TrySetResult(result);
+        choiceTcs?.TrySetResult(result ? SelectedChoice : null);
     }
 }
