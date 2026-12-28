@@ -284,6 +284,7 @@ public class DesktopHelpersAndVmTests
         var appt = (await fx.Appointments.BookAsync(new BookAppointmentCommand(
             patient.Id, DateTimeOffset.UtcNow, 15, "Fever", null, true, false))).Value!;
         await fx.Appointments.UpdateStatusAsync(appt.Id, "CHECKED_IN");
+        var treatment = (await fx.Treatments.CreateAsync(new TreatmentUpsertCommand("Abhyanga", 1000m))).Value!;
 
         var vm = new ConsultationViewModel(fx.Consultations, fx.Inventory, fx.Reports, fx.Patients, new NoOpFileDialogService(), fx.Settings, fx.Treatments)
         {
@@ -295,6 +296,8 @@ public class DesktopHelpersAndVmTests
         await vm.AddFromCatalogAsync();
         vm.Items[0].QuantityPrescribed = 5m;
         vm.Items[0].QuantityDispensed = 5m;
+        vm.SelectedCatalogTreatment = vm.CatalogTreatments.Single(t => t.Id == treatment.Id);
+        vm.AddTreatment();
 
         // Draft auto-mode: waiving keeps MedicineCharge at 0 and unwaiving stays in auto-mode showing 23.50.
         Assert.Equal(23.50m, vm.EffectiveMedicineCharge);
@@ -323,5 +326,22 @@ public class DesktopHelpersAndVmTests
         vm.WaiveMedicineCharge = false;
         Assert.Equal(23.50m, vm.MedicineCharge);
         Assert.Equal(23.50m, vm.EffectiveMedicineCharge);
+
+        // Post-finalize treatment waive -> saves 0 fee snapshot, reopens waived, and unwaiving restores 1000.
+        Assert.Equal(1000m, vm.EffectiveTreatmentsTotal);
+        vm.WaiveTreatmentCharge = true;
+        Assert.Equal(0m, vm.EffectiveTreatmentsTotal);
+        await vm.FlushPendingDraftAsync();
+        var waivedDb = (await fx.Consultations.GetByIdAsync(vm.ConsultationId!.Value)).Value!;
+        Assert.Equal(0L, waivedDb.Treatments.Single().FeeSnapshotMinor);
+
+        await vm.OpenAppointmentAsync(appt.Id);
+        Assert.True(vm.WaiveTreatmentCharge);
+        Assert.Equal(0m, vm.EffectiveTreatmentsTotal);
+        vm.WaiveTreatmentCharge = false;
+        Assert.Equal(1000m, vm.EffectiveTreatmentsTotal);
+        await vm.FlushPendingDraftAsync();
+        var restoredDb = (await fx.Consultations.GetByIdAsync(vm.ConsultationId!.Value)).Value!;
+        Assert.Equal(1000_00L, restoredDb.Treatments.Single().FeeSnapshotMinor);
     }
 }

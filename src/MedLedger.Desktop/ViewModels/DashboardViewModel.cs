@@ -10,6 +10,8 @@ namespace MedLedger.Desktop.ViewModels;
 public sealed record DashboardQueueRow(Guid AppointmentId, string TimeLabel, string PatientCode, string PatientName, string Status, string ChiefComplaint, bool IsFinalized = false, string? OverdueLabel = null)
 {
     public bool IsOverdue => !string.IsNullOrEmpty(OverdueLabel);
+    public bool CanCheckIn => Status is "SCHEDULED" or "CONFIRMED";
+    public bool CanNoShow => Status is "SCHEDULED" or "CONFIRMED";
     public bool CanOpenConsult => Status is not ("CANCELLED" or "NO_SHOW");
     public string ActionLabel => IsFinalized ? "View" : "Consult";
 }
@@ -62,8 +64,8 @@ public partial class DashboardViewModel : ViewModelBase
             var nowUtc = DateTimeOffset.UtcNow;
             Queue.Clear();
             foreach (var a in appts
-                .OrderBy(x => x.Status is "CANCELLED" or "NO_SHOW" || x.Consultation?.Status == "FINALIZED" ? 1 : 0)
-                .ThenByDescending(x => x.ScheduledStartUtc))
+                .Where(x => x.Status is not ("CANCELLED" or "NO_SHOW") && x.Consultation?.Status != "FINALIZED")
+                .OrderByDescending(x => x.ScheduledStartUtc))
             {
                 patientMap.TryGetValue(a.PatientId, out var p);
                 var startLocal = TimeZoneInfo.ConvertTime(UtcTime.ParseUtc(a.ScheduledStartUtc), TimeZoneInfo.Local);
@@ -106,6 +108,24 @@ public partial class DashboardViewModel : ViewModelBase
         {
             SetError($"Failed to load dashboard: {ex.Message}");
         }
+    }
+
+    [RelayCommand]
+    public async Task CheckInAsync(DashboardQueueRow row)
+    {
+        var res = await _appointments.UpdateStatusAsync(row.AppointmentId, "CHECKED_IN");
+        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
+        SetInfo($"{row.PatientName} checked in.");
+        await LoadAsync();
+    }
+
+    [RelayCommand]
+    public async Task MarkNoShowAsync(DashboardQueueRow row)
+    {
+        var res = await _appointments.UpdateStatusAsync(row.AppointmentId, "NO_SHOW");
+        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
+        SetInfo($"{row.PatientName} marked as no-show.");
+        await LoadAsync();
     }
 
     [RelayCommand]

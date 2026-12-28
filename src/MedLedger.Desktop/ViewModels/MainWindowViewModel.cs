@@ -108,7 +108,7 @@ public partial class MainWindowViewModel : ViewModelBase
         Appointments.WalkInRequested += async () => await WalkInDialog.OpenAsync();
         Appointments.BookModalRequested += async defaultDate => await BookAppointmentDialog.OpenForNewAsync(defaultDate);
         Appointments.RescheduleModalRequested += async (row, currentDate) => await BookAppointmentDialog.OpenForRescheduleAsync(row, currentDate);
-        Patients.OpenConsultationRequested += async apptId => await OpenConsultationAsync(apptId);
+        Patients.OpenConsultationRequested += async (apptId, tabIndex) => await OpenConsultationAsync(apptId, tabIndex);
         Patients.BookAppointmentRequested += async patientId => await BookAppointmentDialog.OpenForPatientAsync(patientId);
         BookAppointmentDialog.Saved += async savedDate =>
         {
@@ -370,10 +370,10 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    public async Task OpenConsultationAsync(Guid appointmentId)
+    public async Task OpenConsultationAsync(Guid appointmentId, int initialTabIndex = 0)
     {
         ActiveSection = "Consultation";
         CurrentView = Consultation;
-        await Consultation.OpenAppointmentAsync(appointmentId);
+        await Consultation.OpenAppointmentAsync(appointmentId, initialTabIndex);
     }
 }

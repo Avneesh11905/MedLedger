@@ -85,7 +85,15 @@
                         </Border>
                       </StackPanel>
                       <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <Button Classes="secondary" Content="{Binding ActionLabel}" Padding="10,4" FontSize="12"
+                        <Button Classes="info" Content="Check In" Padding="10,4" FontSize="12"
+                                IsVisible="{Binding CanCheckIn}"
+                                Command="{Binding $parent[UserControl].((vm:DashboardViewModel)DataContext).CheckInCommand}"
+                                CommandParameter="{Binding}"/>
+                        <Button Classes="warning" Content="No Show" Padding="10,4" FontSize="12"
+                                IsVisible="{Binding CanNoShow}"
+                                Command="{Binding $parent[UserControl].((vm:DashboardViewModel)DataContext).MarkNoShowCommand}"
+                                CommandParameter="{Binding}"/>
+                        <Button Classes="primary" Content="{Binding ActionLabel}" Padding="10,4" FontSize="12"
                                 IsVisible="{Binding CanOpenConsult}"
                                 Command="{Binding $parent[UserControl].((vm:DashboardViewModel)DataContext).OpenConsultationCommand}"
                                 CommandParameter="{Binding}"/>
@@ -97,7 +105,7 @@
             </ItemsControl>
 
             <TextBlock IsVisible="{Binding !Queue.Count}" Classes="muted"
-                       Text="No appointments scheduled for today. Go to Appointments to book one." Margin="0,8"/>
+                       Text="No pending appointments in today's queue." Margin="0,8"/>
           </StackPanel>
         </Border>
 

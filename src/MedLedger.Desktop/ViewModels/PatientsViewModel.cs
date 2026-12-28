@@ -12,7 +12,17 @@ namespace MedLedger.Desktop.ViewModels;
 
 public sealed record PatientRow(Guid Id, string PatientCode, string FullName, string Phone, string Sex, string? DateOfBirth, string PreferredChannel, bool IsActive, string StatusLabel, bool HasUnpaid = false);
 
-public sealed record PatientPrescriptionSummary(string MedicineName, string DosageLine, string SourceBadge, string QuantityText, string Instructions);
+public sealed record PatientPrescriptionSummary(string MedicineName, string DosageLine, string SourceBadge, string QuantityText, string Instructions)
+{
+    public bool IsExternal => string.Equals(SourceBadge, "EXTERNAL", StringComparison.OrdinalIgnoreCase);
+    public string SourceBg => IsExternal ? "#DBEAFE" : "#CCFBF1";
+    public string SourceFg => IsExternal ? "#1D4ED8" : "#0F766E";
+    public string DetailsLine => string.Join("  •  ", new[]
+    {
+        string.IsNullOrWhiteSpace(DosageLine) ? null : DosageLine,
+        string.IsNullOrWhiteSpace(Instructions) || Instructions == "—" ? null : Instructions
+    }.Where(s => !string.IsNullOrWhiteSpace(s)));
+}
 public sealed record PatientAddendumSummary(string AuthorName, string CreatedAtLocal, string NoteText);
 public sealed record PatientConsultationDetailVm(
     string VisitDateLocal,
@@ -32,7 +42,9 @@ public sealed record PatientConsultationDetailVm(
     public bool CanOpen => AppointmentId.HasValue;
     public bool CanPrintInvoice => ConsultationId.HasValue;
     public bool HasTreatments => !string.IsNullOrWhiteSpace(TreatmentsSummary);
+    public bool HasPrescriptions => Prescriptions.Count > 0;
     public bool IsUnpaid => string.Equals(PaymentStatus, "UNPAID", StringComparison.OrdinalIgnoreCase);
+    public string AccentColor => IsUnpaid ? "#D97706" : "#0D9488";
     public string OpenLabel => IsUnpaid ? "Settle →" : "Open →";
 }
 
@@ -53,24 +65,82 @@ public partial class PatientsViewModel : ViewModelBase
     private readonly IFileDialogService _dialogs;
     private readonly IAppPaths _paths;
 
+    private CancellationTokenSource? _searchCts;
+    private int _loadVersion;
+
     [ObservableProperty] private string _searchQuery = "";
     [ObservableProperty] private bool _includeInactive;
     [ObservableProperty] private bool _onlyUnpaid;
     [ObservableProperty] private PatientRow? _selectedPatient;
 
-    public event Func<Guid, Task>? OpenConsultationRequested;
+    public event Func<Guid, int, Task>? OpenConsultationRequested;
     public event Func<Guid, Task>? BookAppointmentRequested;
+
+    partial void OnSearchQueryChanged(string value)
+    {
+        var oldCts = _searchCts;
+        _searchCts = new CancellationTokenSource();
+        oldCts?.Cancel();
+        oldCts?.Dispose();
+        var token = _searchCts.Token;
+        _ = DebouncedSearchAsync(token);
+    }
+
+    private async Task DebouncedSearchAsync(CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(150, ct);
+            await LoadAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by newer keystroke.
+        }
+    }
 
     partial void OnOnlyUnpaidChanged(bool value) => _ = LoadAsync();
     partial void OnIncludeInactiveChanged(bool value) => _ = LoadAsync();
     [ObservableProperty] private Patient? _selectedPatientDetail;
     public string SelectedPatientAgeText
         => FormatAgeAtDate(SelectedPatientDetail?.DateOfBirth, SelectedPatientDetail?.IsDobEstimated ?? false, DateOnly.FromDateTime(DateTime.Today)) ?? "Age —";
-    partial void OnSelectedPatientDetailChanged(Patient? value) => OnPropertyChanged(nameof(SelectedPatientAgeText));
+    public string SelectedPatientInitials
+    {
+        get
+        {
+            var parts = (SelectedPatientDetail?.FullName ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0) return "?";
+            if (parts.Length == 1) return parts[0][..Math.Min(2, parts[0].Length)].ToUpperInvariant();
+            return $"{char.ToUpperInvariant(parts[0][0])}{char.ToUpperInvariant(parts[1][0])}";
+        }
+    }
+    partial void OnSelectedPatientDetailChanged(Patient? value)
+    {
+        OnPropertyChanged(nameof(SelectedPatientAgeText));
+        OnPropertyChanged(nameof(SelectedPatientInitials));
+    }
     [ObservableProperty] private bool _hasSelectedPatient;
     [ObservableProperty] private bool _isEditorOpen;
     [ObservableProperty] private bool _isEditing;
     [ObservableProperty] private Guid? _editingPatientId;
+
+    [ObservableProperty] private int _totalPatients;
+    [ObservableProperty] private int _activeCount;
+    [ObservableProperty] private int _unpaidCount;
+    [ObservableProperty] private int _archivedCount;
+    public bool HasAnyUnpaid => UnpaidCount > 0;
+    public string UnpaidSummaryColor => HasAnyUnpaid ? "#9A3412" : "#64748B";
+    public string CountSummary => TotalPatients == 1 ? "1 patient" : $"{TotalPatients} patients";
+    public bool HasPatients => Patients.Count > 0;
+    public bool IsEmptyStateVisible => !IsEditorOpen && !HasSelectedPatient;
+    partial void OnHasSelectedPatientChanged(bool value) => OnPropertyChanged(nameof(IsEmptyStateVisible));
+    partial void OnIsEditorOpenChanged(bool value) => OnPropertyChanged(nameof(IsEmptyStateVisible));
+    partial void OnUnpaidCountChanged(int value)
+    {
+        OnPropertyChanged(nameof(HasAnyUnpaid));
+        OnPropertyChanged(nameof(UnpaidSummaryColor));
+    }
+    partial void OnTotalPatientsChanged(int value) => OnPropertyChanged(nameof(CountSummary));
 
     // Editor fields
     [ObservableProperty] private string _fullName = "";
@@ -121,20 +191,36 @@ public partial class PatientsViewModel : ViewModelBase
     [RelayCommand]
     public async Task LoadAsync()
     {
+        var version = Interlocked.Increment(ref _loadVersion);
         try
         {
             var prevId = SelectedPatient?.Id;
             var page = await _patients.SearchAsync(SearchQuery, 1, 200, IncludeInactive);
             var unpaidIds = await _patients.GetPatientsWithUnpaidConsultationsAsync();
+            if (version != _loadVersion)
+                return;
+
             Patients.Clear();
+            var active = 0;
+            var unpaid = 0;
+            var archived = 0;
             foreach (var p in page.Items)
             {
                 var hasUnpaid = unpaidIds.Contains(p.Id);
                 if (OnlyUnpaid && !hasUnpaid) continue;
+                if (p.IsActive) active++;
+                else archived++;
+                if (hasUnpaid) unpaid++;
                 Patients.Add(new PatientRow(
                     p.Id, p.PatientCode, p.FullName, p.PhoneE164, p.Sex, p.DateOfBirth,
                     p.PreferredChannel, p.IsActive, p.IsActive ? "ACTIVE" : "ARCHIVED", hasUnpaid));
             }
+
+            TotalPatients = Patients.Count;
+            ActiveCount = active;
+            UnpaidCount = unpaid;
+            ArchivedCount = archived;
+            OnPropertyChanged(nameof(HasPatients));
 
             if (prevId.HasValue)
                 SelectedPatient = Patients.FirstOrDefault(x => x.Id == prevId.Value);
@@ -510,7 +596,7 @@ public partial class PatientsViewModel : ViewModelBase
     public async Task OpenConsultationAsync(PatientConsultationDetailVm visit)
     {
         if (visit.AppointmentId.HasValue && OpenConsultationRequested != null)
-            await OpenConsultationRequested(visit.AppointmentId.Value);
+            await OpenConsultationRequested(visit.AppointmentId.Value, visit.IsUnpaid ? 4 : 0);
     }
 
     [RelayCommand]

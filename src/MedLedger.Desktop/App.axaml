@@ -645,18 +645,103 @@
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <DataValidationErrors>
+            <Grid Name="LayoutRoot" Margin="{TemplateBinding Padding}">
+              <Button Name="PART_FlyoutButton"
+                      Background="{TemplateBinding Background}"
+                      BorderBrush="{TemplateBinding BorderBrush}"
+                      BorderThickness="{TemplateBinding BorderThickness}"
+                      CornerRadius="{TemplateBinding CornerRadius}"
+                      Foreground="{TemplateBinding Foreground}"
+                      FontFamily="{TemplateBinding FontFamily}"
+                      FontSize="{TemplateBinding FontSize}"
+                      FontWeight="{TemplateBinding FontWeight}"
+                      IsEnabled="{TemplateBinding IsEnabled}"
+                      HorizontalAlignment="Stretch"
+                      VerticalAlignment="Stretch"
+                      HorizontalContentAlignment="Stretch"
+                      VerticalContentAlignment="Center"
+                      Padding="10,0,6,0"
+                      Cursor="Hand">
+                <Grid ColumnDefinitions="*,Auto" VerticalAlignment="Center">
+                  <Grid Name="PART_FlyoutButtonContentGrid"
+                        Grid.Column="0"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Center">
+                    <Border Name="PART_FirstPickerHost" Grid.Column="0" VerticalAlignment="Center">
+                      <TextBlock Name="PART_HourTextBlock"
+                                 FontSize="{TemplateBinding FontSize}"
+                                 Foreground="{TemplateBinding Foreground}"
+                                 VerticalAlignment="Center"
+                                 HorizontalAlignment="Center"/>
+                    </Border>
+                    <Rectangle Name="PART_FirstColumnDivider" Grid.Column="1" Width="0" Fill="Transparent"/>
+                    <TextBlock Grid.Column="1"
+                               Text=":"
+                               FontSize="{TemplateBinding FontSize}"
+                               FontWeight="SemiBold"
+                               Foreground="#64748B"
+                               Margin="2,-1,2,0"
+                               VerticalAlignment="Center"
+                               HorizontalAlignment="Center"
+                               IsHitTestVisible="False"/>
+                    <Border Name="PART_SecondPickerHost" Grid.Column="2" VerticalAlignment="Center">
+                      <TextBlock Name="PART_MinuteTextBlock"
+                                 FontSize="{TemplateBinding FontSize}"
+                                 Foreground="{TemplateBinding Foreground}"
+                                 VerticalAlignment="Center"
+                                 HorizontalAlignment="Center"/>
+                    </Border>
+                    <Rectangle Name="PART_SecondColumnDivider" Grid.Column="3" Width="0" Fill="Transparent"/>
+                    <Border Name="PART_ThirdPickerHost" Grid.Column="4" VerticalAlignment="Center" IsVisible="False">
+                      <TextBlock Name="PART_SecondTextBlock"
+                                 FontSize="{TemplateBinding FontSize}"
+                                 Foreground="{TemplateBinding Foreground}"
+                                 VerticalAlignment="Center"
+                                 HorizontalAlignment="Center"/>
+                    </Border>
+                    <Rectangle Name="PART_ThirdColumnDivider" Grid.Column="5" Width="6" Fill="Transparent"/>
+                    <Border Name="PART_FourthPickerHost" Grid.Column="6" VerticalAlignment="Center">
+                      <TextBlock Name="PART_PeriodTextBlock"
+                                 FontSize="11.5"
+                                 FontWeight="SemiBold"
+                                 Foreground="#475569"
+                                 VerticalAlignment="Center"
+                                 HorizontalAlignment="Center"/>
+                    </Border>
+                  </Grid>
+                  <Canvas Grid.Column="1" Width="16" Height="16" Margin="6,0,2,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                    <Ellipse Canvas.Left="1.5" Canvas.Top="1.5" Width="13" Height="13" Stroke="#64748B" StrokeThickness="1.4"/>
+                    <Path Data="M 8,4.6 V 8.2 L 10.6,9.8" Stroke="#64748B" StrokeThickness="1.4" StrokeLineCap="Round" StrokeJoin="Round"/>
+                  </Canvas>
+                </Grid>
+              </Button>
+              <Popup Name="PART_Popup"
+                     Placement="BottomEdgeAlignedLeft"
+                     PlacementTarget="{Binding #PART_FlyoutButton}"
+                     VerticalOffset="4"
+                     IsLightDismissEnabled="True"
+                     ShouldUseOverlayLayer="True">
+                <TimePickerPresenter Name="PART_PickerPresenter"/>
+              </Popup>
+            </Grid>
+          </DataValidationErrors>
+        </ControlTemplate>
+      </Setter>
     </Style>
-    <Style Selector="TimePicker /template/ Button#PART_FlyoutButton">
-      <Setter Property="Background" Value="{Binding Background, RelativeSource={RelativeSource TemplatedParent}}"/>
-      <Setter Property="BorderBrush" Value="{Binding BorderBrush, RelativeSource={RelativeSource TemplatedParent}}"/>
-      <Setter Property="BorderThickness" Value="{Binding BorderThickness, RelativeSource={RelativeSource TemplatedParent}}"/>
-      <Setter Property="CornerRadius" Value="{Binding CornerRadius, RelativeSource={RelativeSource TemplatedParent}}"/>
-      <Setter Property="Padding" Value="0"/>
-      <Setter Property="VerticalAlignment" Value="Stretch"/>
+    <Style Selector="TimePicker:pointerover /template/ Button#PART_FlyoutButton /template/ ContentPresenter">
+      <Setter Property="Background" Value="#FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#94A3B8"/>
     </Style>
     <Style Selector="TimePicker:pointerover /template/ Button#PART_FlyoutButton">
       <Setter Property="Background" Value="#FFFFFF"/>
       <Setter Property="BorderBrush" Value="#94A3B8"/>
+    </Style>
+    <Style Selector="TimePicker:pointerover /template/ Canvas Ellipse,
+                     TimePicker:pointerover /template/ Canvas Path">
+      <Setter Property="Stroke" Value="#0D9488"/>
     </Style>
     <Style Selector="TimePicker:focus /template/ Button#PART_FlyoutButton">
       <Setter Property="Background" Value="#FFFFFF"/>
@@ -670,54 +755,176 @@
     <Style Selector="TimePicker:disabled">
       <Setter Property="Opacity" Value="0.7"/>
     </Style>
-    <Style Selector="TimePicker /template/ TextBlock">
-      <Setter Property="VerticalAlignment" Value="Center"/>
-      <Setter Property="Padding" Value="0"/>
-      <Setter Property="FontSize" Value="12.5"/>
-      <Setter Property="Foreground" Value="#0F172A"/>
-    </Style>
-    <Style Selector="TimePicker /template/ Rectangle">
-      <Setter Property="Fill" Value="#E2E8F0"/>
-    </Style>
 
-    <!-- Modern TimePickerPresenter Flyout Styling -->
+    <!-- Modern TimePickerPresenter Flyout (centered drum + fade mask + teal pill + clean buttons) -->
     <Style Selector="TimePickerPresenter">
+      <Setter Property="Width" Value="252"/>
       <Setter Property="Background" Value="#FFFFFF"/>
       <Setter Property="BorderBrush" Value="#CBD5E1"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="10"/>
-    </Style>
-    <Style Selector="TimePickerPresenter /template/ Border#Background">
-      <Setter Property="Background" Value="#FFFFFF"/>
-      <Setter Property="BorderBrush" Value="#CBD5E1"/>
-      <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="10"/>
-      <Setter Property="ClipToBounds" Value="True"/>
-      <Setter Property="BoxShadow" Value="0 12 28 -4 #2E0F172A, 0 4 10 -2 #1A0F172A"/>
-    </Style>
-    <Style Selector="TimePickerPresenter /template/ Rectangle#HighlightRect">
-      <Setter Property="Fill" Value="#CCFBF1"/>
-      <Setter Property="RadiusX" Value="6"/>
-      <Setter Property="RadiusY" Value="6"/>
-      <Setter Property="Margin" Value="6,0"/>
-    </Style>
-    <Style Selector="TimePickerPresenter /template/ Rectangle#PART_FirstSpacer,
-                     TimePickerPresenter /template/ Rectangle#PART_SecondSpacer,
-                     TimePickerPresenter /template/ Rectangle#PART_ThirdSpacer">
-      <Setter Property="Fill" Value="#E2E8F0"/>
+      <Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Background"
+                  Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="{TemplateBinding CornerRadius}"
+                  ClipToBounds="True"
+                  BoxShadow="0 12 28 -4 #2E0F172A, 0 4 10 -2 #1A0F172A">
+            <Grid Name="ContentPanel" RowDefinitions="Auto,Auto,Auto">
+              <!-- Compact Header -->
+              <Border Grid.Row="0" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="14,10">
+                <TextBlock Text="Select Time" FontSize="12" FontWeight="SemiBold" Foreground="#0F172A"/>
+              </Border>
+
+              <!-- Centered Wheel Drum (5 rows visible = 180px) -->
+              <Grid Grid.Row="1" Margin="8,6">
+                <!-- Floating Teal Selection Pill (no harsh vertical lines cutting through) -->
+                <Border Height="36"
+                        Background="#CCFBF1"
+                        CornerRadius="8"
+                        VerticalAlignment="Center"
+                        IsHitTestVisible="False"/>
+
+                <Grid Name="PART_PickerContainer" Height="180">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                  </Grid.ColumnDefinitions>
+
+                  <!-- Hour -->
+                  <Panel Name="PART_HourHost" Grid.Column="0">
+                    <ScrollViewer VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
+                      <DateTimePickerPanel Name="PART_HourSelector"
+                                           PanelType="Hour"
+                                           ItemHeight="36"
+                                           ShouldLoop="True"/>
+                    </ScrollViewer>
+                    <RepeatButton Name="PART_HourUpButton" Classes="tp-nav" VerticalAlignment="Top" Height="28" IsVisible="False"/>
+                    <RepeatButton Name="PART_HourDownButton" Classes="tp-nav" VerticalAlignment="Bottom" Height="28" IsVisible="False"/>
+                  </Panel>
+
+                  <Rectangle Name="PART_FirstSpacer" Grid.Column="1" Width="0" Fill="Transparent"/>
+
+                  <!-- Minute -->
+                  <Panel Name="PART_MinuteHost" Grid.Column="2">
+                    <ScrollViewer VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
+                      <DateTimePickerPanel Name="PART_MinuteSelector"
+                                           PanelType="Minute"
+                                           ItemHeight="36"
+                                           ShouldLoop="True"/>
+                    </ScrollViewer>
+                    <RepeatButton Name="PART_MinuteUpButton" Classes="tp-nav" VerticalAlignment="Top" Height="28" IsVisible="False"/>
+                    <RepeatButton Name="PART_MinuteDownButton" Classes="tp-nav" VerticalAlignment="Bottom" Height="28" IsVisible="False"/>
+                  </Panel>
+
+                  <Rectangle Name="PART_SecondSpacer" Grid.Column="3" Width="0" Fill="Transparent"/>
+
+                  <!-- Second (hidden when UseSeconds=False) -->
+                  <Panel Name="PART_SecondHost" Grid.Column="4">
+                    <ScrollViewer VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
+                      <DateTimePickerPanel Name="PART_SecondSelector"
+                                           PanelType="Second"
+                                           ItemHeight="36"
+                                           ShouldLoop="True"/>
+                    </ScrollViewer>
+                    <RepeatButton Name="PART_SecondUpButton" Classes="tp-nav" VerticalAlignment="Top" Height="28" IsVisible="False"/>
+                    <RepeatButton Name="PART_SecondDownButton" Classes="tp-nav" VerticalAlignment="Bottom" Height="28" IsVisible="False"/>
+                  </Panel>
+
+                  <Rectangle Name="PART_ThirdSpacer" Grid.Column="5" Width="0" Fill="Transparent"/>
+
+                  <!-- AM / PM -->
+                  <Panel Name="PART_PeriodHost" Grid.Column="6">
+                    <ScrollViewer VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
+                      <DateTimePickerPanel Name="PART_PeriodSelector"
+                                           PanelType="TimePeriod"
+                                           ItemHeight="36"
+                                           ShouldLoop="False"/>
+                    </ScrollViewer>
+                    <RepeatButton Name="PART_PeriodUpButton" Classes="tp-nav" VerticalAlignment="Top" Height="28" IsVisible="False"/>
+                    <RepeatButton Name="PART_PeriodDownButton" Classes="tp-nav" VerticalAlignment="Bottom" Height="28" IsVisible="False"/>
+                  </Panel>
+                </Grid>
+
+                <!-- Soft Top & Bottom Fade Masks -->
+                <Border Height="44" VerticalAlignment="Top" IsHitTestVisible="False">
+                  <Border.Background>
+                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                      <GradientStop Offset="0" Color="#FFFFFFFF"/>
+                      <GradientStop Offset="1" Color="#00FFFFFF"/>
+                    </LinearGradientBrush>
+                  </Border.Background>
+                </Border>
+                <Border Height="44" VerticalAlignment="Bottom" IsHitTestVisible="False">
+                  <Border.Background>
+                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                      <GradientStop Offset="0" Color="#00FFFFFF"/>
+                      <GradientStop Offset="1" Color="#FFFFFFFF"/>
+                    </LinearGradientBrush>
+                  </Border.Background>
+                </Border>
+              </Grid>
+
+              <!-- Modern Footer Actions -->
+              <Border Grid.Row="2" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="0,1,0,0" Padding="10,9">
+                <Grid Name="AcceptDismissGrid" ColumnDefinitions="*,*" ColumnSpacing="8">
+                  <Button Grid.Column="0"
+                          Name="PART_DismissButton"
+                          Classes="secondary"
+                          Content="Cancel"
+                          Height="32"
+                          FontSize="12.5"
+                          HorizontalAlignment="Stretch"
+                          HorizontalContentAlignment="Center"
+                          VerticalContentAlignment="Center"
+                          CornerRadius="7"
+                          Cursor="Hand"/>
+                  <Button Grid.Column="1"
+                          Name="PART_AcceptButton"
+                          Classes="primary"
+                          Content="Set Time"
+                          Height="32"
+                          FontSize="12.5"
+                          HorizontalAlignment="Stretch"
+                          HorizontalContentAlignment="Center"
+                          VerticalContentAlignment="Center"
+                          CornerRadius="7"
+                          Cursor="Hand"/>
+                </Grid>
+              </Border>
+            </Grid>
+          </Border>
+        </ControlTemplate>
+      </Setter>
     </Style>
     <Style Selector="TimePickerPresenter ListBoxItem">
-      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="#475569"/>
+      <Setter Property="FontSize" Value="13.5"/>
       <Setter Property="FontWeight" Value="Medium"/>
-      <Setter Property="Foreground" Value="#334155"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Margin" Value="2,0"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
       <Setter Property="Cursor" Value="Hand"/>
     </Style>
     <Style Selector="TimePickerPresenter ListBoxItem /template/ ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
       <Setter Property="CornerRadius" Value="6"/>
-      <Setter Property="Margin" Value="4,1"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
     <Style Selector="TimePickerPresenter ListBoxItem:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#F1F5F9"/>
+      <Setter Property="Background" Value="#66F1F5F9"/>
       <Setter Property="Foreground" Value="#0F172A"/>
     </Style>
     <Style Selector="TimePickerPresenter ListBoxItem:selected /template/ ContentPresenter">
@@ -725,67 +932,18 @@
       <Setter Property="Foreground" Value="#0F766E"/>
       <Setter Property="FontWeight" Value="Bold"/>
     </Style>
+    <Style Selector="TimePickerPresenter ListBoxItem:selected">
+      <Setter Property="Foreground" Value="#0F766E"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+    </Style>
     <Style Selector="TimePickerPresenter ListBoxItem:selected:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="Foreground" Value="#0F766E"/>
     </Style>
-    <Style Selector="TimePickerPresenter RepeatButton">
-      <Setter Property="Background" Value="#FFFFFF"/>
-      <Setter Property="Foreground" Value="#64748B"/>
-      <Setter Property="Cursor" Value="Hand"/>
-    </Style>
-    <Style Selector="TimePickerPresenter RepeatButton:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#F0FDFA"/>
-    </Style>
-    <Style Selector="TimePickerPresenter RepeatButton:pointerover Path">
-      <Setter Property="Stroke" Value="#0D9488"/>
-    </Style>
-    <Style Selector="TimePickerPresenter /template/ Grid#AcceptDismissGrid">
-      <Setter Property="Background" Value="#F8FAFC"/>
-      <Setter Property="Height" Value="50"/>
-    </Style>
-    <Style Selector="TimePickerPresenter /template/ Grid#AcceptDismissGrid > Rectangle">
-      <Setter Property="Fill" Value="#E2E8F0"/>
-    </Style>
-    <Style Selector="TimePickerPresenter /template/ Button#PART_AcceptButton">
-      <Setter Property="Background" Value="#0D9488"/>
-      <Setter Property="BorderBrush" Value="#0D9488"/>
-      <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="6"/>
-      <Setter Property="Margin" Value="8,8,4,8"/>
-      <Setter Property="Height" Value="34"/>
-      <Setter Property="Cursor" Value="Hand"/>
-    </Style>
-    <Style Selector="TimePickerPresenter /template/ Button#PART_AcceptButton Path">
-      <Setter Property="Stroke" Value="#FFFFFF"/>
-      <Setter Property="StrokeThickness" Value="1.8"/>
-    </Style>
-    <Style Selector="TimePickerPresenter /template/ Button#PART_AcceptButton:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#0F766E"/>
-      <Setter Property="BorderBrush" Value="#0F766E"/>
-    </Style>
-    <Style Selector="TimePickerPresenter /template/ Button#PART_AcceptButton:pointerover Path">
-      <Setter Property="Stroke" Value="#FFFFFF"/>
-    </Style>
-    <Style Selector="TimePickerPresenter /template/ Button#PART_DismissButton">
-      <Setter Property="Background" Value="#E2E8F0"/>
-      <Setter Property="BorderBrush" Value="#CBD5E1"/>
-      <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="6"/>
-      <Setter Property="Margin" Value="4,8,8,8"/>
-      <Setter Property="Height" Value="34"/>
-      <Setter Property="Cursor" Value="Hand"/>
-    </Style>
-    <Style Selector="TimePickerPresenter /template/ Button#PART_DismissButton Path">
-      <Setter Property="Stroke" Value="#334155"/>
-      <Setter Property="StrokeThickness" Value="1.6"/>
-    </Style>
-    <Style Selector="TimePickerPresenter /template/ Button#PART_DismissButton:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#CBD5E1"/>
-      <Setter Property="BorderBrush" Value="#94A3B8"/>
-    </Style>
-    <Style Selector="TimePickerPresenter /template/ Button#PART_DismissButton:pointerover Path">
-      <Setter Property="Stroke" Value="#0F172A"/>
+    <Style Selector="FlyoutPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="0"/>
     </Style>
 
     <!-- Popup Calendar Day Styling (matches teal + navy theme) -->
@@ -824,6 +982,136 @@
     <Style Selector="CalendarButton:selected /template/ ContentPresenter#PART_ContentPresenter">
       <Setter Property="Foreground" Value="#FFFFFF"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+
+    <!-- Shared clean data-table ListBox styling (no gray background / no blue selection) -->
+    <Style Selector="ListBox.data-table">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="0"/>
+    </Style>
+    <Style Selector="ListBox.data-table ListBoxItem">
+      <Setter Property="Background" Value="#FFFFFF"/>
+      <Setter Property="BorderBrush" Value="#E2E8F0"/>
+      <Setter Property="BorderThickness" Value="0,0,0,1"/>
+      <Setter Property="Padding" Value="12,10"/>
+      <Setter Property="Margin" Value="0"/>
+      <Setter Property="CornerRadius" Value="0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="ListBox.data-table ListBoxItem:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#F8FAFC"/>
+      <Setter Property="BorderBrush" Value="#E2E8F0"/>
+    </Style>
+    <Style Selector="ListBox.data-table ListBoxItem:selected /template/ ContentPresenter">
+      <Setter Property="Background" Value="#F0FDFA"/>
+      <Setter Property="BorderBrush" Value="#0D9488"/>
+      <Setter Property="BorderThickness" Value="3,0,0,1"/>
+    </Style>
+    <Style Selector="ListBox.data-table ListBoxItem:selected:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#CCFBF1"/>
+      <Setter Property="BorderBrush" Value="#0D9488"/>
+      <Setter Property="BorderThickness" Value="3,0,0,1"/>
+    </Style>
+
+    <!-- Global Sleek ScrollBar (pill thumb, no arrows, no harsh track, consistent everywhere) -->
+    <Style Selector="ScrollViewer">
+      <Setter Property="AllowAutoHide" Value="False"/>
+    </Style>
+    <Style Selector="ScrollBar">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="AllowAutoHide" Value="False"/>
+    </Style>
+    <Style Selector="ScrollBar:vertical">
+      <Setter Property="Width" Value="10"/>
+      <Setter Property="MinWidth" Value="10"/>
+      <Setter Property="Padding" Value="2,4"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid Name="Root" Background="Transparent" Margin="{TemplateBinding Padding}">
+            <Border Name="PART_TrackBg" CornerRadius="999" Background="Transparent"/>
+            <Track Name="PART_Track"
+                   Minimum="{TemplateBinding Minimum}"
+                   Maximum="{TemplateBinding Maximum}"
+                   Value="{TemplateBinding Value, Mode=TwoWay}"
+                   ViewportSize="{TemplateBinding ViewportSize}"
+                   Orientation="{TemplateBinding Orientation}"
+                   DeferThumbDrag="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}"
+                   IsDirectionReversed="True">
+              <Track.DecreaseButton>
+                <RepeatButton Name="PART_PageUpButton" Classes="sb-track" Focusable="False"/>
+              </Track.DecreaseButton>
+              <Track.IncreaseButton>
+                <RepeatButton Name="PART_PageDownButton" Classes="sb-track" Focusable="False"/>
+              </Track.IncreaseButton>
+              <Thumb Name="PART_Thumb" Classes="sb-thumb" MinHeight="28"/>
+            </Track>
+          </Grid>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="ScrollBar:horizontal">
+      <Setter Property="Height" Value="10"/>
+      <Setter Property="MinHeight" Value="10"/>
+      <Setter Property="Padding" Value="4,2"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid Name="Root" Background="Transparent" Margin="{TemplateBinding Padding}">
+            <Border Name="PART_TrackBg" CornerRadius="999" Background="Transparent"/>
+            <Track Name="PART_Track"
+                   Minimum="{TemplateBinding Minimum}"
+                   Maximum="{TemplateBinding Maximum}"
+                   Value="{TemplateBinding Value, Mode=TwoWay}"
+                   ViewportSize="{TemplateBinding ViewportSize}"
+                   Orientation="{TemplateBinding Orientation}"
+                   DeferThumbDrag="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}"
+                   IsDirectionReversed="False">
+              <Track.DecreaseButton>
+                <RepeatButton Name="PART_PageUpButton" Classes="sb-track" Focusable="False"/>
+              </Track.DecreaseButton>
+              <Track.IncreaseButton>
+                <RepeatButton Name="PART_PageDownButton" Classes="sb-track" Focusable="False"/>
+              </Track.IncreaseButton>
+              <Thumb Name="PART_Thumb" Classes="sb-thumb" MinWidth="28"/>
+            </Track>
+          </Grid>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="ScrollBar:pointerover /template/ Border#PART_TrackBg">
+      <Setter Property="Background" Value="#F1F5F9"/>
+    </Style>
+    <Style Selector="RepeatButton.sb-track">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Margin" Value="0"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="VerticalAlignment" Value="Stretch"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="Transparent"/>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Thumb.sb-thumb">
+      <Setter Property="Background" Value="#CBD5E1"/>
+      <Setter Property="CornerRadius" Value="999"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="ThumbBar"
+                  Background="{TemplateBinding Background}"
+                  CornerRadius="{TemplateBinding CornerRadius}"/>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Thumb.sb-thumb:pointerover">
+      <Setter Property="Background" Value="#94A3B8"/>
+    </Style>
+    <Style Selector="Thumb.sb-thumb:pressed">
+      <Setter Property="Background" Value="#0D9488"/>
     </Style>
   </Application.Styles>
 </Application>

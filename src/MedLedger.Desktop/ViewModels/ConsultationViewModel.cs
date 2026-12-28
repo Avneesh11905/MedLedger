@@ -52,7 +52,7 @@ public partial class ConsultationViewModel : ViewModelBase
     {
         nameof(ConsultationFee), nameof(MedicineCharge), nameof(DiscountAmount),
         nameof(DiscountPercent), nameof(PaymentStatus), nameof(PaymentMode),
-        nameof(WaiveMedicineCharge)
+        nameof(WaiveTreatmentCharge), nameof(WaiveMedicineCharge)
     };
 
     private static readonly HashSet<string> AutoSaveItemProperties = new(StringComparer.Ordinal)
@@ -376,9 +376,12 @@ public partial class ConsultationViewModel : ViewModelBase
             var consultTotal = ConsultationFee + EffectiveTreatmentsTotal;
             var med = WaiveMedicineCharge ? 0m : MedicineCharge;
             var disc = DiscountAmount;
+            var treatmentDrafts = SelectedTreatments
+                .Select(t => new ConsultationTreatmentDraft(t.Id, t.Name, WaiveTreatmentCharge ? 0m : t.Fee))
+                .ToList();
             _hasPendingPaymentSave = false;
 
-            var res = await _consultations.UpdatePaymentAsync(id, status, mode, null, consultTotal, med, disc, ct);
+            var res = await _consultations.UpdatePaymentAsync(id, status, mode, null, consultTotal, med, disc, ct, treatmentDrafts);
             if (!res.IsSuccess)
             {
                 _hasPendingPaymentSave = true;
@@ -551,12 +554,12 @@ public partial class ConsultationViewModel : ViewModelBase
         if (BackRequested != null) await BackRequested();
     }
 
-    public async Task OpenAppointmentAsync(Guid appointmentId)
+    public async Task OpenAppointmentAsync(Guid appointmentId, int initialTabIndex = 0)
     {
         try
         {
             await FlushPendingDraftAsync();
-            SelectedTabIndex = 0;
+            SelectedTabIndex = initialTabIndex;
             await LoadTreatmentsCatalogAsync();
             await LoadCatalogAsync();
 
@@ -651,14 +654,13 @@ public partial class ConsultationViewModel : ViewModelBase
             var catalogMatches = orderedTreatments
                 .Select(t => (Row: t, Catalog: t.TreatmentId.HasValue ? CatalogTreatments.FirstOrDefault(ct => ct.Id == t.TreatmentId.Value) : null))
                 .ToList();
-            var looksWaivedDraft = IsDraft
-                && orderedTreatments.All(t => t.FeeSnapshotMinor == 0)
+            var looksWaived = orderedTreatments.All(t => t.FeeSnapshotMinor == 0)
                 && catalogMatches.Any(x => x.Catalog is { Fee: > 0m });
-            WaiveTreatmentCharge = looksWaivedDraft;
+            WaiveTreatmentCharge = looksWaived;
 
             foreach (var (t, catalog) in catalogMatches)
             {
-                var fee = looksWaivedDraft && catalog is not null
+                var fee = looksWaived && catalog is not null
                     ? catalog.Fee
                     : ScaledMath.FromMinorUnits(t.FeeSnapshotMinor);
                 SelectedTreatments.Add(new ClinicTreatmentItem(t.NameSnapshot, fee, t.TreatmentId));

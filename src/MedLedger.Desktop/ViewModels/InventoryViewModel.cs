@@ -37,6 +37,9 @@ public partial class InventoryViewModel : ViewModelBase
     private readonly IInventoryService _inventory;
     private readonly IFileDialogService _dialogs;
 
+    private CancellationTokenSource? _searchCts;
+    private int _loadVersion;
+
     [ObservableProperty] private string _searchQuery = "";
     [ObservableProperty] private string _statusFilter = "ALL";
     [ObservableProperty] private bool _includeInactive;
@@ -64,6 +67,20 @@ public partial class InventoryViewModel : ViewModelBase
 
     public bool IsCreatingNew => !IsEditing;
     public bool IsLedgerVisible => !IsEditorOpen && !IsRestockOpen && !IsAdjustOpen && !IsEditRestockOpen;
+    public bool HasSelectedMedicine => SelectedMedicine != null;
+    public bool IsLedgerEmptyPrompt => IsLedgerVisible && SelectedMedicine == null;
+
+    [ObservableProperty] private int _totalMedicines;
+    [ObservableProperty] private int _inStockCount;
+    [ObservableProperty] private int _lowOrCriticalCount;
+    [ObservableProperty] private int _outOfStockCount;
+    public string LowSummaryColor => LowOrCriticalCount > 0 ? "#9A3412" : "#64748B";
+    public string OutSummaryColor => OutOfStockCount > 0 ? "#991B1B" : "#64748B";
+    public string CountSummary => TotalMedicines == 1 ? "1 medicine" : $"{TotalMedicines} medicines";
+    public bool HasMedicines => Medicines.Count > 0;
+    partial void OnLowOrCriticalCountChanged(int value) => OnPropertyChanged(nameof(LowSummaryColor));
+    partial void OnOutOfStockCountChanged(int value) => OnPropertyChanged(nameof(OutSummaryColor));
+    partial void OnTotalMedicinesChanged(int value) => OnPropertyChanged(nameof(CountSummary));
     public bool HasPackConfig => !string.IsNullOrWhiteSpace(PackUnit) && PackSize > 0;
     public string PerUnitPriceHint => HasPackConfig && PricesPerPack
         ? $"→ Saved per {BaseUnit}: Cost {UnitCost / PackSize:0.00}  |  Selling {UnitPrice / PackSize:0.00}"
@@ -119,6 +136,29 @@ public partial class InventoryViewModel : ViewModelBase
         _dialogs = dialogs;
     }
 
+    partial void OnSearchQueryChanged(string value)
+    {
+        var oldCts = _searchCts;
+        _searchCts = new CancellationTokenSource();
+        oldCts?.Cancel();
+        oldCts?.Dispose();
+        var token = _searchCts.Token;
+        _ = DebouncedSearchAsync(token);
+    }
+
+    private async Task DebouncedSearchAsync(CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(150, ct);
+            await LoadAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by newer keystroke.
+        }
+    }
+
     partial void OnStatusFilterChanged(string value) => _ = LoadAsync();
     partial void OnIncludeInactiveChanged(bool value) => _ = LoadAsync();
     partial void OnPackUnitChanged(string value) => NotifyPriceHints();
@@ -128,10 +168,10 @@ public partial class InventoryViewModel : ViewModelBase
     partial void OnUnitPriceChanged(decimal value) => NotifyPriceHints();
     partial void OnBaseUnitChanged(string value) => NotifyPriceHints();
 
-    partial void OnIsEditorOpenChanged(bool value) => OnPropertyChanged(nameof(IsLedgerVisible));
-    partial void OnIsRestockOpenChanged(bool value) => OnPropertyChanged(nameof(IsLedgerVisible));
-    partial void OnIsAdjustOpenChanged(bool value) => OnPropertyChanged(nameof(IsLedgerVisible));
-    partial void OnIsEditRestockOpenChanged(bool value) => OnPropertyChanged(nameof(IsLedgerVisible));
+    partial void OnIsEditorOpenChanged(bool value) { OnPropertyChanged(nameof(IsLedgerVisible)); OnPropertyChanged(nameof(IsLedgerEmptyPrompt)); }
+    partial void OnIsRestockOpenChanged(bool value) { OnPropertyChanged(nameof(IsLedgerVisible)); OnPropertyChanged(nameof(IsLedgerEmptyPrompt)); }
+    partial void OnIsAdjustOpenChanged(bool value) { OnPropertyChanged(nameof(IsLedgerVisible)); OnPropertyChanged(nameof(IsLedgerEmptyPrompt)); }
+    partial void OnIsEditRestockOpenChanged(bool value) { OnPropertyChanged(nameof(IsLedgerVisible)); OnPropertyChanged(nameof(IsLedgerEmptyPrompt)); }
     partial void OnOpeningStockChanged(decimal value)
     {
         OnPropertyChanged(nameof(OpeningStockHint));
@@ -205,6 +245,8 @@ public partial class InventoryViewModel : ViewModelBase
 
     partial void OnSelectedMedicineChanged(MedicineRow? value)
     {
+        OnPropertyChanged(nameof(HasSelectedMedicine));
+        OnPropertyChanged(nameof(IsLedgerEmptyPrompt));
         if (value != null)
         {
             CloseAllPanels();
@@ -219,15 +261,26 @@ public partial class InventoryViewModel : ViewModelBase
     [RelayCommand]
     public async Task LoadAsync()
     {
+        var version = Interlocked.Increment(ref _loadVersion);
         try
         {
             var prevId = SelectedMedicine?.Id;
             var filter = StatusFilter == "ALL" ? null : StatusFilter;
             var meds = await _inventory.SearchMedicinesAsync(SearchQuery, filter, IncludeInactive);
+            if (version != _loadVersion)
+                return;
+
             Medicines.Clear();
+            var inStock = 0;
+            var lowCrit = 0;
+            var outStock = 0;
             foreach (var m in meds)
             {
                 var st = StockStatus.Compute(m.CurrentQuantityMilli, m.LowThresholdMilli, m.CriticalThresholdMilli);
+                if (st == StockStatus.InStock) inStock++;
+                else if (st is StockStatus.LowStock or StockStatus.Critical) lowCrit++;
+                else if (st == StockStatus.OutOfStock) outStock++;
+
                 Medicines.Add(new MedicineRow(
                     m.Id, m.Sku,
                     string.IsNullOrWhiteSpace(m.BrandName) ? m.GenericName : $"{m.GenericName} ({m.BrandName})",
@@ -239,6 +292,12 @@ public partial class InventoryViewModel : ViewModelBase
                     StockStatus.ToDisplayLabel(st),
                     m.IsActive));
             }
+
+            TotalMedicines = Medicines.Count;
+            InStockCount = inStock;
+            LowOrCriticalCount = lowCrit;
+            OutOfStockCount = outStock;
+            OnPropertyChanged(nameof(HasMedicines));
 
             if (prevId.HasValue)
                 SelectedMedicine = Medicines.FirstOrDefault(m => m.Id == prevId.Value);

@@ -26,6 +26,16 @@ public sealed partial class WalkInDialogViewModel : ViewModelBase
     [ObservableProperty] private string? _inlineError;
 
     public bool IsExistingPatient => !IsNewPatient;
+    public int SelectedTabIndex
+    {
+        get => IsNewPatient ? 0 : 1;
+        set
+        {
+            var isNew = value == 0;
+            if (IsNewPatient != isNew)
+                IsNewPatient = isNew;
+        }
+    }
     public string PrimaryButtonLabel => IsNewPatient ? "Create & Start Consult" : "Start Consult";
     public string[] SexOptions { get; } = DomainConstants.ValidSexValues;
     public ObservableCollection<PatientOption> PatientOptions { get; } = [];
@@ -43,6 +53,7 @@ public sealed partial class WalkInDialogViewModel : ViewModelBase
     {
         InlineError = null;
         OnPropertyChanged(nameof(IsExistingPatient));
+        OnPropertyChanged(nameof(SelectedTabIndex));
         OnPropertyChanged(nameof(PrimaryButtonLabel));
     }
 

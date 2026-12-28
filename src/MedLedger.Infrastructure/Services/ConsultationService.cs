@@ -271,9 +271,9 @@ public sealed class ConsultationService(
         return Result<ConsultationAddendum>.Success(addendum);
     }
 
-    public async Task<Result<Consultation>> UpdatePaymentAsync(Guid consultationId, string paymentStatus, string? paymentMode = null, string? paidAtUtc = null, decimal? consultationFee = null, decimal? medicineCharge = null, decimal? discountAmount = null, CancellationToken ct = default)
+    public async Task<Result<Consultation>> UpdatePaymentAsync(Guid consultationId, string paymentStatus, string? paymentMode = null, string? paidAtUtc = null, decimal? consultationFee = null, decimal? medicineCharge = null, decimal? discountAmount = null, CancellationToken ct = default, IReadOnlyList<ConsultationTreatmentDraft>? treatmentFees = null)
     {
-        var c = await db.Consultations.FirstOrDefaultAsync(x => x.Id == consultationId, ct);
+        var c = await db.Consultations.Include(x => x.Treatments).FirstOrDefaultAsync(x => x.Id == consultationId, ct);
         if (c is null) return Result<Consultation>.Failure("NOT_FOUND", "Consultation not found.");
         if (c.Status != "FINALIZED") return Result<Consultation>.Failure("INVALID_STATUS", "Cannot settle payment on a DRAFT consultation.");
 
@@ -281,6 +281,12 @@ public sealed class ConsultationService(
         if (consultationFee.HasValue) c.ConsultationFeeMinor = ScaledMath.ToMinorUnits(consultationFee.Value);
         if (medicineCharge.HasValue) c.MedicineChargeMinor = ScaledMath.ToMinorUnits(medicineCharge.Value);
         if (discountAmount.HasValue) c.DiscountAmountMinor = ScaledMath.ToMinorUnits(discountAmount.Value);
+        if (treatmentFees is not null && c.Treatments.Count > 0 && treatmentFees.Count == c.Treatments.Count)
+        {
+            var ordered = c.Treatments.OrderBy(t => t.CreatedAt).ToList();
+            for (var i = 0; i < ordered.Count; i++)
+                ordered[i].FeeSnapshotMinor = ScaledMath.ToMinorUnits(Math.Max(0m, Math.Round(treatmentFees[i].Fee, 2)));
+        }
 
         var gross = (c.ConsultationFeeMinor ?? 0) + (c.MedicineChargeMinor ?? 0);
         if (c.DiscountAmountMinor < 0 || c.DiscountAmountMinor > gross)

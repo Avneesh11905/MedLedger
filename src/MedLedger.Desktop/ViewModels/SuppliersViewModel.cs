@@ -15,7 +15,22 @@ public sealed record SupplierRow(
     string PaidText,
     string UnpaidText,
     bool HasUnpaid,
-    bool IsActive);
+    bool IsActive)
+{
+    public string Initials
+    {
+        get
+        {
+            var parts = (Name ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0) return "?";
+            if (parts.Length == 1) return parts[0][..Math.Min(2, parts[0].Length)].ToUpperInvariant();
+            return $"{char.ToUpperInvariant(parts[0][0])}{char.ToUpperInvariant(parts[1][0])}";
+        }
+    }
+    public string StatusBadgeText => !IsActive ? "ARCHIVED" : (HasUnpaid ? $"DUE {UnpaidText}" : (RestockCount > 0 ? "SETTLED" : "NEW"));
+    public string StatusBadgeBg => !IsActive ? "#F1F5F9" : (HasUnpaid ? "#FFEDD5" : (RestockCount > 0 ? "#DCFCE7" : "#E0F2FE"));
+    public string StatusBadgeFg => !IsActive ? "#64748B" : (HasUnpaid ? "#9A3412" : (RestockCount > 0 ? "#166534" : "#0369A1"));
+}
 
 public sealed record SupplierTxRow(
     Guid Id,
@@ -35,6 +50,9 @@ public partial class SuppliersViewModel : ViewModelBase
     private readonly ISupplierService _suppliers;
     private readonly IInventoryService _inventory;
 
+    private CancellationTokenSource? _searchCts;
+    private int _loadVersion;
+
     [ObservableProperty] private string _searchQuery = "";
     [ObservableProperty] private bool _includeInactive;
     [ObservableProperty] private bool _onlyUnpaidTxs;
@@ -51,8 +69,18 @@ public partial class SuppliersViewModel : ViewModelBase
     [ObservableProperty] private string _notes = "";
 
     public bool IsDetailVisible => !IsEditorOpen && SelectedSupplier != null;
+    public bool IsEmptyStateVisible => !IsEditorOpen && SelectedSupplier == null;
     public string EditorTitle => IsEditing ? "Edit Supplier" : "New Supplier";
     public string[] PaymentModes { get; } = DomainConstants.ValidPaymentModes;
+
+    [ObservableProperty] private int _totalSuppliers;
+    [ObservableProperty] private int _totalOrders;
+    [ObservableProperty] private string _totalPaidText = "₹0.00";
+    [ObservableProperty] private string _totalUnpaidText = "₹0.00";
+    [ObservableProperty] private bool _hasAnyUnpaid;
+    public string UnpaidSummaryColor => HasAnyUnpaid ? "#9A3412" : "#64748B";
+    public string CountSummary => TotalSuppliers == 1 ? "1 supplier" : $"{TotalSuppliers} suppliers";
+    public bool HasSuppliers => Suppliers.Count > 0;
 
     public ObservableCollection<SupplierRow> Suppliers { get; } = [];
     public ObservableCollection<SupplierTxRow> Transactions { get; } = [];
@@ -63,17 +91,47 @@ public partial class SuppliersViewModel : ViewModelBase
         _inventory = inventory;
     }
 
+    partial void OnSearchQueryChanged(string value)
+    {
+        var oldCts = _searchCts;
+        _searchCts = new CancellationTokenSource();
+        oldCts?.Cancel();
+        oldCts?.Dispose();
+        var token = _searchCts.Token;
+        _ = DebouncedSearchAsync(token);
+    }
+
+    private async Task DebouncedSearchAsync(CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(150, ct);
+            await LoadAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by newer keystroke.
+        }
+    }
+
     partial void OnIncludeInactiveChanged(bool value) => _ = LoadAsync();
     partial void OnOnlyUnpaidTxsChanged(bool value)
     {
         if (SelectedSupplier != null) _ = LoadTransactionsAsync(SelectedSupplier.Id);
     }
-    partial void OnIsEditorOpenChanged(bool value) => OnPropertyChanged(nameof(IsDetailVisible));
+    partial void OnIsEditorOpenChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsDetailVisible));
+        OnPropertyChanged(nameof(IsEmptyStateVisible));
+    }
     partial void OnIsEditingChanged(bool value) => OnPropertyChanged(nameof(EditorTitle));
+    partial void OnHasAnyUnpaidChanged(bool value) => OnPropertyChanged(nameof(UnpaidSummaryColor));
+    partial void OnTotalSuppliersChanged(int value) => OnPropertyChanged(nameof(CountSummary));
     partial void OnSelectedSupplierChanged(SupplierRow? value)
     {
         IsEditorOpen = false;
         OnPropertyChanged(nameof(IsDetailVisible));
+        OnPropertyChanged(nameof(IsEmptyStateVisible));
         if (value != null) _ = LoadTransactionsAsync(value.Id);
         else Transactions.Clear();
     }
@@ -81,13 +139,23 @@ public partial class SuppliersViewModel : ViewModelBase
     [RelayCommand]
     public async Task LoadAsync()
     {
+        var version = Interlocked.Increment(ref _loadVersion);
         try
         {
             var prevId = SelectedSupplier?.Id;
             var list = await _suppliers.SearchAsync(SearchQuery, IncludeInactive);
+            if (version != _loadVersion)
+                return;
+
             Suppliers.Clear();
+            var sumOrders = 0;
+            decimal sumPaid = 0m;
+            decimal sumUnpaid = 0m;
             foreach (var s in list)
             {
+                sumOrders += s.RestockCount;
+                sumPaid += s.TotalPaid;
+                sumUnpaid += s.TotalUnpaid;
                 Suppliers.Add(new SupplierRow(
                     s.Supplier.Id,
                     s.Supplier.Name,
@@ -99,6 +167,13 @@ public partial class SuppliersViewModel : ViewModelBase
                     s.TotalUnpaid > 0m,
                     s.Supplier.IsActive));
             }
+
+            TotalSuppliers = list.Count;
+            TotalOrders = sumOrders;
+            TotalPaidText = $"₹{sumPaid:N2}";
+            TotalUnpaidText = $"₹{sumUnpaid:N2}";
+            HasAnyUnpaid = sumUnpaid > 0m;
+            OnPropertyChanged(nameof(HasSuppliers));
 
             if (prevId.HasValue)
                 SelectedSupplier = Suppliers.FirstOrDefault(x => x.Id == prevId.Value);
