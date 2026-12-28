@@ -802,7 +802,7 @@ public partial class ConsultationViewModel : ViewModelBase
         string.IsNullOrWhiteSpace(ChiefComplaint) ? null : ChiefComplaint.Trim(),
         string.IsNullOrWhiteSpace(DiagnosisSummary) ? null : DiagnosisSummary.Trim(),
         string.IsNullOrWhiteSpace(ClinicalNotes) ? null : ClinicalNotes.Trim(),
-        ComputeFollowUpDate()?.ToString("yyyy-MM-dd"),
+        ComputeFollowUpDate()?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
         ConsultationFee + EffectiveTreatmentsTotal,
         WaiveMedicineCharge ? 0m : (MedicineCharge > 0 ? MedicineCharge : null),
         DiscountAmount,

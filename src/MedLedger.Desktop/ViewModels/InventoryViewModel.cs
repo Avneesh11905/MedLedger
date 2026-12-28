@@ -499,7 +499,7 @@ public partial class InventoryViewModel : ViewModelBase
         var res = await _inventory.RestockAsync(targetId, new RestockCommand(
             RestockQty, RestockUnit,
             string.IsNullOrWhiteSpace(BatchNumber) ? null : BatchNumber.Trim(),
-            ExpiryDateValue?.ToString("yyyy-MM-dd"),
+            ExpiryDateValue?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
             string.IsNullOrWhiteSpace(RestockReason) ? null : RestockReason.Trim(),
             RestockTotalCost,
             string.IsNullOrWhiteSpace(SupplierName) ? null : SupplierName.Trim(),

@@ -42,7 +42,9 @@ public static class ScaledMath
     public static string FormatQuantity(long milliUnits, string unit)
     {
         var value = FromMilliUnits(milliUnits);
-        var formatted = value == Math.Truncate(value) ? value.ToString("0") : value.ToString("0.###");
+        var formatted = value == Math.Truncate(value)
+            ? value.ToString("0", System.Globalization.CultureInfo.InvariantCulture)
+            : value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
         var shortUnit = unit.ToUpperInvariant() switch
         {
             "TABLET" => value == 1 ? "tab" : "tabs",
@@ -72,20 +74,31 @@ public static class ScaledMath
     };
 
     public static string FormatMoney(long minorUnits, string currencyCode)
-        => $"{CurrencySymbol(currencyCode)}{FromMinorUnits(minorUnits):N2}";
+        => $"{CurrencySymbol(currencyCode)}{FromMinorUnits(minorUnits).ToString("N2", System.Globalization.CultureInfo.InvariantCulture)}";
 }
 
 public static class UtcTime
 {
     public const string IsoUtcFormat = "yyyy-MM-dd'T'HH:mm:ss'Z'";
     public const string DateOnlyFormat = "yyyy-MM-dd";
+    private const string LegacyDottedIsoUtcFormat = "yyyy-MM-dd'T'HH'.'mm'.'ss'Z'";
 
-    public static string NowUtc() => DateTimeOffset.UtcNow.ToString(IsoUtcFormat);
-    public static string FormatUtc(DateTimeOffset value) => value.ToUniversalTime().ToString(IsoUtcFormat);
-    public static DateTimeOffset ParseUtc(string iso) => DateTimeOffset.Parse(iso, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal);
+    public static string NowUtc() => DateTimeOffset.UtcNow.ToString(IsoUtcFormat, System.Globalization.CultureInfo.InvariantCulture);
+    public static string FormatUtc(DateTimeOffset value) => value.ToUniversalTime().ToString(IsoUtcFormat, System.Globalization.CultureInfo.InvariantCulture);
+    public static DateTimeOffset ParseUtc(string iso)
+    {
+        if (DateTimeOffset.TryParse(iso, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal,
+                out var parsed))
+            return parsed;
+
+        return DateTimeOffset.ParseExact(iso, LegacyDottedIsoUtcFormat,
+            System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal);
+    }
 
     public static string ToLocalDateString(DateTimeOffset utc, TimeZoneInfo? tz = null)
-        => TimeZoneInfo.ConvertTime(utc, tz ?? TimeZoneInfo.Local).ToString(DateOnlyFormat);
+        => TimeZoneInfo.ConvertTime(utc, tz ?? TimeZoneInfo.Local).ToString(DateOnlyFormat, System.Globalization.CultureInfo.InvariantCulture);
 
     public static (string StartUtc, string EndUtc) LocalDateRangeToUtc(DateOnly startLocal, DateOnly endLocal)
     {
@@ -94,6 +107,7 @@ public static class UtcTime
         var endDt = endLocal.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Unspecified);
         var startUtc = TimeZoneInfo.ConvertTimeToUtc(startDt, tz);
         var endUtc = TimeZoneInfo.ConvertTimeToUtc(endDt, tz);
-        return (startUtc.ToString(IsoUtcFormat), endUtc.ToString(IsoUtcFormat));
+        return (startUtc.ToString(IsoUtcFormat, System.Globalization.CultureInfo.InvariantCulture),
+                endUtc.ToString(IsoUtcFormat, System.Globalization.CultureInfo.InvariantCulture));
     }
 }

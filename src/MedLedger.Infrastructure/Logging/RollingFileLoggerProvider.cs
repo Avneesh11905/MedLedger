@@ -52,7 +52,7 @@ public sealed class RollingFileLoggerProvider : ILoggerProvider
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
             if (!IsEnabled(logLevel)) return;
-            var msg = $"{DateTime.UtcNow:yyyy-MM-ddTHH:mm:ssZ} [{logLevel}] {category}: {formatter(state, exception)}";
+            var msg = $"{MedLedger.SharedKernel.UtcTime.NowUtc()} [{logLevel}] {category}: {formatter(state, exception)}";
             if (exception is not null) msg += $" | {exception.GetType().Name}: {exception.Message}";
             provider.WriteLine(msg);
         }

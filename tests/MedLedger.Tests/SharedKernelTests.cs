@@ -68,6 +68,31 @@ public class SharedKernelTests
 
         var (startUtc, endUtc) = UtcTime.LocalDateRangeToUtc(new DateOnly(2026, 5, 1), new DateOnly(2026, 5, 1));
         Assert.Equal(TimeSpan.FromDays(1), UtcTime.ParseUtc(endUtc) - UtcTime.ParseUtc(startUtc));
+
+        // Legacy dot-separated UTC timestamps produced by dot time-separator locales (e.g. Windows 10) still parse.
+        var dotted = UtcTime.ParseUtc("2026-12-28T12.04.16Z");
+        Assert.Equal(new DateTimeOffset(2026, 12, 28, 12, 4, 16, TimeSpan.Zero), dotted);
+
+        // Formatting must always use invariant colons/hyphens regardless of CurrentCulture.
+        var prevCulture = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            var dotCulture = (System.Globalization.CultureInfo)System.Globalization.CultureInfo.InvariantCulture.Clone();
+            dotCulture.DateTimeFormat.TimeSeparator = ".";
+            dotCulture.DateTimeFormat.DateSeparator = "/";
+            System.Globalization.CultureInfo.CurrentCulture = dotCulture;
+
+            Assert.Equal("2026-03-15T03:00:00Z", UtcTime.FormatUtc(dto));
+            Assert.Matches(@"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$", UtcTime.NowUtc());
+            Assert.Equal("2026-03-15", UtcTime.ToLocalDateString(dto, TimeZoneInfo.Utc));
+            var (s, e) = UtcTime.LocalDateRangeToUtc(new DateOnly(2026, 5, 1), new DateOnly(2026, 5, 1));
+            Assert.Matches(@"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$", s);
+            Assert.Matches(@"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$", e);
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = prevCulture;
+        }
     }
 
     [Theory]

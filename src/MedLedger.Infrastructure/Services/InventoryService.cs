@@ -510,7 +510,9 @@ public sealed class InventoryService(MedLedgerDbContext db) : IInventoryService
 
             var sku = cols[0].ToUpperInvariant();
             if (!seenSkus.Add(sku) || await db.Medicines.AnyAsync(m => m.Sku == sku, ct)) { skipped++; errors.Add($"Line {i + 1}: duplicate SKU {sku}."); continue; }
-            if (!decimal.TryParse(cols[3], out var openingQty) || !decimal.TryParse(cols[4], out var low) || !decimal.TryParse(cols[5], out var crit))
+            if (!decimal.TryParse(cols[3], System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var openingQty)
+                || !decimal.TryParse(cols[4], System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var low)
+                || !decimal.TryParse(cols[5], System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var crit))
             { skipped++; errors.Add($"Line {i + 1}: invalid numeric values."); continue; }
 
             var baseUnit = cols[2].ToUpperInvariant();
@@ -527,7 +529,7 @@ public sealed class InventoryService(MedLedgerDbContext db) : IInventoryService
                 CurrentQuantityMilli = openMilli,
                 LowThresholdMilli = ScaledMath.ToMilliUnits(low),
                 CriticalThresholdMilli = ScaledMath.ToMilliUnits(crit),
-                UnitPriceMinor = cols.Length > 6 && decimal.TryParse(cols[6], out var price) ? ScaledMath.ToMinorUnits(price) : null,
+                UnitPriceMinor = cols.Length > 6 && decimal.TryParse(cols[6], System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var price) ? ScaledMath.ToMinorUnits(price) : null,
                 IsActive = true,
                 CreatedAt = now,
                 UpdatedAt = now

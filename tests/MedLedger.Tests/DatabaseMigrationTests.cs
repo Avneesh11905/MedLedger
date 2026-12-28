@@ -165,4 +165,39 @@ public class DatabaseMigrationTests
             Assert.Equal(75050, linked.FeeSnapshotMinor);
         }
     }
+
+    [Fact]
+    public async Task MigrateWithBackup_Repairs_Legacy_Dotted_Utc_Timestamps()
+    {
+        using var paths = new TempAppPaths();
+        var backupDir = Path.Combine(paths.RootDirectory, "backups");
+        var apptId = Guid.NewGuid();
+        var patientId = Guid.NewGuid();
+
+        await using (var db = CreateContext(paths.DatabasePath))
+        {
+            await db.MigrateWithBackupAsync(paths.DatabasePath, backupDir);
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                INSERT INTO patients (id, patient_code, full_name, is_dob_estimated, sex, phone_e164, preferred_channel, email_opt_in, is_active, created_at, updated_at)
+                VALUES ({patientId}, 'PAT-900001', 'Dot Date', 0, 'MALE', '+919999999999', 'NONE', 0, 1, '2026-12-28T12.04.16Z', '2026-12-28T12.04.16Z');
+                """);
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+                INSERT INTO appointments (id, patient_id, scheduled_start_utc, scheduled_end_utc, status, is_walk_in, version, created_at, updated_at)
+                VALUES ({apptId}, {patientId}, '2026-12-28T12.04.16Z', '2026-12-28T12.19.16Z', 'SCHEDULED', 0, 1, '2026-12-28T12.04.16Z', '2026-12-28T12.04.16Z');
+                """);
+        }
+
+        await using (var reopened = CreateContext(paths.DatabasePath))
+        {
+            await reopened.MigrateWithBackupAsync(paths.DatabasePath, backupDir);
+            var patient = await reopened.Patients.AsNoTracking().SingleAsync(p => p.Id == patientId);
+            var appt = await reopened.Appointments.AsNoTracking().SingleAsync(a => a.Id == apptId);
+            Assert.Equal("2026-12-28T12:04:16Z", patient.CreatedAt);
+            Assert.Equal("2026-12-28T12:04:16Z", patient.UpdatedAt);
+            Assert.Equal("2026-12-28T12:04:16Z", appt.ScheduledStartUtc);
+            Assert.Equal("2026-12-28T12:19:16Z", appt.ScheduledEndUtc);
+        }
+    }
 }

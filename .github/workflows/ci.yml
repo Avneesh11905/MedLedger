@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: [windows-latest, windows-2022, macos-latest]
     runs-on: ${{ matrix.os }}
 
     steps:
@@ -37,3 +37,16 @@ jobs:
 
       - name: Run tests
         run: dotnet test tests/MedLedger.Tests/MedLedger.Tests.csproj --no-build --configuration Release --verbosity normal
+
+      # Catch locale bugs (e.g., Windows 10 "." time/date separators writing 2026-12-28T12.04.16Z)
+      - name: Run tests under dot-separator locale (fi-FI)
+        if: matrix.os == 'windows-2022'
+        shell: pwsh
+        run: |
+          $prev = (Get-Culture).Name
+          try {
+            Set-Culture fi-FI
+            dotnet test tests/MedLedger.Tests/MedLedger.Tests.csproj --no-build --configuration Release --verbosity normal
+          } finally {
+            Set-Culture $prev
+          }

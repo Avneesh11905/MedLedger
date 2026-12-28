@@ -451,6 +451,7 @@ public sealed class MedLedgerDbContext(DbContextOptions<MedLedgerDbContext> opti
         }
 
         await InitializeSqlitePragmasAsync(ct);
+        await RepairLocalizedUtcTimestampsAsync(ct);
         await BackfillSuppliersFromTransactionsAsync(ct);
         await BackfillTreatmentsFromJsonAsync(ct);
     }
@@ -673,6 +674,59 @@ public sealed class MedLedgerDbContext(DbContextOptions<MedLedgerDbContext> opti
     {
         if (!await ColumnExistsAsync("consultations", "treatments_json", ct))
             await Database.ExecuteSqlRawAsync("ALTER TABLE consultations ADD COLUMN treatments_json TEXT;", ct);
+    }
+
+    private async Task RepairLocalizedUtcTimestampsAsync(CancellationToken ct)
+    {
+        // Older builds formatted ISO UTC strings with CurrentCulture, so locales with "." as
+        // time separator wrote values like "2026-12-28T12.04.16Z". Normalize them back to ":".
+        // Update appointment start/end atomically so CHECK (scheduled_end_utc > scheduled_start_utc)
+        // never fails mid-repair (ASCII ':' > '.').
+        await Database.ExecuteSqlRawAsync(
+            """
+            UPDATE "appointments"
+            SET "scheduled_start_utc" = CASE WHEN "scheduled_start_utc" LIKE '____-__-__T__.__.__Z' THEN substr("scheduled_start_utc", 1, 13) || ':' || substr("scheduled_start_utc", 15, 2) || ':' || substr("scheduled_start_utc", 18) ELSE "scheduled_start_utc" END,
+                "scheduled_end_utc"   = CASE WHEN "scheduled_end_utc"   LIKE '____-__-__T__.__.__Z' THEN substr("scheduled_end_utc", 1, 13)   || ':' || substr("scheduled_end_utc", 15, 2)   || ':' || substr("scheduled_end_utc", 18)   ELSE "scheduled_end_utc" END
+            WHERE "scheduled_start_utc" LIKE '____-__-__T__.__.__Z' OR "scheduled_end_utc" LIKE '____-__-__T__.__.__Z';
+            """, ct);
+
+        (string Table, string Column)[] columns =
+        [
+            ("clinic_settings", "updated_at"),
+            ("patients", "email_consent_at"),
+            ("patients", "whatsapp_consent_at"),
+            ("patients", "created_at"),
+            ("patients", "updated_at"),
+            ("appointments", "created_at"),
+            ("appointments", "updated_at"),
+            ("consultations", "paid_at"),
+            ("consultations", "finalized_at"),
+            ("consultations", "created_at"),
+            ("consultations", "updated_at"),
+            ("consultation_addendums", "created_at"),
+            ("prescription_items", "created_at"),
+            ("clinical_reports", "generated_at"),
+            ("medicines", "created_at"),
+            ("medicines", "updated_at"),
+            ("stock_transactions", "paid_at"),
+            ("stock_transactions", "created_at"),
+            ("suppliers", "created_at"),
+            ("suppliers", "updated_at"),
+            ("notification_outbox", "next_attempt_at"),
+            ("notification_outbox", "sent_at"),
+            ("notification_outbox", "created_at"),
+            ("notification_outbox", "updated_at"),
+            ("treatments", "created_at"),
+            ("treatments", "updated_at"),
+            ("consultation_treatments", "created_at"),
+            ("audit_logs", "created_at")
+        ];
+
+        foreach (var (table, col) in columns)
+        {
+            var sql = $"UPDATE \"{table}\" SET \"{col}\" = substr(\"{col}\", 1, 13) || ':' || substr(\"{col}\", 15, 2) || ':' || substr(\"{col}\", 18) WHERE \"{col}\" LIKE '____-__-__T__.__.__Z';";
+            await Database.ExecuteSqlRawAsync(sql, ct);
+        }
     }
 
     public Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> BeginImmediateAsync(CancellationToken ct = default)
