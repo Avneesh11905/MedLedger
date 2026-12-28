@@ -217,7 +217,9 @@ public class DesktopHelpersAndVmTests
         await vm.AddCustomExternalAsync();
         Assert.True(vm.HasPendingAutoSave);
 
-        await Task.Delay(250);
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (!vm.AutoSaveStatus.StartsWith("Draft saved ", StringComparison.Ordinal) && DateTime.UtcNow < deadline)
+            await Task.Delay(25);
         Assert.False(vm.HasPendingAutoSave);
         Assert.StartsWith("Draft saved ", vm.AutoSaveStatus);
         Assert.Equal("PAID", vm.PaymentStatus);
