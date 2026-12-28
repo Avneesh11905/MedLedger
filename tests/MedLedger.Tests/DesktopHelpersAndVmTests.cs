@@ -198,7 +198,7 @@ public class DesktopHelpersAndVmTests
             patient.Id, DateTimeOffset.UtcNow, 15, "Cough", null, true, false))).Value!;
         await fx.Appointments.UpdateStatusAsync(appt.Id, "CHECKED_IN");
 
-        var vm = new ConsultationViewModel(fx.Consultations, fx.Inventory, fx.Reports, fx.Patients, new NoOpFileDialogService(), fx.Settings)
+        var vm = new ConsultationViewModel(fx.Consultations, fx.Inventory, fx.Reports, fx.Patients, new NoOpFileDialogService(), fx.Settings, fx.Treatments)
         {
             AutoSaveDebounce = TimeSpan.FromMilliseconds(50)
         };
@@ -250,7 +250,7 @@ public class DesktopHelpersAndVmTests
             patient.Id, DateTimeOffset.UtcNow, 15, "Fever", null, true, false))).Value!;
         await fx.Appointments.UpdateStatusAsync(appt.Id, "CHECKED_IN");
 
-        var vm = new ConsultationViewModel(fx.Consultations, fx.Inventory, fx.Reports, fx.Patients, new NoOpFileDialogService(), fx.Settings)
+        var vm = new ConsultationViewModel(fx.Consultations, fx.Inventory, fx.Reports, fx.Patients, new NoOpFileDialogService(), fx.Settings, fx.Treatments)
         {
             AutoSaveDebounce = TimeSpan.FromSeconds(10)
         };
@@ -267,5 +267,59 @@ public class DesktopHelpersAndVmTests
         var reloaded = (await fx.Consultations.GetByIdAsync(vm.ConsultationId!.Value)).Value!;
         Assert.Equal("FINALIZED", reloaded.Status);
         Assert.Equal("Migraine", reloaded.DiagnosisSummary);
+    }
+
+    [Fact]
+    public async Task ConsultationViewModel_WaiveAndUnwaive_Medicines_RestoresPrice()
+    {
+        using var fx = new TestFixture();
+        var patient = (await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "Waive VM Patient", "1990-01-01", false, "MALE", null, "+919900445577",
+            null, null, null, null, null, null, null, null, "NONE", false))).Value!.Patient;
+        var med = (await fx.Inventory.CreateAsync(new MedicineUpsertCommand(
+            "MED-WV-VM", "Crocine", null, null, null, null, 2m, 4.70m, "TABLET", null, null, 10m, 2m))).Value!;
+        await fx.Inventory.RestockAsync(med.Id, new RestockCommand(10m, "TABLET", "B1", null, null));
+        var appt = (await fx.Appointments.BookAsync(new BookAppointmentCommand(
+            patient.Id, DateTimeOffset.UtcNow, 15, "Fever", null, true, false))).Value!;
+        await fx.Appointments.UpdateStatusAsync(appt.Id, "CHECKED_IN");
+
+        var vm = new ConsultationViewModel(fx.Consultations, fx.Inventory, fx.Reports, fx.Patients, new NoOpFileDialogService(), fx.Settings, fx.Treatments)
+        {
+            AutoSaveDebounce = TimeSpan.FromMilliseconds(20)
+        };
+
+        await vm.OpenAppointmentAsync(appt.Id);
+        vm.SelectedCatalogMedicine = vm.CatalogMedicines.Single(m => m.Id == med.Id);
+        await vm.AddFromCatalogAsync();
+        vm.Items[0].QuantityPrescribed = 5m;
+        vm.Items[0].QuantityDispensed = 5m;
+
+        // Draft auto-mode: waiving keeps MedicineCharge at 0 and unwaiving stays in auto-mode showing 23.50.
+        Assert.Equal(23.50m, vm.EffectiveMedicineCharge);
+        vm.WaiveMedicineCharge = true;
+        Assert.Equal(0m, vm.EffectiveMedicineCharge);
+        vm.WaiveMedicineCharge = false;
+        Assert.Equal(0m, vm.MedicineCharge);
+        Assert.Equal(23.50m, vm.EffectiveMedicineCharge);
+
+        // Finalize with auto-charge (23.50), then waive and unwaive live -> restores 23.50.
+        await vm.FinalizeAsync();
+        Assert.Equal(23.50m, vm.MedicineCharge);
+        vm.WaiveMedicineCharge = true;
+        Assert.Equal(0m, vm.MedicineCharge);
+        Assert.Equal(0m, vm.EffectiveMedicineCharge);
+        vm.WaiveMedicineCharge = false;
+        Assert.Equal(23.50m, vm.MedicineCharge);
+        Assert.Equal(23.50m, vm.EffectiveMedicineCharge);
+
+        // Reopen a finalized consultation that was saved as waived (0.00), then unwaive -> restores from Rx estimate.
+        vm.WaiveMedicineCharge = true;
+        await vm.FlushPendingDraftAsync();
+        await vm.OpenAppointmentAsync(appt.Id);
+        Assert.True(vm.WaiveMedicineCharge);
+        Assert.Equal(0m, vm.MedicineCharge);
+        vm.WaiveMedicineCharge = false;
+        Assert.Equal(23.50m, vm.MedicineCharge);
+        Assert.Equal(23.50m, vm.EffectiveMedicineCharge);
     }
 }

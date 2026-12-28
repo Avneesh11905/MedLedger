@@ -78,7 +78,7 @@
     <LayoutTransformControl.LayoutTransform>
       <ScaleTransform ScaleX="{Binding ZoomScale}" ScaleY="{Binding ZoomScale}"/>
     </LayoutTransformControl.LayoutTransform>
-  <Grid x:Name="RootGrid" ColumnDefinitions="230,*">
+  <Grid ColumnDefinitions="230,*">
     <!-- Sidebar (extends cleanly to top edge) -->
     <Border Grid.Column="0" Background="#0F172A" Padding="14,14,14,18">
       <DockPanel>
@@ -202,6 +202,11 @@
     <controls:SetupWizardDialog Grid.Column="0" Grid.ColumnSpan="2"
                                 DataContext="{Binding SetupWizard}"
                                 ZIndex="190"/>
+
+    <!-- Book / Reschedule Appointment Modal -->
+    <controls:BookAppointmentDialog Grid.Column="0" Grid.ColumnSpan="2"
+                                    DataContext="{Binding BookAppointmentDialog}"
+                                    ZIndex="182"/>
 
     <!-- Quick Walk-In Modal -->
     <controls:WalkInDialog Grid.Column="0" Grid.ColumnSpan="2"

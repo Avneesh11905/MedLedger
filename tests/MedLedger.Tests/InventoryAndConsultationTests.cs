@@ -397,4 +397,37 @@ public class InventoryAndConsultationTests
         Assert.Single(recovered.Value!.PrescriptionItems);
         Assert.Equal(5000, recovered.Value.PrescriptionItems.Single().QuantityDispensedMilli);
     }
+
+    [Fact]
+    public async Task Finalize_Waived_MedicineAndTreatment_KeepsItems_And_ZeroCharge()
+    {
+        using var fx = new TestFixture();
+        var p = (await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "Waive Test", null, false, "FEMALE", null, "+919800001299",
+            null, null, null, null, null, null, null, null, "NONE", false))).Value!.Patient;
+        var med = (await fx.Inventory.CreateAsync(new MedicineUpsertCommand(
+            "MED-WAIVE1", "Paracetamol", null, null, null, null, 2m, 10m, "TABLET", null, null, 10m, 2m))).Value!;
+        await fx.Inventory.RestockAsync(med.Id, new RestockCommand(10m, "TABLET", "B1", null, null));
+        var treatment = (await fx.Treatments.CreateAsync(new TreatmentUpsertCommand("Dressing", 300m))).Value!;
+        var appt = (await fx.Appointments.BookAsync(new BookAppointmentCommand(p.Id, DateTimeOffset.UtcNow, 15, "Cut", null, true, false))).Value!;
+        await fx.Appointments.UpdateStatusAsync(appt.Id, "CHECKED_IN");
+        var draft = (await fx.Consultations.GetOrCreateDraftAsync(appt.Id)).Value!;
+
+        // Explicit 0m waives medicines (vs null which auto-calculates 5 * 10 = 50), and 0m treatment fee keeps treatment on visit.
+        var fin = await fx.Consultations.FinalizeAsync(draft.Id, new SaveConsultationCommand(
+            null, "Cut", "Minor laceration", null, null,
+            200m, 0m, 0m, "PAID", "CASH",
+            [new PrescriptionItemDraft(null, med.Id, med.GenericName, "TABLET", "IN_CLINIC", "1 tab", "1-0-1", "Oral", "3 days", null, 6m, 5m)],
+            Treatments: [new ConsultationTreatmentDraft(treatment.Id, treatment.Name, 0m)]));
+        Assert.True(fin.IsSuccess);
+        Assert.Equal(200_00L, fin.Value!.Consultation.ConsultationFeeMinor);
+        Assert.Equal(0L, fin.Value.Consultation.MedicineChargeMinor);
+        Assert.Single(fin.Value.Consultation.Treatments);
+        Assert.Equal(0L, fin.Value.Consultation.Treatments.Single().FeeSnapshotMinor);
+        Assert.Single(fin.Value.StockDeltas);
+        Assert.Equal(5m, fin.Value.StockDeltas[0].NewBalance);
+
+        var inv = await fx.Reports.GenerateInvoicePdfAsync(draft.Id, "A4");
+        Assert.True(inv.IsSuccess);
+    }
 }

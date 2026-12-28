@@ -51,7 +51,6 @@ public partial class AnalyticsViewModel : ViewModelBase
 
     public ObservableCollection<string> Insights { get; } = [];
     public ObservableCollection<StockTierRow> StockRows { get; } = [];
-    public ObservableCollection<StatusCount> AppointmentStatuses { get; } = [];
     public ObservableCollection<BarItemVm> TopDiagnoses { get; } = [];
     public ObservableCollection<BarItemVm> PeakDays { get; } = [];
 
@@ -121,9 +120,6 @@ public partial class AnalyticsViewModel : ViewModelBase
             NewPatients = pts.NewPatients;
             ReturningPatients = pts.ReturningPatients;
             CancelNoShowRate = pts.CancelNoShowRatePct.HasValue ? $"{pts.CancelNoShowRatePct:0.0}%" : "—";
-
-            AppointmentStatuses.Clear();
-            foreach (var s in pts.AppointmentStatuses) AppointmentStatuses.Add(s);
 
             TopDiagnoses.Clear();
             var maxDx = pts.TopDiagnoses.Count > 0 ? pts.TopDiagnoses.Max(x => x.Count) : 1;

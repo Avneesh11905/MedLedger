@@ -50,6 +50,7 @@ public static class DependencyInjection
         services.AddTransient<IAppointmentService, AppointmentService>();
         services.AddTransient<IInventoryService, InventoryService>();
         services.AddTransient<ISupplierService, SupplierService>();
+        services.AddTransient<ITreatmentService, TreatmentService>();
         services.AddTransient<IConsultationService, ConsultationService>();
         services.AddTransient<IReportPdfService, ReportPdfService>();
         services.AddTransient<IAnalyticsService, AnalyticsService>();

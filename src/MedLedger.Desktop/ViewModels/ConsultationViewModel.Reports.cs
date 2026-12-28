@@ -70,6 +70,22 @@ public partial class ConsultationViewModel
     }
 
     [RelayCommand]
+    public async Task DeleteReportAsync(ClinicalReport report)
+    {
+        var ok = await ConfirmAsync(
+            "Delete Saved Report?",
+            $"Delete '{report.ReportCode}' ({report.PaperSize}) from saved report history and remove its PDF file from disk?",
+            confirmLabel: "Delete",
+            cancelLabel: "Keep");
+        if (!ok) return;
+
+        var res = await _reports.DeleteReportAsync(report.Id);
+        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
+        Reports.Remove(report);
+        SetInfo($"Deleted report {report.ReportCode}.");
+    }
+
+    [RelayCommand]
     public async Task PreviewReportAsync()
     {
         if (!ConsultationId.HasValue || !IsFinalized || PreviewRequested is null) return;
@@ -144,7 +160,7 @@ public partial class ConsultationViewModel
 
         Reports.Clear();
         foreach (var r in await _reports.GetByConsultationAsync(ConsultationId.Value)) Reports.Add(r);
-        SetInfo($"Created report {res.Value.ReportCode} ({SelectedPaperSize}).");
+        SetInfo($"Opened report {res.Value.ReportCode} ({SelectedPaperSize}).");
     }
 
     [RelayCommand]

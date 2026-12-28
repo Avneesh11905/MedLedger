@@ -35,6 +35,8 @@ public partial class PrescriptionLineVm : ObservableObject
     [ObservableProperty] private string _instructions = "After meal";
     [ObservableProperty] private decimal _quantityPrescribed = 1;
     [ObservableProperty] private decimal _quantityDispensed = 1;
+    [ObservableProperty] private decimal _unitPrice;
+    [ObservableProperty] private string _currencySymbol = "₹";
     [ObservableProperty] private bool _stockDeducted;
     [ObservableProperty] private bool _stockReturned;
     [ObservableProperty] private bool _hasReturnReversal;
@@ -42,7 +44,6 @@ public partial class PrescriptionLineVm : ObservableObject
 
     public bool CanReturnStock => StockDeducted && !HasReturnReversal;
     public bool IsInClinic => DispensingSource == "IN_CLINIC";
-    public bool IsExternal => !IsInClinic;
     public string SourceShortLabel => IsInClinic ? "In Clinic" : "Pharmacy";
     public string SourceBadgeBg => IsInClinic ? "#F0FDFA" : "#EFF6FF";
     public string SourceBadgeFg => IsInClinic ? "#0F766E" : "#1D4ED8";
@@ -53,6 +54,13 @@ public partial class PrescriptionLineVm : ObservableObject
     }.Where(s => !string.IsNullOrWhiteSpace(s)));
     public string TotalQtyText => $"{QuantityPrescribed:0.##}";
     public string GivenNowText => IsInClinic ? $"{QuantityDispensed:0.##}" : "—";
+    public bool HasUnitPrice => IsInClinic && UnitPrice > 0m;
+    public long LineTotalMinor => IsInClinic && QuantityDispensed > 0m && UnitPrice > 0m
+        ? ScaledMath.ComputeLineChargeMinor(ScaledMath.ToMilliUnits(QuantityDispensed), ScaledMath.ToMinorUnits(UnitPrice))
+        : 0L;
+    public decimal LineTotal => ScaledMath.FromMinorUnits(LineTotalMinor);
+    public string LineTotalText => LineTotalMinor > 0L ? $"{CurrencySymbol}{LineTotal:N2}" : "—";
+    public string UnitPriceText => HasUnitPrice ? $"{CurrencySymbol}{UnitPrice:N2} / {Unit.ToLowerInvariant()}" : "";
 
     partial void OnStockDeductedChanged(bool value) => OnPropertyChanged(nameof(CanReturnStock));
     partial void OnHasReturnReversalChanged(bool value) => OnPropertyChanged(nameof(CanReturnStock));
@@ -65,10 +73,17 @@ public partial class PrescriptionLineVm : ObservableObject
     partial void OnFrequencyChanged(string value) => RecalculateEstimatedQuantity();
     partial void OnDurationChanged(string value) => RecalculateEstimatedQuantity();
     partial void OnQuantityPrescribedChanged(decimal value) => OnPropertyChanged(nameof(TotalQtyText));
-    partial void OnQuantityDispensedChanged(decimal value) => OnPropertyChanged(nameof(GivenNowText));
+    partial void OnQuantityDispensedChanged(decimal value)
+    {
+        OnPropertyChanged(nameof(GivenNowText));
+        NotifyPricingChanged();
+    }
+    partial void OnUnitPriceChanged(decimal value) => NotifyPricingChanged();
+    partial void OnCurrencySymbolChanged(string value) => NotifyPricingChanged();
     partial void OnUnitChanged(string value)
     {
         OnPropertyChanged(nameof(DoseWatermark));
+        NotifyPricingChanged();
         RecalculateEstimatedQuantity();
     }
 
@@ -89,6 +104,8 @@ public partial class PrescriptionLineVm : ObservableObject
             Instructions = Instructions,
             QuantityPrescribed = QuantityPrescribed,
             QuantityDispensed = QuantityDispensed,
+            UnitPrice = UnitPrice,
+            CurrencySymbol = CurrencySymbol,
             StockDeducted = StockDeducted,
             StockReturned = StockReturned,
             HasReturnReversal = HasReturnReversal,
@@ -109,6 +126,8 @@ public partial class PrescriptionLineVm : ObservableObject
         Instructions = src.Instructions;
         QuantityPrescribed = src.QuantityPrescribed;
         QuantityDispensed = src.IsInClinic ? src.QuantityDispensed : 0m;
+        UnitPrice = src.UnitPrice;
+        CurrencySymbol = src.CurrencySymbol;
         SuppressAutoQty = false;
     }
 
@@ -198,8 +217,7 @@ public partial class PrescriptionLineVm : ObservableObject
         new("EXTERNAL_PHARMACY", "Buy at Pharmacy")
     ];
 
-    public ChoiceOption[] AvailableSources => SourceChoices;
-    public string[] FrequencyOptions { get; } =
+    private static readonly string[] SharedFrequencyOptions =
     [
         "Once only (STAT)",
         "Once a day (1-0-0)",
@@ -209,7 +227,7 @@ public partial class PrescriptionLineVm : ObservableObject
         "Night only (0-0-1)",
         "As needed (SOS)"
     ];
-    public string[] RouteOptions { get; } =
+    private static readonly string[] SharedRouteOptions =
     [
         "Oral (by mouth)",
         "Apply on skin",
@@ -217,10 +235,15 @@ public partial class PrescriptionLineVm : ObservableObject
         "Inhaler",
         "Injection (IM/IV)"
     ];
-    public string[] DurationOptions { get; } =
+    private static readonly string[] SharedDurationOptions =
     [
         "Once only", "1 day", "3 days", "5 days", "7 days", "10 days", "14 days", "1 month", "Ongoing"
     ];
+
+    public ChoiceOption[] AvailableSources => SourceChoices;
+    public string[] FrequencyOptions => SharedFrequencyOptions;
+    public string[] RouteOptions => SharedRouteOptions;
+    public string[] DurationOptions => SharedDurationOptions;
 
     public PrescriptionLineVm()
     {
@@ -235,12 +258,7 @@ public partial class PrescriptionLineVm : ObservableObject
             QuantityDispensed = 0;
         else if (QuantityDispensed == 0)
             QuantityDispensed = QuantityPrescribed;
-        OnPropertyChanged(nameof(IsInClinic));
-        OnPropertyChanged(nameof(IsExternal));
-        OnPropertyChanged(nameof(SourceShortLabel));
-        OnPropertyChanged(nameof(SourceBadgeBg));
-        OnPropertyChanged(nameof(SourceBadgeFg));
-        OnPropertyChanged(nameof(GivenNowText));
+        NotifySourceChanged();
     }
 
     partial void OnDispensingSourceChanged(string value)
@@ -248,12 +266,26 @@ public partial class PrescriptionLineVm : ObservableObject
         var match = SourceChoices.FirstOrDefault(x => x.Value == value) ?? SourceChoices[0];
         if (_selectedSource?.Value != match.Value)
             SelectedSource = match;
+        NotifySourceChanged();
+    }
+
+    private void NotifySourceChanged()
+    {
         OnPropertyChanged(nameof(IsInClinic));
-        OnPropertyChanged(nameof(IsExternal));
         OnPropertyChanged(nameof(SourceShortLabel));
         OnPropertyChanged(nameof(SourceBadgeBg));
         OnPropertyChanged(nameof(SourceBadgeFg));
         OnPropertyChanged(nameof(GivenNowText));
+        NotifyPricingChanged();
+    }
+
+    private void NotifyPricingChanged()
+    {
+        OnPropertyChanged(nameof(HasUnitPrice));
+        OnPropertyChanged(nameof(LineTotalMinor));
+        OnPropertyChanged(nameof(LineTotal));
+        OnPropertyChanged(nameof(LineTotalText));
+        OnPropertyChanged(nameof(UnitPriceText));
     }
 }
 

@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MedLedger.Desktop.ViewModels"
+             xmlns:controls="using:MedLedger.Desktop.Controls"
              x:Class="MedLedger.Desktop.Controls.WalkInDialog"
              x:DataType="vm:WalkInDialogViewModel"
              IsVisible="{Binding IsOpen}">
@@ -92,15 +93,11 @@
         <StackPanel IsVisible="{Binding IsExistingPatient}" Spacing="10">
           <StackPanel>
             <TextBlock Classes="label" Text="Patient *"/>
-            <AutoCompleteBox x:Name="WalkInPatientPicker"
-                             ItemsSource="{Binding PatientOptions}"
-                             SelectedItem="{Binding SelectedPatient}"
-                             Text="{Binding PatientSearchText, Mode=TwoWay}"
-                             FilterMode="Contains"
-                             MinimumPrefixLength="0"
-                             MaxDropDownHeight="220"
-                             Watermark="Search name, code, or phone..."
-                             GotFocus="OnPatientPickerGotFocus"/>
+            <controls:SearchableComboBox ItemsSource="{Binding PatientOptions}"
+                                         SelectedItem="{Binding SelectedPatient}"
+                                         Text="{Binding PatientSearchText, Mode=TwoWay}"
+                                         Watermark="Select patient..."
+                                         SearchWatermark="Search name, code, or phone..."/>
           </StackPanel>
           <StackPanel>
             <TextBlock Classes="label" Text="Reason for Visit"/>

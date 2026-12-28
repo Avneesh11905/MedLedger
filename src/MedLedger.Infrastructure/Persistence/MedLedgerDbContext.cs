@@ -1,4 +1,6 @@
+using System.Text.Json;
 using MedLedger.Core.Entities;
+using MedLedger.SharedKernel;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,6 +15,8 @@ public sealed class MedLedgerDbContext(DbContextOptions<MedLedgerDbContext> opti
     public DbSet<Consultation> Consultations => Set<Consultation>();
     public DbSet<ConsultationAddendum> ConsultationAddendums => Set<ConsultationAddendum>();
     public DbSet<PrescriptionItem> PrescriptionItems => Set<PrescriptionItem>();
+    public DbSet<Treatment> Treatments => Set<Treatment>();
+    public DbSet<ConsultationTreatment> ConsultationTreatments => Set<ConsultationTreatment>();
     public DbSet<ClinicalReport> ClinicalReports => Set<ClinicalReport>();
     public DbSet<Medicine> Medicines => Set<Medicine>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
@@ -340,6 +344,37 @@ public sealed class MedLedgerDbContext(DbContextOptions<MedLedgerDbContext> opti
             e.HasOne(x => x.Appointment).WithMany(a => a.Notifications).HasForeignKey(x => x.AppointmentId).OnDelete(DeleteBehavior.SetNull);
         });
 
+        b.Entity<Treatment>(e =>
+        {
+            e.ToTable("treatments", t =>
+                t.HasCheckConstraint("chk_treatment_fee_nonneg", "fee >= 0"));
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.Name).HasColumnName("name").IsRequired();
+            e.HasIndex(x => x.Name).IsUnique().HasDatabaseName("ux_treatments_name");
+            e.Property(x => x.FeeMinor).HasColumnName("fee");
+            e.Property(x => x.IsActive).HasColumnName("is_active").HasDefaultValue(true);
+            e.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
+            e.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
+        });
+
+        b.Entity<ConsultationTreatment>(e =>
+        {
+            e.ToTable("consultation_treatments", t =>
+                t.HasCheckConstraint("chk_ct_fee_nonneg", "fee_snapshot >= 0"));
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.ConsultationId).HasColumnName("consultation_id");
+            e.Property(x => x.TreatmentId).HasColumnName("treatment_id");
+            e.Property(x => x.NameSnapshot).HasColumnName("name_snapshot").IsRequired();
+            e.Property(x => x.FeeSnapshotMinor).HasColumnName("fee_snapshot");
+            e.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
+            e.HasIndex(x => x.ConsultationId).HasDatabaseName("ix_consultation_treatments_consultation");
+            e.HasIndex(x => x.TreatmentId).HasDatabaseName("ix_consultation_treatments_treatment");
+            e.HasOne(x => x.Consultation).WithMany(c => c.Treatments).HasForeignKey(x => x.ConsultationId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Treatment).WithMany(t => t.ConsultationTreatments).HasForeignKey(x => x.TreatmentId).OnDelete(DeleteBehavior.SetNull);
+        });
+
         b.Entity<AuditLog>(e =>
         {
             e.ToTable("audit_logs", t =>
@@ -360,6 +395,7 @@ public sealed class MedLedgerDbContext(DbContextOptions<MedLedgerDbContext> opti
     private const string InitialMigrationId = "20261227180323_InitialCreate";
     private const string StockPurchasePaymentsMigrationId = "20261227214752_AddStockPurchasePayments";
     private const string SuppliersTableMigrationId = "20261227224044_AddSuppliersTable";
+    private const string TreatmentsTablesMigrationId = "20261228004952_AddTreatmentsTables";
     private const string EfProductVersion = "10.0.16";
     private const int MaxPreMigrationBackups = 5;
 
@@ -396,6 +432,12 @@ public sealed class MedLedgerDbContext(DbContextOptions<MedLedgerDbContext> opti
                         $"INSERT OR IGNORE INTO \"__EFMigrationsHistory\" (\"MigrationId\", \"ProductVersion\") VALUES ({SuppliersTableMigrationId}, {EfProductVersion});",
                         ct);
                 }
+                if (await TableExistsAsync("treatments", ct) && await TableExistsAsync("consultation_treatments", ct))
+                {
+                    await Database.ExecuteSqlInterpolatedAsync(
+                        $"INSERT OR IGNORE INTO \"__EFMigrationsHistory\" (\"MigrationId\", \"ProductVersion\") VALUES ({TreatmentsTablesMigrationId}, {EfProductVersion});",
+                        ct);
+                }
             }
         }
 
@@ -410,6 +452,92 @@ public sealed class MedLedgerDbContext(DbContextOptions<MedLedgerDbContext> opti
 
         await InitializeSqlitePragmasAsync(ct);
         await BackfillSuppliersFromTransactionsAsync(ct);
+        await BackfillTreatmentsFromJsonAsync(ct);
+    }
+
+    private sealed record LegacyTreatmentJson(string Name, decimal Fee);
+
+    private async Task BackfillTreatmentsFromJsonAsync(CancellationToken ct)
+    {
+        var now = UtcTime.NowUtc();
+        var existingTreatments = await Treatments.ToListAsync(ct);
+        var byName = existingTreatments.ToDictionary(t => t.Name.Trim().ToLowerInvariant(), t => t);
+        var changed = false;
+
+        // 1) Backfill catalog treatments from legacy clinic_settings.treatments_catalog_json
+        if (existingTreatments.Count == 0)
+        {
+            var rawCatalog = await ClinicSettings.AsNoTracking()
+                .Where(s => s.Key == SettingsKeys.TreatmentsCatalogJson)
+                .Select(s => s.ValueText)
+                .FirstOrDefaultAsync(ct);
+            if (!string.IsNullOrWhiteSpace(rawCatalog))
+            {
+                try
+                {
+                    var items = JsonSerializer.Deserialize<List<LegacyTreatmentJson>>(rawCatalog);
+                    if (items is { Count: > 0 })
+                    {
+                        foreach (var item in items)
+                        {
+                            var name = item.Name?.Trim() ?? "";
+                            if (name.Length == 0) continue;
+                            var key = name.ToLowerInvariant();
+                            if (byName.ContainsKey(key)) continue;
+                            var t = new Treatment
+                            {
+                                Id = Guid.NewGuid(),
+                                Name = name,
+                                FeeMinor = ScaledMath.ToMinorUnits(Math.Max(0m, Math.Round(item.Fee, 2))),
+                                IsActive = true,
+                                CreatedAt = now,
+                                UpdatedAt = now
+                            };
+                            Treatments.Add(t);
+                            byName[key] = t;
+                            changed = true;
+                        }
+                    }
+                }
+                catch (JsonException) { }
+            }
+        }
+
+        // 2) Backfill consultation_treatments from legacy consultations.treatments_json
+        var legacyConsults = await Consultations
+            .Include(c => c.Treatments)
+            .Where(c => c.TreatmentsJson != null && c.TreatmentsJson != "")
+            .ToListAsync(ct);
+
+        foreach (var c in legacyConsults)
+        {
+            if (c.Treatments.Count > 0) continue;
+            try
+            {
+                var items = JsonSerializer.Deserialize<List<LegacyTreatmentJson>>(c.TreatmentsJson!);
+                if (items is not { Count: > 0 }) continue;
+                foreach (var item in items)
+                {
+                    var name = item.Name?.Trim() ?? "";
+                    if (name.Length == 0) continue;
+                    byName.TryGetValue(name.ToLowerInvariant(), out var catalogMatch);
+                    ConsultationTreatments.Add(new ConsultationTreatment
+                    {
+                        Id = Guid.NewGuid(),
+                        ConsultationId = c.Id,
+                        TreatmentId = catalogMatch?.Id,
+                        NameSnapshot = name,
+                        FeeSnapshotMinor = ScaledMath.ToMinorUnits(Math.Max(0m, Math.Round(item.Fee, 2))),
+                        CreatedAt = c.CreatedAt
+                    });
+                    changed = true;
+                }
+            }
+            catch (JsonException) { }
+        }
+
+        if (changed)
+            await SaveChangesAsync(ct);
     }
 
     private async Task BackfillSuppliersFromTransactionsAsync(CancellationToken ct)
@@ -421,7 +549,7 @@ public sealed class MedLedgerDbContext(DbContextOptions<MedLedgerDbContext> opti
 
         var existing = await Suppliers.ToListAsync(ct);
         var byName = existing.ToDictionary(s => s.Name.Trim().ToLowerInvariant(), s => s);
-        var now = DateTimeOffset.UtcNow.ToString("O");
+        var now = UtcTime.NowUtc();
 
         foreach (var tx in orphans)
         {
@@ -460,14 +588,25 @@ public sealed class MedLedgerDbContext(DbContextOptions<MedLedgerDbContext> opti
         await EnsureTreatmentsColumnAsync(ct);
     }
 
-    private async Task<bool> TableExistsAsync(string tableName, CancellationToken ct)
+    private async Task<T> WithConnectionAsync<T>(Func<System.Data.Common.DbConnection, Task<T>> action, CancellationToken ct)
     {
         var conn = Database.GetDbConnection();
         var openedHere = conn.State != System.Data.ConnectionState.Open;
         if (openedHere)
             await conn.OpenAsync(ct);
-
         try
+        {
+            return await action(conn);
+        }
+        finally
+        {
+            if (openedHere)
+                await conn.CloseAsync();
+        }
+    }
+
+    private Task<bool> TableExistsAsync(string tableName, CancellationToken ct)
+        => WithConnectionAsync(async conn =>
         {
             await using var cmd = conn.CreateCommand();
             cmd.CommandText = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = $name LIMIT 1;";
@@ -476,42 +615,18 @@ public sealed class MedLedgerDbContext(DbContextOptions<MedLedgerDbContext> opti
             param.Value = tableName;
             cmd.Parameters.Add(param);
             return await cmd.ExecuteScalarAsync(ct) is not null;
-        }
-        finally
-        {
-            if (openedHere)
-                await conn.CloseAsync();
-        }
-    }
+        }, ct);
 
-    private async Task<bool> HistoryHasRowsAsync(CancellationToken ct)
-    {
-        var conn = Database.GetDbConnection();
-        var openedHere = conn.State != System.Data.ConnectionState.Open;
-        if (openedHere)
-            await conn.OpenAsync(ct);
-
-        try
+    private Task<bool> HistoryHasRowsAsync(CancellationToken ct)
+        => WithConnectionAsync(async conn =>
         {
             await using var cmd = conn.CreateCommand();
             cmd.CommandText = "SELECT 1 FROM \"__EFMigrationsHistory\" LIMIT 1;";
             return await cmd.ExecuteScalarAsync(ct) is not null;
-        }
-        finally
-        {
-            if (openedHere)
-                await conn.CloseAsync();
-        }
-    }
+        }, ct);
 
-    private async Task<bool> ColumnExistsAsync(string tableName, string columnName, CancellationToken ct)
-    {
-        var conn = Database.GetDbConnection();
-        var openedHere = conn.State != System.Data.ConnectionState.Open;
-        if (openedHere)
-            await conn.OpenAsync(ct);
-
-        try
+    private Task<bool> ColumnExistsAsync(string tableName, string columnName, CancellationToken ct)
+        => WithConnectionAsync(async conn =>
         {
             await using var cmd = conn.CreateCommand();
             cmd.CommandText = $"PRAGMA table_info(\"{tableName}\");";
@@ -522,12 +637,17 @@ public sealed class MedLedgerDbContext(DbContextOptions<MedLedgerDbContext> opti
                     return true;
             }
             return false;
-        }
-        finally
-        {
-            if (openedHere)
-                await conn.CloseAsync();
-        }
+        }, ct);
+
+    public static async Task CopyOnlineBackupAsync(string sourceDbPath, string destDbPath, CancellationToken ct = default)
+    {
+        await using var src = new SqliteConnection($"Data Source={sourceDbPath};Pooling=False");
+        await using var dst = new SqliteConnection($"Data Source={destDbPath};Pooling=False");
+        await src.OpenAsync(ct);
+        await dst.OpenAsync(ct);
+        src.BackupDatabase(dst);
+        SqliteConnection.ClearPool(dst);
+        SqliteConnection.ClearPool(src);
     }
 
     private static async Task BackupDatabaseFileAsync(string dbPath, string backupDir, string prefix, CancellationToken ct)
@@ -537,16 +657,7 @@ public sealed class MedLedgerDbContext(DbContextOptions<MedLedgerDbContext> opti
 
         Directory.CreateDirectory(backupDir);
         var backupPath = Path.Combine(backupDir, $"{prefix}-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid().ToString("N")[..6]}.db");
-
-        await using (var src = new SqliteConnection($"Data Source={dbPath};Pooling=False"))
-        await using (var dst = new SqliteConnection($"Data Source={backupPath};Pooling=False"))
-        {
-            await src.OpenAsync(ct);
-            await dst.OpenAsync(ct);
-            src.BackupDatabase(dst);
-            SqliteConnection.ClearPool(dst);
-            SqliteConnection.ClearPool(src);
-        }
+        await CopyOnlineBackupAsync(dbPath, backupPath, ct);
 
         // Keep only the most recent pre-migration backups so disk usage stays bounded.
         var oldBackups = Directory.GetFiles(backupDir, $"{prefix}-*.db")
@@ -560,33 +671,7 @@ public sealed class MedLedgerDbContext(DbContextOptions<MedLedgerDbContext> opti
 
     private async Task EnsureTreatmentsColumnAsync(CancellationToken ct)
     {
-        var conn = Database.GetDbConnection();
-        var openedHere = conn.State != System.Data.ConnectionState.Open;
-        if (openedHere)
-            await conn.OpenAsync(ct);
-
-        bool hasColumn = false;
-        try
-        {
-            await using var cmd = conn.CreateCommand();
-            cmd.CommandText = "PRAGMA table_info(consultations);";
-            await using var reader = await cmd.ExecuteReaderAsync(ct);
-            while (await reader.ReadAsync(ct))
-            {
-                if (string.Equals(reader.GetString(1), "treatments_json", StringComparison.OrdinalIgnoreCase))
-                {
-                    hasColumn = true;
-                    break;
-                }
-            }
-        }
-        finally
-        {
-            if (openedHere)
-                await conn.CloseAsync();
-        }
-
-        if (!hasColumn)
+        if (!await ColumnExistsAsync("consultations", "treatments_json", ct))
             await Database.ExecuteSqlRawAsync("ALTER TABLE consultations ADD COLUMN treatments_json TEXT;", ct);
     }
 

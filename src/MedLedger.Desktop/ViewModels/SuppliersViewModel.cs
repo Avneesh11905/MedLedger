@@ -50,7 +50,6 @@ public partial class SuppliersViewModel : ViewModelBase
     [ObservableProperty] private string _gstNumber = "";
     [ObservableProperty] private string _notes = "";
 
-    public bool HasSelectedSupplier => SelectedSupplier != null;
     public bool IsDetailVisible => !IsEditorOpen && SelectedSupplier != null;
     public string EditorTitle => IsEditing ? "Edit Supplier" : "New Supplier";
     public string[] PaymentModes { get; } = DomainConstants.ValidPaymentModes;
@@ -74,7 +73,6 @@ public partial class SuppliersViewModel : ViewModelBase
     partial void OnSelectedSupplierChanged(SupplierRow? value)
     {
         IsEditorOpen = false;
-        OnPropertyChanged(nameof(HasSelectedSupplier));
         OnPropertyChanged(nameof(IsDetailVisible));
         if (value != null) _ = LoadTransactionsAsync(value.Id);
         else Transactions.Clear();

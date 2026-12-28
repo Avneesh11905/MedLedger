@@ -3,6 +3,7 @@
              xmlns:vm="using:MedLedger.Desktop.ViewModels"
              xmlns:ent="using:MedLedger.Core.Entities"
              xmlns:conv="using:MedLedger.Desktop.Converters"
+             xmlns:controls="using:MedLedger.Desktop.Controls"
              x:Class="MedLedger.Desktop.Views.ConsultationView"
              x:DataType="vm:ConsultationViewModel">
   <Grid RowDefinitions="Auto,*" RowSpacing="12">
@@ -90,6 +91,13 @@
                         <Run Text="Follow-up: " FontWeight="SemiBold"/>
                         <Run Text="{Binding FollowUpDate}"/>
                       </TextBlock>
+
+                      <StackPanel IsVisible="{Binding HasTreatments}" Spacing="2" Margin="0,4,0,0">
+                        <TextBlock Text="TREATMENTS" FontSize="10" FontWeight="Bold" Foreground="#0F766E"/>
+                        <Border Background="#F0FDFA" BorderBrush="#CCFBF1" BorderThickness="1" CornerRadius="4" Padding="8,5">
+                          <TextBlock Text="{Binding TreatmentsSummary}" FontSize="12" FontWeight="SemiBold" Foreground="#134E4A" TextWrapping="Wrap"/>
+                        </Border>
+                      </StackPanel>
 
                       <StackPanel Spacing="3" Margin="0,4,0,0">
                         <TextBlock Text="PRESCRIPTIONS" FontSize="10" FontWeight="Bold" Foreground="#0F766E"/>
@@ -280,36 +288,76 @@
           <StackPanel Spacing="14" Margin="0,12,14,28">
             <!-- Prescription -->
             <Border Classes="card">
-              <StackPanel Spacing="12">
-                <StackPanel>
-                  <TextBlock Classes="h2" Text="Medicines"/>
-                  <TextBlock Classes="muted" Text="Choose medicines from clinic stock (auto-updates stock) or write ones to buy outside." TextWrapping="Wrap"/>
-                </StackPanel>
+              <StackPanel Spacing="14">
+                <DockPanel LastChildFill="True">
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
+                              IsVisible="{Binding Items.Count}" Margin="12,0,0,0">
+                    <Border Background="#F1F5F9" BorderBrush="#CBD5E1" BorderThickness="1"
+                            CornerRadius="999" Padding="11,4">
+                      <TextBlock Text="{Binding Items.Count, StringFormat='{}{0} added'}"
+                                 FontSize="11.5" FontWeight="SemiBold" Foreground="#334155"/>
+                    </Border>
+                    <Border Background="#F0FDFA" BorderBrush="#99F6E4" BorderThickness="1"
+                            CornerRadius="999" Padding="12,4" IsVisible="{Binding HasMedicinesTotal}">
+                      <TextBlock Text="{Binding MedicinesEstimatedTotalText, StringFormat='Subtotal: {0}'}"
+                                 FontSize="12" FontWeight="Bold" Foreground="#0F766E"/>
+                    </Border>
+                  </StackPanel>
+                  <StackPanel Spacing="2">
+                    <TextBlock Classes="h2" Text="Medicines"/>
+                    <TextBlock Classes="muted" Text="Add medicines from clinic stock or write ones to buy externally." TextWrapping="Wrap"/>
+                  </StackPanel>
+                </DockPanel>
 
-                <StackPanel Spacing="8" IsVisible="{Binding IsDraft}">
-                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                    <AutoCompleteBox Grid.Column="0"
-                                     x:Name="MedicinePickerBox"
-                                     ItemsSource="{Binding CatalogMedicines}"
-                                     SelectedItem="{Binding SelectedCatalogMedicine}"
-                                     Text="{Binding MedicineSearchText, Mode=TwoWay}"
-                                     FilterMode="Contains"
-                                     MinimumPrefixLength="0"
-                                     MaxDropDownHeight="260"
-                                     Watermark="Search clinic stock..."
-                                     GotFocus="OnMedicinePickerGotFocus"/>
-                    <Button Grid.Column="1" Classes="primary" Content="+ Add from Stock" Command="{Binding AddFromCatalogCommand}"/>
-                  </Grid>
-                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                    <TextBox Grid.Column="0" Watermark="Outside medicine name..." Text="{Binding CustomMedicineName}"/>
-                    <Button Grid.Column="1" Classes="info" Content="+ Add Outside Medicine" Command="{Binding AddCustomExternalCommand}"/>
-                  </Grid>
-                </StackPanel>
+                <!-- Side-by-side Add Pickers -->
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="14" IsVisible="{Binding IsDraft}">
+                  <!-- From Clinic Stock -->
+                  <Border Grid.Column="0" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="14,12">
+                    <StackPanel Spacing="8">
+                      <StackPanel Spacing="1">
+                        <TextBlock Text="FROM CLINIC STOCK" FontSize="10.5" FontWeight="Bold" Foreground="#0F766E"/>
+                        <TextBlock Text="Auto-deducts from inventory on finalize." FontSize="11.5" Foreground="#64748B"/>
+                      </StackPanel>
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <controls:SearchableComboBox Grid.Column="0"
+                                                     ItemsSource="{Binding CatalogMedicines}"
+                                                     SelectedItem="{Binding SelectedCatalogMedicine}"
+                                                     Text="{Binding MedicineSearchText, Mode=TwoWay}"
+                                                     Watermark="Select clinic medicine..."
+                                                     SearchWatermark="Search clinic stock..."/>
+                        <Button Grid.Column="1" Classes="primary" Content="+ Add" Height="34" Padding="16,0"
+                                VerticalContentAlignment="Center" Command="{Binding AddFromCatalogCommand}"/>
+                      </Grid>
+                    </StackPanel>
+                  </Border>
+
+                  <!-- Outside Pharmacy -->
+                  <Border Grid.Column="1" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="14,12">
+                    <StackPanel Spacing="8">
+                      <StackPanel Spacing="1">
+                        <TextBlock Text="OUTSIDE PHARMACY" FontSize="10.5" FontWeight="Bold" Foreground="#1D4ED8"/>
+                        <TextBlock Text="Printed on Rx for the patient to buy externally." FontSize="11.5" Foreground="#64748B"/>
+                      </StackPanel>
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <controls:SearchableComboBox Grid.Column="0"
+                                                     ItemsSource="{Binding ExternalMedicineOptions}"
+                                                     Text="{Binding CustomMedicineName, Mode=TwoWay}"
+                                                     AllowCustomText="True"
+                                                     Watermark="Select or add medicine..."
+                                                     SearchWatermark="Search or type medicine name..."/>
+                        <Button Grid.Column="1" Classes="info" Content="+ Add" Height="34" Padding="16,0"
+                                VerticalContentAlignment="Center" Command="{Binding AddCustomExternalCommand}"/>
+                      </Grid>
+                    </StackPanel>
+                  </Border>
+                </Grid>
+
+                <Separator Background="#E2E8F0" IsVisible="{Binding IsDraft}"/>
 
                 <!-- Scannable Prescription Table -->
                 <Border Background="#F1F5F9" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="12,8"
                         IsVisible="{Binding Items.Count}">
-                  <Grid ColumnDefinitions="1.6*,0.85*,1.1*,1.3*,0.8*,1.2*,0.6*,0.6*,Auto" ColumnSpacing="10">
+                  <Grid ColumnDefinitions="1.45*,0.75*,1.0*,1.2*,0.75*,1.1*,0.5*,0.5*,0.8*,Auto" ColumnSpacing="10">
                     <TextBlock Grid.Column="0" Text="MEDICINE" FontSize="10.5" FontWeight="Bold" Foreground="#475569"/>
                     <TextBlock Grid.Column="1" Text="SOURCE" FontSize="10.5" FontWeight="Bold" Foreground="#475569"/>
                     <TextBlock Grid.Column="2" Text="DOSE / HOW" FontSize="10.5" FontWeight="Bold" Foreground="#475569"/>
@@ -318,7 +366,8 @@
                     <TextBlock Grid.Column="5" Text="INSTRUCTIONS" FontSize="10.5" FontWeight="Bold" Foreground="#475569"/>
                     <TextBlock Grid.Column="6" Text="TOTAL" FontSize="10.5" FontWeight="Bold" Foreground="#475569" HorizontalAlignment="Right"/>
                     <TextBlock Grid.Column="7" Text="GIVEN" FontSize="10.5" FontWeight="Bold" Foreground="#475569" HorizontalAlignment="Right"/>
-                    <TextBlock Grid.Column="8" Text="ACTIONS" FontSize="10.5" FontWeight="Bold" Foreground="#475569" HorizontalAlignment="Right" MinWidth="128"/>
+                    <TextBlock Grid.Column="8" Text="PRICE" FontSize="10.5" FontWeight="Bold" Foreground="#475569" HorizontalAlignment="Right"/>
+                    <TextBlock Grid.Column="9" Text="ACTIONS" FontSize="10.5" FontWeight="Bold" Foreground="#475569" HorizontalAlignment="Right" MinWidth="128"/>
                   </Grid>
                 </Border>
 
@@ -326,7 +375,7 @@
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:PrescriptionLineVm">
                       <Border BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="12,10">
-                        <Grid ColumnDefinitions="1.6*,0.85*,1.1*,1.3*,0.8*,1.2*,0.6*,0.6*,Auto" ColumnSpacing="10">
+                        <Grid ColumnDefinitions="1.45*,0.75*,1.0*,1.2*,0.75*,1.1*,0.5*,0.5*,0.8*,Auto" ColumnSpacing="10">
                           <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1">
                             <TextBlock Text="{Binding MedicineName}" FontSize="13" FontWeight="SemiBold" Foreground="#0F172A" TextWrapping="Wrap"/>
                             <TextBlock Text="{Binding StockBadge}" FontSize="10.5" Foreground="#64748B" TextWrapping="Wrap"/>
@@ -357,7 +406,14 @@
                           <TextBlock Grid.Column="7" Text="{Binding GivenNowText}" FontSize="13" FontWeight="Bold"
                                      Foreground="#0F766E" VerticalAlignment="Center" HorizontalAlignment="Right"/>
 
-                          <StackPanel Grid.Column="8" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" HorizontalAlignment="Right" MinWidth="128">
+                          <StackPanel Grid.Column="8" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="1">
+                            <TextBlock Text="{Binding LineTotalText}" FontSize="13" FontWeight="Bold"
+                                       Foreground="#0F766E" HorizontalAlignment="Right"/>
+                            <TextBlock Text="{Binding UnitPriceText}" FontSize="10" Foreground="#64748B"
+                                       HorizontalAlignment="Right" IsVisible="{Binding HasUnitPrice}"/>
+                          </StackPanel>
+
+                          <StackPanel Grid.Column="9" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" HorizontalAlignment="Right" MinWidth="128">
                             <Button Classes="dark" Content="Edit" Padding="10,4" FontSize="11.5"
                                     IsVisible="{Binding $parent[UserControl].((vm:ConsultationViewModel)DataContext).IsDraft}"
                                     Command="{Binding $parent[UserControl].((vm:ConsultationViewModel)DataContext).EditItemCommand}"
@@ -385,6 +441,20 @@
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
+                <Border Background="#F0FDFA" BorderBrush="#99F6E4" BorderThickness="1" CornerRadius="6"
+                        Padding="12,9" Margin="0,4,0,0" IsVisible="{Binding HasMedicinesTotal}">
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding MedicinesEstimatedTotalText}"
+                               FontSize="14.5" FontWeight="Bold" Foreground="#0F766E"/>
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                      <TextBlock Text="Medicines Total" FontSize="12.5" FontWeight="SemiBold" Foreground="#134E4A"/>
+                      <TextBlock Text="From clinic stock (auto-filled on finalize if Medicine Charge is 0)"
+                                 FontSize="11" Foreground="#0F766E" VerticalAlignment="Center"
+                                 IsVisible="{Binding IsDraft}"/>
+                    </StackPanel>
+                  </DockPanel>
+                </Border>
+
                 <TextBlock IsVisible="{Binding !Items.Count}" Classes="muted" Text="No medicines added yet. Pick from stock or add an outside medicine above."/>
                   </StackPanel>
                 </Border>
@@ -394,42 +464,94 @@
 
       <TabItem Header="Treatments">
         <ScrollViewer VerticalScrollBarVisibility="Auto" AllowAutoHide="False">
-          <StackPanel Spacing="12" Margin="0,12,14,28">
+          <StackPanel Spacing="14" Margin="0,12,14,28">
             <Border Classes="card">
-              <StackPanel Spacing="12">
-                <DockPanel>
-                  <TextBlock DockPanel.Dock="Right" FontSize="14" FontWeight="Bold" Foreground="#0F766E"
-                             VerticalAlignment="Center" IsVisible="{Binding HasSelectedTreatments}"
-                             Text="{Binding TreatmentsTotalText, StringFormat='Subtotal: {0}'}"/>
-                  <StackPanel>
+              <StackPanel Spacing="14">
+                <!-- Header with count & subtotal pills -->
+                <DockPanel LastChildFill="True">
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
+                              IsVisible="{Binding HasSelectedTreatments}" Margin="12,0,0,0">
+                    <Border Background="#F1F5F9" BorderBrush="#CBD5E1" BorderThickness="1"
+                            CornerRadius="999" Padding="11,4">
+                      <TextBlock Text="{Binding SelectedTreatments.Count, StringFormat='{}{0} added'}"
+                                 FontSize="11.5" FontWeight="SemiBold" Foreground="#334155"/>
+                    </Border>
+                    <Border Background="#F0FDFA" BorderBrush="#99F6E4" BorderThickness="1"
+                            CornerRadius="999" Padding="12,4">
+                      <TextBlock Text="{Binding TreatmentsTotalText, StringFormat='Subtotal: {0}'}"
+                                 FontSize="12" FontWeight="Bold" Foreground="#0F766E"/>
+                    </Border>
+                  </StackPanel>
+                  <StackPanel Spacing="2">
                     <TextBlock Classes="h2" Text="Clinic Treatments"/>
-                    <TextBlock Classes="muted" Text="Add clinic treatments with fixed fees configured in the Treatments tab. Added treatments are automatically included in Payment on the Payment tab." TextWrapping="Wrap"/>
+                    <TextBlock Classes="muted" Text="Add fixed-price clinic treatments or therapies. Added items roll straight into the Payment tab." TextWrapping="Wrap"/>
                   </StackPanel>
                 </DockPanel>
 
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding IsDraft}">
-                  <ComboBox Grid.Column="0" HorizontalAlignment="Stretch" ItemsSource="{Binding CatalogTreatments}" SelectedItem="{Binding SelectedCatalogTreatment}"/>
-                  <Button Grid.Column="1" Classes="primary" Content="+ Add Treatment" Command="{Binding AddTreatmentCommand}"/>
-                </Grid>
+                <!-- Searchable Treatment Picker Card -->
+                <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="14,12"
+                        IsVisible="{Binding IsDraft}">
+                  <StackPanel Spacing="8">
+                    <TextBlock Text="ADD FROM TREATMENT CATALOG" FontSize="10.5" FontWeight="Bold" Foreground="#0F766E"/>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                      <controls:SearchableComboBox Grid.Column="0"
+                                                   ItemsSource="{Binding CatalogTreatments}"
+                                                   SelectedItem="{Binding SelectedCatalogTreatment}"
+                                                   Watermark="Select a treatment..."
+                                                   SearchWatermark="Search treatments..."/>
+                      <Button Grid.Column="1" Classes="primary" Content="+ Add Treatment"
+                              Height="34" Padding="16,0" VerticalContentAlignment="Center"
+                              Command="{Binding AddTreatmentCommand}"/>
+                    </Grid>
+                  </StackPanel>
+                </Border>
 
-                <ItemsControl ItemsSource="{Binding SelectedTreatments}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:ClinicTreatmentItem">
-                      <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="12,9" Margin="0,0,0,6">
-                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
-                          <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" Foreground="#0F172A" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                          <TextBlock Grid.Column="1" Text="{Binding Fee, StringFormat='{}{0:N2}'}" FontSize="13" FontWeight="SemiBold" Foreground="#0F766E" VerticalAlignment="Center"/>
-                          <Button Grid.Column="2" Classes="danger" Content="Remove" Padding="10,4" FontSize="11"
-                                  IsVisible="{Binding $parent[UserControl].((vm:ConsultationViewModel)DataContext).IsDraft}"
-                                  Command="{Binding $parent[UserControl].((vm:ConsultationViewModel)DataContext).RemoveTreatmentCommand}"
-                                  CommandParameter="{Binding}"/>
-                        </Grid>
-                      </Border>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <!-- Selected Treatments Table -->
+                <StackPanel Spacing="0" IsVisible="{Binding HasSelectedTreatments}">
+                  <Border Background="#F1F5F9" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="12,8">
+                    <Grid ColumnDefinitions="*,140,100" ColumnSpacing="12">
+                      <TextBlock Grid.Column="0" Text="TREATMENT" FontSize="10.5" FontWeight="Bold" Foreground="#475569"/>
+                      <TextBlock Grid.Column="1" Text="FEE" FontSize="10.5" FontWeight="Bold" Foreground="#475569" HorizontalAlignment="Right"/>
+                      <TextBlock Grid.Column="2" Text="ACTION" FontSize="10.5" FontWeight="Bold" Foreground="#475569" HorizontalAlignment="Right"
+                                 IsVisible="{Binding IsDraft}"/>
+                    </Grid>
+                  </Border>
 
-                <TextBlock IsVisible="{Binding !HasSelectedTreatments}" Classes="muted" Text="No treatments added for this visit."/>
+                  <ItemsControl ItemsSource="{Binding SelectedTreatments}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:ClinicTreatmentItem">
+                        <Border BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="12,10">
+                          <Grid ColumnDefinitions="*,140,100" ColumnSpacing="12">
+                            <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold"
+                                       Foreground="#0F172A" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                            <TextBlock Grid.Column="1" Text="{Binding Fee, StringFormat='{}{0:N2}'}" FontSize="13.5" FontWeight="Bold"
+                                       Foreground="#0F766E" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                            <Button Grid.Column="2" Classes="danger" Content="Remove" Padding="10,4" FontSize="11.5"
+                                    HorizontalAlignment="Right"
+                                    IsVisible="{Binding $parent[UserControl].((vm:ConsultationViewModel)DataContext).IsDraft}"
+                                    Command="{Binding $parent[UserControl].((vm:ConsultationViewModel)DataContext).RemoveTreatmentCommand}"
+                                    CommandParameter="{Binding}"/>
+                          </Grid>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+
+                  <Border Background="#F0FDFA" BorderBrush="#99F6E4" BorderThickness="1" CornerRadius="6"
+                          Padding="12,9" Margin="0,10,0,0">
+                    <DockPanel>
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding TreatmentsTotalText}" FontSize="14.5" FontWeight="Bold" Foreground="#0F766E"/>
+                      <TextBlock Text="Treatments Total" FontSize="12.5" FontWeight="SemiBold" Foreground="#134E4A"/>
+                    </DockPanel>
+                  </Border>
+                </StackPanel>
+
+                <!-- Empty State -->
+                <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="18"
+                        IsVisible="{Binding !HasSelectedTreatments}">
+                  <TextBlock Classes="muted" HorizontalAlignment="Center"
+                             Text="No treatments added for this visit yet."/>
+                </Border>
               </StackPanel>
             </Border>
           </StackPanel>
@@ -441,100 +563,234 @@
           <StackPanel Spacing="14" Margin="0,12,14,28">
             <!-- Payment -->
             <Border Classes="card">
-              <StackPanel Spacing="10">
-                <DockPanel>
-                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsFinalized}" Margin="8,0,0,0">
-                    <Button Classes="info" Content="Print Invoice" Command="{Binding GenerateAndOpenInvoicePdfCommand}"/>
-                    <Button Classes="primary" Content="Update Payment" Command="{Binding UpdatePaymentCommand}"/>
-                  </StackPanel>
-                  <StackPanel>
+              <StackPanel Spacing="14">
+                <DockPanel LastChildFill="True">
+                  <TextBlock DockPanel.Dock="Right" Text="{Binding PaymentSaveStatus}"
+                             IsVisible="{Binding IsFinalized}"
+                             FontSize="12" Foreground="#64748B" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                  <StackPanel Spacing="2">
                     <TextBlock Classes="h2" Text="Payment"/>
-                    <TextBlock Classes="muted" Text="Pick payment status &amp; method now — it will be saved when you finalize (or update anytime after)." TextWrapping="Wrap"/>
+                    <TextBlock Classes="muted" Text="Set fees, discount percentage, and payment status — changes save automatically." TextWrapping="Wrap"/>
                   </StackPanel>
                 </DockPanel>
 
-                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
-                  <StackPanel Grid.Column="0">
-                    <TextBlock Classes="label" Text="Consultation Fee"/>
-                    <NumericUpDown Value="{Binding ConsultationFee, Converter={x:Static conv:SafeDecimalConverter.Instance}}" Minimum="0" FormatString="N2"/>
-                  </StackPanel>
-                  <StackPanel Grid.Column="1">
-                    <TextBlock Classes="label" Text="Medicine Charge (0 = auto)"/>
-                    <NumericUpDown Value="{Binding MedicineCharge, Converter={x:Static conv:SafeDecimalConverter.Instance}}" Minimum="0" FormatString="N2"/>
-                  </StackPanel>
-                  <StackPanel Grid.Column="2">
-                    <TextBlock Classes="label" Text="Discount"/>
-                    <NumericUpDown Value="{Binding DiscountAmount, Converter={x:Static conv:SafeDecimalConverter.Instance}}" Minimum="0" FormatString="N2"/>
-                  </StackPanel>
-                </Grid>
+                <!-- 2-Column Layout: Inputs (left) | Bill Summary Receipt (right) -->
+                <Grid ColumnDefinitions="1.45*,*" ColumnSpacing="18">
+                  <!-- Left: Fees & Status Inputs -->
+                  <StackPanel Grid.Column="0" Spacing="14" VerticalAlignment="Top">
+                    <StackPanel Spacing="8">
+                      <TextBlock Text="FEES &amp; DISCOUNT" FontSize="10.5" FontWeight="Bold" Foreground="#0F766E"/>
+                      <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="10">
+                        <StackPanel Grid.Row="0" Grid.Column="0" Spacing="2">
+                          <TextBlock Classes="label" Text="Consultation Fee"/>
+                          <NumericUpDown Height="34" VerticalContentAlignment="Center"
+                                         Value="{Binding ConsultationFee, Converter={x:Static conv:SafeDecimalConverter.Instance}}"
+                                         Minimum="0" FormatString="N2"/>
+                        </StackPanel>
+                        <StackPanel Grid.Row="0" Grid.Column="1" Spacing="2">
+                          <DockPanel>
+                            <CheckBox DockPanel.Dock="Right" Content="Waive" IsChecked="{Binding WaiveTreatmentCharge}"
+                                      IsEnabled="{Binding IsDraft}" FontSize="11" Foreground="#64748B"
+                                      MinHeight="0" Padding="4,0,0,0" VerticalAlignment="Center"/>
+                            <TextBlock Classes="label" Text="Treatment Charge" VerticalAlignment="Center"/>
+                          </DockPanel>
+                          <Border Height="34" Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1"
+                                  CornerRadius="6" Padding="10,0">
+                            <TextBlock Text="{Binding EffectiveTreatmentsTotalText}" FontSize="12.5" FontWeight="SemiBold"
+                                       Foreground="#0F172A" VerticalAlignment="Center"/>
+                          </Border>
+                          <TextBlock Text="{Binding TreatmentsHintText}" FontSize="10.5" Foreground="#64748B"/>
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Grid.Column="0" Spacing="2">
+                          <DockPanel>
+                            <CheckBox DockPanel.Dock="Right" Content="Waive" IsChecked="{Binding WaiveMedicineCharge}"
+                                      FontSize="11" Foreground="#64748B"
+                                      MinHeight="0" Padding="4,0,0,0" VerticalAlignment="Center"/>
+                            <TextBlock Classes="label" Text="Medicine Charge" VerticalAlignment="Center"/>
+                          </DockPanel>
+                          <NumericUpDown Height="34" VerticalContentAlignment="Center"
+                                         IsEnabled="{Binding IsMedicineChargeEditable}"
+                                         Value="{Binding MedicineCharge, Converter={x:Static conv:SafeDecimalConverter.Instance}}"
+                                         Minimum="0" FormatString="N2"/>
+                          <TextBlock Text="{Binding MedicineChargeHintText}" FontSize="10.5" Foreground="#64748B"/>
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Grid.Column="1" Spacing="2">
+                          <TextBlock Classes="label" Text="Discount (%)"/>
+                          <NumericUpDown Height="34" VerticalContentAlignment="Center"
+                                         Value="{Binding DiscountPercent, Converter={x:Static conv:SafeIntConverter.Instance}, ConverterParameter=0}"
+                                         Minimum="0" Maximum="100" Increment="1" FormatString="0"/>
+                          <TextBlock Text="{Binding DiscountHintText}" FontSize="10.5" Foreground="#64748B"/>
+                        </StackPanel>
+                      </Grid>
+                    </StackPanel>
 
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-                  <StackPanel Grid.Column="0">
-                    <TextBlock Classes="label" Text="Payment Status"/>
-                    <ComboBox ItemsSource="{Binding PaymentStatuses}" SelectedItem="{Binding PaymentStatus}" HorizontalAlignment="Stretch"/>
-                  </StackPanel>
-                  <StackPanel Grid.Column="1">
-                    <TextBlock Classes="label" Text="Payment Method"/>
-                    <ComboBox ItemsSource="{Binding PaymentModes}" SelectedItem="{Binding PaymentMode}" IsEnabled="{Binding IsPaymentModeEnabled}" HorizontalAlignment="Stretch"/>
-                  </StackPanel>
-                </Grid>
+                    <Separator Background="#E2E8F0"/>
 
-                <!-- Clear Separated Summary Line -->
-                <Border Background="#F0FDFA" BorderBrush="#99F6E4" BorderThickness="1" CornerRadius="6" Padding="12,8">
-                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                    <TextBlock Grid.Column="0" FontSize="12" Foreground="#134E4A" VerticalAlignment="Center" TextWrapping="Wrap">
-                      <Run Text="Consult Fee: "/>
-                      <Run Text="{Binding ConsultationFee, StringFormat='{}{0:N2}'}" FontWeight="SemiBold"/>
-                      <Run Text="   +   Treatments: "/>
-                      <Run Text="{Binding TreatmentsTotalText}" FontWeight="SemiBold"/>
-                      <Run Text="   +   Medicines: "/>
-                      <Run Text="{Binding MedicineCharge, StringFormat='{}{0:N2}'}" FontWeight="SemiBold"/>
-                      <Run Text="   −   Discount: "/>
-                      <Run Text="{Binding DiscountAmount, StringFormat='{}{0:N2}'}" FontWeight="SemiBold"/>
-                    </TextBlock>
-                    <TextBlock Grid.Column="1" FontSize="13" FontWeight="Bold" Foreground="#0F766E" VerticalAlignment="Center"
-                               Text="{Binding GrandTotalText, StringFormat='Total: {0}'}"/>
-                  </Grid>
-                </Border>
+                    <StackPanel Spacing="8">
+                      <TextBlock Text="SETTLEMENT" FontSize="10.5" FontWeight="Bold" Foreground="#0F766E"/>
+                      <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <StackPanel Grid.Column="0" Spacing="2">
+                          <TextBlock Classes="label" Text="Payment Status"/>
+                          <ComboBox Height="34" VerticalContentAlignment="Center"
+                                    ItemsSource="{Binding PaymentStatuses}" SelectedItem="{Binding PaymentStatus}" HorizontalAlignment="Stretch"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="2">
+                          <TextBlock Classes="label" Text="Payment Method"/>
+                          <ComboBox Height="34" VerticalContentAlignment="Center"
+                                    ItemsSource="{Binding PaymentModes}" SelectedItem="{Binding PaymentMode}" IsEnabled="{Binding IsPaymentModeEnabled}" HorizontalAlignment="Stretch"/>
+                        </StackPanel>
+                      </Grid>
+                    </StackPanel>
+                  </StackPanel>
+
+                  <!-- Right: Receipt-Style Bill Summary -->
+                  <Border Grid.Column="1" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="16,14">
+                    <StackPanel Spacing="8">
+                      <TextBlock Text="BILL SUMMARY" FontSize="10.5" FontWeight="Bold" Foreground="#0F766E"/>
+
+                      <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding ConsultationFeeText}" FontSize="13" FontWeight="SemiBold" Foreground="#0F172A"/>
+                        <TextBlock Text="Consultation Fee" FontSize="13" Foreground="#475569"/>
+                      </DockPanel>
+                      <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding EffectiveTreatmentsTotalText}" FontSize="13" FontWeight="SemiBold" Foreground="#0F172A"/>
+                        <TextBlock Text="{Binding TreatmentsChargeLabel}" FontSize="13" Foreground="#475569"/>
+                      </DockPanel>
+                      <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding MedicineChargeText}" FontSize="13" FontWeight="SemiBold" Foreground="#0F172A"/>
+                        <TextBlock Text="{Binding MedicineChargeLabel}" FontSize="13" Foreground="#475569"/>
+                      </DockPanel>
+
+                      <Separator Background="#E2E8F0" Margin="0,2"/>
+
+                      <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding SubtotalText}" FontSize="13" FontWeight="SemiBold" Foreground="#334155"/>
+                        <TextBlock Text="Subtotal" FontSize="13" Foreground="#475569"/>
+                      </DockPanel>
+                      <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding DiscountAmountText}" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{Binding DiscountAmountColor}"/>
+                        <TextBlock Text="{Binding DiscountLabel}" FontSize="13" Foreground="#475569"/>
+                      </DockPanel>
+
+                      <Border Background="#F0FDFA" BorderBrush="#99F6E4" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,4,0,0">
+                        <DockPanel>
+                          <TextBlock DockPanel.Dock="Right" Text="{Binding GrandTotalText}" FontSize="18" FontWeight="Bold" Foreground="#0F766E" VerticalAlignment="Center"/>
+                          <TextBlock Text="{Binding GrandTotalLabel}" FontSize="13" FontWeight="Bold" Foreground="#134E4A" VerticalAlignment="Center"/>
+                        </DockPanel>
+                      </Border>
+                    </StackPanel>
+                  </Border>
+                </Grid>
               </StackPanel>
             </Border>
 
-            <!-- Finalized-only: PDF Reports -->
+            <!-- Finalized-only: Reports & Documents -->
             <Border Classes="card" IsVisible="{Binding IsFinalized}">
-              <StackPanel Spacing="10">
-                <TextBlock Classes="h2" Text="Patient Report (PDF)"/>
-                <WrapPanel Orientation="Horizontal">
-                  <ComboBox Width="90" Margin="0,0,8,4" ItemsSource="{Binding PaperSizes}" SelectedItem="{Binding SelectedPaperSize}"/>
-                  <Button Classes="primary" Content="Preview Report" Margin="0,0,8,4" Command="{Binding PreviewReportCommand}"/>
-                  <Button Classes="secondary" Content="Open PDF" Margin="0,0,8,4" Command="{Binding GenerateAndOpenPdfCommand}"/>
-                  <Button Classes="secondary" Content="Save Copy As..." Margin="0,0,0,4" Command="{Binding SavePdfCopyAsCommand}"/>
-                </WrapPanel>
-                <WrapPanel Orientation="Horizontal">
-                  <Button Classes="primary" Content="Preview Invoice" Margin="0,0,8,4" Command="{Binding PreviewInvoiceCommand}"/>
-                  <Button Classes="secondary" Content="Print Invoice" Margin="0,0,8,4" Command="{Binding GenerateAndOpenInvoicePdfCommand}"/>
-                  <Button Classes="secondary" Content="Save Invoice..." Margin="0,0,0,4" Command="{Binding SaveInvoicePdfAsCommand}"/>
-                </WrapPanel>
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                  <TextBox Grid.Column="0" Watermark="patient@email.com" Text="{Binding EmailRecipient}"/>
-                  <Button Grid.Column="1" Classes="info" Content="Email PDF" Command="{Binding EmailLatestPdfCommand}"/>
+              <StackPanel Spacing="14">
+                <!-- Header with Paper Size selector on the right -->
+                <DockPanel LastChildFill="True">
+                  <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="12,0,0,0">
+                    <TextBlock Text="Paper Size" FontSize="12" FontWeight="SemiBold" Foreground="#475569" VerticalAlignment="Center"/>
+                    <ComboBox Width="84" Height="34" VerticalContentAlignment="Center"
+                              ItemsSource="{Binding PaperSizes}" SelectedItem="{Binding SelectedPaperSize}"/>
+                  </StackPanel>
+                  <StackPanel Spacing="2">
+                    <TextBlock Classes="h2" Text="Reports &amp; Documents"/>
+                    <TextBlock Classes="muted" Text="Preview, print, save, or email the consultation summary and billing invoice." TextWrapping="Wrap"/>
+                  </StackPanel>
+                </DockPanel>
+
+                <!-- Side-by-side Document Cards -->
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
+                  <!-- Consultation Report -->
+                  <Border Grid.Column="0" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="14,12">
+                    <StackPanel Spacing="10">
+                      <StackPanel Spacing="2">
+                        <TextBlock Text="CONSULTATION REPORT" FontSize="10.5" FontWeight="Bold" Foreground="#0F766E"/>
+                        <TextBlock Text="Diagnosis, vitals, medicines, treatments &amp; follow-up." FontSize="12" Foreground="#64748B" TextWrapping="Wrap"/>
+                      </StackPanel>
+                      <WrapPanel Orientation="Horizontal">
+                        <Button Classes="primary" Content="Preview Report" Height="34" Padding="14,0" Margin="0,0,8,4"
+                                VerticalContentAlignment="Center" Command="{Binding PreviewReportCommand}"/>
+                        <Button Classes="dark" Content="Open / Print" Height="34" Padding="14,0" Margin="0,0,8,4"
+                                VerticalContentAlignment="Center" Command="{Binding GenerateAndOpenPdfCommand}"/>
+                        <Button Classes="secondary" Content="Save As..." Height="34" Padding="14,0" Margin="0,0,0,4"
+                                VerticalContentAlignment="Center" Command="{Binding SavePdfCopyAsCommand}"/>
+                      </WrapPanel>
+                    </StackPanel>
+                  </Border>
+
+                  <!-- Billing Invoice -->
+                  <Border Grid.Column="1" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="14,12">
+                    <StackPanel Spacing="10">
+                      <StackPanel Spacing="2">
+                        <TextBlock Text="BILLING INVOICE" FontSize="10.5" FontWeight="Bold" Foreground="#0F766E"/>
+                        <TextBlock Text="Itemized fees, treatments, discounts &amp; payment receipt." FontSize="12" Foreground="#64748B" TextWrapping="Wrap"/>
+                      </StackPanel>
+                      <WrapPanel Orientation="Horizontal">
+                        <Button Classes="primary" Content="Preview Invoice" Height="34" Padding="14,0" Margin="0,0,8,4"
+                                VerticalContentAlignment="Center" Command="{Binding PreviewInvoiceCommand}"/>
+                        <Button Classes="dark" Content="Print Invoice" Height="34" Padding="14,0" Margin="0,0,8,4"
+                                VerticalContentAlignment="Center" Command="{Binding GenerateAndOpenInvoicePdfCommand}"/>
+                        <Button Classes="secondary" Content="Save As..." Height="34" Padding="14,0" Margin="0,0,0,4"
+                                VerticalContentAlignment="Center" Command="{Binding SaveInvoicePdfAsCommand}"/>
+                      </WrapPanel>
+                    </StackPanel>
+                  </Border>
                 </Grid>
-                <ItemsControl ItemsSource="{Binding Reports}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="ent:ClinicalReport">
-                      <Button Classes="link"
-                              Command="{Binding $parent[UserControl].((vm:ConsultationViewModel)DataContext).OpenExistingReportCommand}"
-                              CommandParameter="{Binding}">
-                        <TextBlock TextWrapping="Wrap">
-                          <Run Text="{Binding ReportCode}"/>
-                          <Run Text=" ("/>
-                          <Run Text="{Binding PaperSize}"/>
-                          <Run Text=") — "/>
-                          <Run Text="{Binding GeneratedAt}"/>
-                        </TextBlock>
-                      </Button>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
+
+                <Separator Background="#E2E8F0"/>
+
+                <!-- Email Row -->
+                <StackPanel Spacing="6">
+                  <TextBlock Text="SEND REPORT BY EMAIL" FontSize="10.5" FontWeight="Bold" Foreground="#475569"/>
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBox Grid.Column="0" Height="34" VerticalContentAlignment="Center"
+                             Watermark="patient@email.com" Text="{Binding EmailRecipient}"/>
+                    <Button Grid.Column="1" Classes="info" Content="Email PDF" Height="34" Padding="16,0"
+                            VerticalContentAlignment="Center" Command="{Binding EmailLatestPdfCommand}"/>
+                  </Grid>
+                </StackPanel>
+
+                <!-- Previously Saved Reports -->
+                <StackPanel Spacing="6" IsVisible="{Binding Reports.Count}">
+                  <TextBlock Text="SAVED REPORT HISTORY" FontSize="10.5" FontWeight="Bold" Foreground="#475569"/>
+                  <ItemsControl ItemsSource="{Binding Reports}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal"/>
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="ent:ClinicalReport">
+                        <Border Background="#E2E8F0" BorderBrush="#94A3B8" BorderThickness="1" CornerRadius="6"
+                                Margin="0,0,8,6" Padding="2">
+                          <StackPanel Orientation="Horizontal" Spacing="2">
+                            <Button Background="Transparent" BorderThickness="0" Padding="8,4" FontSize="11.5"
+                                    Cursor="Hand" ToolTip.Tip="Open saved PDF"
+                                    Command="{Binding $parent[UserControl].((vm:ConsultationViewModel)DataContext).OpenExistingReportCommand}"
+                                    CommandParameter="{Binding}">
+                              <TextBlock>
+                                <Run Text="{Binding ReportCode}" FontWeight="SemiBold" Foreground="#0F172A"/>
+                                <Run Text=" • " Foreground="#64748B"/>
+                                <Run Text="{Binding PaperSize}" Foreground="#334155"/>
+                                <Run Text=" • " Foreground="#64748B"/>
+                                <Run Text="{Binding GeneratedAt}" Foreground="#64748B"/>
+                              </TextBlock>
+                            </Button>
+                            <Button Background="Transparent" BorderThickness="0" Padding="6,4" FontSize="12"
+                                    Foreground="#991B1B" FontWeight="Bold" Cursor="Hand"
+                                    ToolTip.Tip="Delete saved report"
+                                    Content="×"
+                                    Command="{Binding $parent[UserControl].((vm:ConsultationViewModel)DataContext).DeleteReportCommand}"
+                                    CommandParameter="{Binding}"/>
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
               </StackPanel>
             </Border>
           </StackPanel>

@@ -12,7 +12,7 @@
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
   </UserControl.Styles>
-  <Grid RowDefinitions="Auto,Auto,*" RowSpacing="14">
+  <Grid RowDefinitions="Auto,*" RowSpacing="14">
     <DockPanel Grid.Row="0">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
         <CalendarDatePicker SelectedDate="{Binding SelectedDate}" Width="150" Height="34" VerticalContentAlignment="Center"/>
@@ -26,43 +26,7 @@
       </StackPanel>
     </DockPanel>
 
-    <StackPanel Grid.Row="1" Spacing="8">
-      <!-- Inline Book Panel -->
-      <Border IsVisible="{Binding IsBookOpen}" Classes="card" BorderBrush="#0D9488">
-        <StackPanel Spacing="10">
-          <TextBlock Classes="h2" Text="Book Appointment"/>
-          <Grid ColumnDefinitions="2*,150,Auto,130,2*" ColumnSpacing="10">
-            <StackPanel Grid.Column="0">
-              <TextBlock Classes="label" Text="Patient *"/>
-              <ComboBox ItemsSource="{Binding PatientOptions}" SelectedItem="{Binding SelectedPatientOption}" HorizontalAlignment="Stretch"/>
-            </StackPanel>
-            <StackPanel Grid.Column="1">
-              <TextBlock Classes="label" Text="Date *"/>
-              <CalendarDatePicker SelectedDate="{Binding BookingDate}" HorizontalAlignment="Stretch" Watermark="Pick date..."/>
-            </StackPanel>
-            <StackPanel Grid.Column="2">
-              <TextBlock Classes="label" Text="Start Time"/>
-              <TimePicker SelectedTime="{Binding StartTime}" MinuteIncrement="5" ClockIdentifier="12HourClock"/>
-            </StackPanel>
-            <StackPanel Grid.Column="3">
-              <TextBlock Classes="label" Text="Duration (m)"/>
-              <NumericUpDown Value="{Binding DurationMinutes, Converter={x:Static conv:SafeIntConverter.Instance}, ConverterParameter=15}" Minimum="5" Maximum="180" Increment="5"/>
-            </StackPanel>
-            <StackPanel Grid.Column="4">
-              <TextBlock Classes="label" Text="Reason for Visit"/>
-              <TextBox Text="{Binding ChiefComplaint}" Watermark="e.g., Fever, Follow-up"/>
-            </StackPanel>
-          </Grid>
-          <StackPanel Orientation="Horizontal" Spacing="16">
-            <CheckBox Content="Allow overlap override" IsChecked="{Binding AllowOverlapOverride}"/>
-            <Button Classes="primary" Content="Save Booking" Command="{Binding BookCommand}"/>
-            <Button Classes="secondary" Content="Cancel" Command="{Binding CloseBookModalCommand}"/>
-          </StackPanel>
-        </StackPanel>
-      </Border>
-    </StackPanel>
-
-    <Grid Grid.Row="2" ColumnDefinitions="3*,2*" Margin="-8,0">
+    <Grid Grid.Row="1" ColumnDefinitions="3*,2*" Margin="-8,0">
       <!-- Schedule -->
       <Border Grid.Column="0" Classes="card" Margin="8,0">
         <ScrollViewer>
@@ -108,6 +72,9 @@
                           <Button Classes="secondary" Content="Check In" Padding="12,6" FontSize="12"
                                   IsVisible="{Binding CanCheckIn}"
                                   Command="{Binding $parent[UserControl].((vm:AppointmentsViewModel)DataContext).CheckInCommand}" CommandParameter="{Binding}"/>
+                          <Button Classes="info" Content="Reschedule" Padding="12,6" FontSize="12"
+                                  IsVisible="{Binding CanReschedule}"
+                                  Command="{Binding $parent[UserControl].((vm:AppointmentsViewModel)DataContext).OpenRescheduleCommand}" CommandParameter="{Binding}"/>
                           <Border Width="1" Background="#CBD5E1" Margin="4,4" IsVisible="{Binding ShowDivider}"/>
                           <Button Classes="secondary" Classes.overdue-action="{Binding IsOverdue}" Content="No Show" Padding="12,6" FontSize="12"
                                   IsVisible="{Binding CanNoShow}"

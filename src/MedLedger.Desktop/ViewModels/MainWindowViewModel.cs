@@ -31,6 +31,7 @@ public partial class MainWindowViewModel : ViewModelBase
     public ConfirmDialogViewModel ConfirmDialog { get; } = new();
     public MedicineEntryDialogViewModel MedicineEntryDialog { get; } = new();
     public PdfPreviewDialogViewModel PdfPreview { get; } = new();
+    public BookAppointmentDialogViewModel BookAppointmentDialog { get; }
     public WalkInDialogViewModel WalkInDialog { get; }
     public SetupWizardDialogViewModel SetupWizard { get; }
 
@@ -96,20 +97,30 @@ public partial class MainWindowViewModel : ViewModelBase
         Treatments = treatments;
         Analytics = analytics;
         Settings = settingsVm;
+        BookAppointmentDialog = new BookAppointmentDialogViewModel(appointments, patients);
         WalkInDialog = new WalkInDialogViewModel(patients, appointments, settings);
         SetupWizard = new SetupWizardDialogViewModel(settings, paths, dialogs);
         _currentView = dashboard;
 
         Dashboard.OpenConsultationRequested += async apptId => await OpenConsultationAsync(apptId);
-        Dashboard.NavigateRequested += async section => await NavigateAsync(section);
         Dashboard.WalkInRequested += async () => await WalkInDialog.OpenAsync();
         Appointments.OpenConsultationRequested += async apptId => await OpenConsultationAsync(apptId);
         Appointments.WalkInRequested += async () => await WalkInDialog.OpenAsync();
+        Appointments.BookModalRequested += async defaultDate => await BookAppointmentDialog.OpenForNewAsync(defaultDate);
+        Appointments.RescheduleModalRequested += async (row, currentDate) => await BookAppointmentDialog.OpenForRescheduleAsync(row, currentDate);
         Patients.OpenConsultationRequested += async apptId => await OpenConsultationAsync(apptId);
-        Patients.BookAppointmentRequested += async patientId =>
+        Patients.BookAppointmentRequested += async patientId => await BookAppointmentDialog.OpenForPatientAsync(patientId);
+        BookAppointmentDialog.Saved += async savedDate =>
         {
-            await NavigateAsync("Appointments");
-            Appointments.OpenBookModalForPatient(patientId);
+            if (ActiveSection == "Appointments")
+            {
+                Appointments.SelectedDate = savedDate;
+                await Appointments.LoadAsync();
+            }
+            else if (ActiveSection == "Patients")
+            {
+                await Patients.RefreshSelectedDetailsAsync();
+            }
         };
         WalkInDialog.OpenConsultationRequested += async apptId => await OpenConsultationAsync(apptId);
         SetupWizard.Completed += async () =>
@@ -122,7 +133,7 @@ public partial class MainWindowViewModel : ViewModelBase
         Consultation.MedicineEntryRequested += (title, draft, isEdit) => MedicineEntryDialog.ShowAsync(title, draft, isEdit);
         Settings.SettingsChanged += async () => await RefreshHeaderAsync();
 
-        foreach (var vm in new ViewModelBase[] { this, dashboard, appointmentsVm, patientsVm, consultation, inventory, suppliers, treatments, analytics, settingsVm, WalkInDialog, SetupWizard })
+        foreach (var vm in new ViewModelBase[] { this, dashboard, appointmentsVm, patientsVm, consultation, inventory, suppliers, treatments, analytics, settingsVm, BookAppointmentDialog, WalkInDialog, SetupWizard })
         {
             vm.NotificationRaised += (msg, isError) => Toasts.Show(msg, isError);
             vm.ConfirmationHandler = req => ConfirmDialog.ShowAsync(req);

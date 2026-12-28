@@ -33,7 +33,6 @@ public partial class DashboardViewModel : ViewModelBase
     public ObservableCollection<DashboardStockRow> StockAttention { get; } = [];
 
     public event Func<Guid, Task>? OpenConsultationRequested;
-    public event Func<string, Task>? NavigateRequested;
     public event Func<Task>? WalkInRequested;
 
     public DashboardViewModel(IAppointmentService appointments, IInventoryService inventory, IPatientService patients)
@@ -126,12 +125,5 @@ public partial class DashboardViewModel : ViewModelBase
     {
         if (WalkInRequested != null)
             await WalkInRequested();
-    }
-
-    [RelayCommand]
-    public async Task GoToSectionAsync(string section)
-    {
-        if (NavigateRequested != null)
-            await NavigateRequested(section);
     }
 }

@@ -151,8 +151,8 @@ public sealed class PatientService(MedLedgerDbContext db) : IPatientService
     {
         var items = await db.Consultations.AsNoTracking()
             .Include(c => c.PrescriptionItems)
+            .Include(c => c.Treatments)
             .Include(c => c.Addendums)
-            .Include(c => c.Reports)
             .Where(c => c.PatientId == patientId && c.Status == "FINALIZED")
             .OrderByDescending(c => c.FinalizedAt)
             .ToListAsync(ct);

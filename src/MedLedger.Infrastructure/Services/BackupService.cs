@@ -23,15 +23,7 @@ public sealed class BackupService(
         try
         {
             // Safe SQLite online backup API
-            await using (var src = new SqliteConnection($"Data Source={paths.DatabasePath};Pooling=False"))
-            await using (var dst = new SqliteConnection($"Data Source={tempDbCopy};Pooling=False"))
-            {
-                await src.OpenAsync(ct);
-                await dst.OpenAsync(ct);
-                src.BackupDatabase(dst);
-                SqliteConnection.ClearPool(dst);
-                SqliteConnection.ClearPool(src);
-            }
+            await MedLedgerDbContext.CopyOnlineBackupAsync(paths.DatabasePath, tempDbCopy, ct);
 
             if (File.Exists(destZipPath)) File.Delete(destZipPath);
             using (var zip = ZipFile.Open(destZipPath, ZipArchiveMode.Create))

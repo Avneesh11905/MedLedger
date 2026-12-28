@@ -51,7 +51,17 @@ public sealed class SmtpEmailAdapter(IReadOnlyDictionary<string, string> setting
 
             var builder = new BodyBuilder { HtmlBody = message.HtmlBody };
             if (!string.IsNullOrWhiteSpace(message.AttachmentPath) && File.Exists(message.AttachmentPath))
-                await builder.Attachments.AddAsync(message.AttachmentPath, ct);
+            {
+                if (!string.IsNullOrWhiteSpace(message.AttachmentFileName))
+                {
+                    await using var stream = File.OpenRead(message.AttachmentPath);
+                    await builder.Attachments.AddAsync(message.AttachmentFileName, stream, ct);
+                }
+                else
+                {
+                    await builder.Attachments.AddAsync(message.AttachmentPath, ct);
+                }
+            }
 
             mime.Body = builder.ToMessageBody();
 

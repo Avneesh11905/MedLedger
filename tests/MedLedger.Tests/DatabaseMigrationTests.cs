@@ -29,6 +29,7 @@ public class DatabaseMigrationTests
             Assert.Contains("20261227180323_InitialCreate", applied);
             Assert.Contains("20261227214752_AddStockPurchasePayments", applied);
             Assert.Contains("20261227224044_AddSuppliersTable", applied);
+            Assert.Contains("20261228004952_AddTreatmentsTables", applied);
         }
 
         Assert.True(File.Exists(paths.DatabasePath));
@@ -108,6 +109,60 @@ public class DatabaseMigrationTests
                     hasTreatments = true;
             }
             Assert.True(hasTreatments);
+        }
+    }
+
+    [Fact]
+    public async Task MigrateWithBackup_Backfills_Legacy_Treatments_Json_Into_Tables()
+    {
+        using var paths = new TempAppPaths();
+        var backupDir = Path.Combine(paths.RootDirectory, "backups");
+
+        await using (var legacy = CreateContext(paths.DatabasePath))
+        {
+            await legacy.MigrateWithBackupAsync(paths.DatabasePath, backupDir);
+            legacy.ClinicSettings.Add(new ClinicSetting
+            {
+                Key = "treatments_catalog_json",
+                ValueText = """[{"Name":"Abhyanga","Fee":750.5},{"Name":"ECG","Fee":300}]""",
+                IsEncrypted = false,
+                UpdatedAt = "2026-01-01T00:00:00Z"
+            });
+            var patientId = Guid.NewGuid();
+            var apptId = Guid.NewGuid();
+            legacy.Patients.Add(new Patient
+            {
+                Id = patientId, PatientCode = "PAT-000010", FullName = "Legacy Patient", Sex = "MALE",
+                PhoneE164 = "+919900000001", PreferredChannel = "NONE", IsActive = true,
+                CreatedAt = "2026-01-01T00:00:00Z", UpdatedAt = "2026-01-01T00:00:00Z"
+            });
+            legacy.Appointments.Add(new Appointment
+            {
+                Id = apptId, PatientId = patientId, ScheduledStartUtc = "2026-01-02T09:00:00Z",
+                ScheduledEndUtc = "2026-01-02T09:15:00Z", Status = "CHECKED_IN",
+                CreatedAt = "2026-01-01T00:00:00Z", UpdatedAt = "2026-01-01T00:00:00Z"
+            });
+            legacy.Consultations.Add(new Consultation
+            {
+                Id = Guid.NewGuid(), AppointmentId = apptId, PatientId = patientId, Status = "DRAFT",
+                PaymentStatus = "UNPAID", TreatmentsJson = """[{"Name":"Abhyanga","Fee":750.5}]""",
+                CreatedAt = "2026-01-02T09:00:00Z", UpdatedAt = "2026-01-02T09:00:00Z"
+            });
+            await legacy.SaveChangesAsync();
+        }
+
+        await using (var upgraded = CreateContext(paths.DatabasePath))
+        {
+            await upgraded.MigrateWithBackupAsync(paths.DatabasePath, backupDir);
+            var catalog = await upgraded.Treatments.AsNoTracking().OrderBy(t => t.Name).ToListAsync();
+            Assert.Equal(2, catalog.Count);
+            Assert.Equal("Abhyanga", catalog[0].Name);
+            Assert.Equal(75050, catalog[0].FeeMinor);
+
+            var linked = await upgraded.ConsultationTreatments.AsNoTracking().SingleAsync();
+            Assert.Equal(catalog[0].Id, linked.TreatmentId);
+            Assert.Equal("Abhyanga", linked.NameSnapshot);
+            Assert.Equal(75050, linked.FeeSnapshotMinor);
         }
     }
 }

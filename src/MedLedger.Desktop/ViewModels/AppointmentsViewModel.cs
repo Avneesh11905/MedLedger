@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MedLedger.Core.Contracts;
-using MedLedger.Core.Entities;
 using MedLedger.Desktop.Helpers;
 using MedLedger.SharedKernel;
 
@@ -24,12 +23,13 @@ public sealed record AppointmentRow(
     public bool IsOverdue => !string.IsNullOrEmpty(OverdueLabel);
     public bool CanConfirm => Status == "SCHEDULED";
     public bool CanCheckIn => Status is "SCHEDULED" or "CONFIRMED";
+    public bool CanReschedule => Status is "SCHEDULED" or "CONFIRMED";
     public bool CanNoShow => Status is "SCHEDULED" or "CONFIRMED";
     public bool CanCancel => Status is "SCHEDULED" or "CONFIRMED" || (Status == "CHECKED_IN" && !IsFinalized);
     public bool CanOpenConsult => Status is "SCHEDULED" or "CONFIRMED" or "CHECKED_IN";
-    public bool HasLeftActions => CanConfirm || CanCheckIn || CanNoShow || CanCancel;
+    public bool HasLeftActions => CanConfirm || CanCheckIn || CanReschedule || CanNoShow || CanCancel;
     public bool HasAnyAction => HasLeftActions || CanOpenConsult;
-    public bool ShowDivider => (CanConfirm || CanCheckIn) && (CanNoShow || CanCancel);
+    public bool ShowDivider => (CanConfirm || CanCheckIn || CanReschedule) && (CanNoShow || CanCancel);
     public string ConsultButtonLabel => IsFinalized ? "View Record →" : "Open Consult →";
 }
 public sealed record ReminderRow(Guid OutboxId, string TemplateCode, string Recipient, string Status, string Summary);
@@ -44,20 +44,14 @@ public partial class AppointmentsViewModel : ViewModelBase
     private readonly IPatientService _patients;
 
     [ObservableProperty] private DateTime? _selectedDate = DateTime.Today;
-    [ObservableProperty] private DateTime? _bookingDate = DateTime.Today;
-    [ObservableProperty] private bool _isBookOpen;
-    [ObservableProperty] private PatientOption? _selectedPatientOption;
-    [ObservableProperty] private TimeSpan? _startTime = new TimeSpan(DateTime.Now.Hour, DateTime.Now.Minute, 0);
-    [ObservableProperty] private int _durationMinutes = 15;
-    [ObservableProperty] private string _chiefComplaint = "";
-    [ObservableProperty] private bool _allowOverlapOverride;
 
     public ObservableCollection<AppointmentRow> Schedule { get; } = [];
     public ObservableCollection<ReminderRow> Reminders { get; } = [];
-    public ObservableCollection<PatientOption> PatientOptions { get; } = [];
 
     public event Func<Guid, Task>? OpenConsultationRequested;
     public event Func<Task>? WalkInRequested;
+    public event Func<DateTime?, Task>? BookModalRequested;
+    public event Func<AppointmentRow, DateTime, Task>? RescheduleModalRequested;
 
     public AppointmentsViewModel(IAppointmentService appointments, IPatientService patients)
     {
@@ -75,10 +69,6 @@ public partial class AppointmentsViewModel : ViewModelBase
             var date = DateOnly.FromDateTime(SelectedDate ?? DateTime.Today);
             var patientPage = await _patients.SearchAsync(null, 1, 500, false);
             var pMap = patientPage.Items.ToDictionary(p => p.Id);
-
-            PatientOptions.Clear();
-            foreach (var p in patientPage.Items.OrderBy(x => x.FullName))
-                PatientOptions.Add(new PatientOption(p.Id, $"{p.PatientCode} — {p.FullName}"));
 
             var appts = await _appointments.GetScheduleAsync(date);
             var nowUtc = DateTimeOffset.UtcNow;
@@ -125,54 +115,17 @@ public partial class AppointmentsViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    public void OpenBookModal()
+    public async Task OpenBookModalAsync()
     {
-        BookingDate = SelectedDate ?? DateTime.Today;
-        SelectedPatientOption = PatientOptions.FirstOrDefault();
-        StartTime = new TimeSpan(DateTime.Now.Hour, (DateTime.Now.Minute / 5) * 5, 0);
-        DurationMinutes = 15;
-        ChiefComplaint = "";
-        AllowOverlapOverride = false;
-        IsBookOpen = true;
-    }
-
-    public void OpenBookModalForPatient(Guid patientId)
-    {
-        OpenBookModal();
-        var match = PatientOptions.FirstOrDefault(x => x.Id == patientId);
-        if (match != null)
-            SelectedPatientOption = match;
+        if (BookModalRequested != null)
+            await BookModalRequested(SelectedDate ?? DateTime.Today);
     }
 
     [RelayCommand]
-    public void CloseBookModal() => IsBookOpen = false;
-
-    [RelayCommand]
-    public async Task BookAsync()
+    public async Task OpenRescheduleAsync(AppointmentRow row)
     {
-        if (SelectedPatientOption == null) { SetError("Select a patient first."); return; }
-        if (!BookingDate.HasValue) { SetError("Pick an appointment date."); return; }
-        if (!StartTime.HasValue) { SetError("Pick a valid appointment time."); return; }
-
-        var localDate = DateOnly.FromDateTime(BookingDate.Value);
-        var time = TimeOnly.FromTimeSpan(StartTime.Value);
-        var localDt = DateTime.SpecifyKind(localDate.ToDateTime(time), DateTimeKind.Unspecified);
-        var utcStart = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(localDt, TimeZoneInfo.Local), TimeSpan.Zero);
-
-        var res = await _appointments.BookAsync(new BookAppointmentCommand(
-            SelectedPatientOption.Id,
-            utcStart,
-            DurationMinutes <= 0 ? 15 : DurationMinutes,
-            string.IsNullOrWhiteSpace(ChiefComplaint) ? null : ChiefComplaint.Trim(),
-            null,
-            IsWalkIn: false,
-            AllowOverlapOverride));
-
-        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
-        SelectedDate = BookingDate.Value;
-        SetInfo($"Appointment booked for {localDate:dd MMM yyyy} at {time:hh\\:mm tt}.");
-        IsBookOpen = false;
-        await LoadAsync();
+        if (!row.CanReschedule || RescheduleModalRequested == null) return;
+        await RescheduleModalRequested(row, SelectedDate ?? DateTime.Today);
     }
 
     [RelayCommand]

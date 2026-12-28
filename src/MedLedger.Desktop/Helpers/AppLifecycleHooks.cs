@@ -24,9 +24,6 @@ public static class AppLifecycleHooks
     /// </summary>
     private static void LaunchUninstallDataPrompt()
     {
-        if (!OperatingSystem.IsWindows())
-            return;
-
         try
         {
             var dataDir = Path.Combine(
@@ -39,8 +36,7 @@ public static class AppLifecycleHooks
                 Add-Type -AssemblyName System.Windows.Forms
                 $dir = $env:MEDLEDGER_DATA_DIR
                 if (-not $dir -or -not (Test-Path -LiteralPath $dir)) { exit 0 }
-                Start-Sleep -Milliseconds 1200
-                $msg = "MedLedger has been uninstalled.`n`nDo you also want to permanently delete ALL clinic data (patient database, prescriptions, PDF reports, clinic logo, logs, and local backups)?`n`nFolder: $dir`n`nChoose 'No' if you plan to reinstall later or want to keep your records."
+                $msg = "MedLedger is being uninstalled.`n`nDo you also want to permanently delete ALL clinic data (patient database, prescriptions, PDF reports, clinic logo, logs, and local backups)?`n`nFolder: $dir`n`nChoose 'No' if you plan to reinstall later or want to keep your records."
                 $ans = [System.Windows.Forms.MessageBox]::Show(
                     $msg,
                     "MedLedger — Delete Clinic Data?",

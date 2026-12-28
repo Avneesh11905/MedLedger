@@ -7,7 +7,6 @@ namespace MedLedger.Desktop.ViewModels;
 
 public sealed partial class ToastItem : ObservableObject
 {
-    public Guid Id { get; } = Guid.NewGuid();
     public string Message { get; }
     public bool IsError { get; }
     public bool IsInfo => !IsError;

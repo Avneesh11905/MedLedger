@@ -16,8 +16,8 @@ public sealed class ConsultationService(
         var existing = await db.Consultations
             .Include(c => c.PrescriptionItems)
                 .ThenInclude(p => p.StockTransactions)
+            .Include(c => c.Treatments)
             .Include(c => c.Addendums)
-            .Include(c => c.Reports)
             .FirstOrDefaultAsync(c => c.AppointmentId == appointmentId, ct);
         if (existing is not null) return Result<Consultation>.Success(existing);
 
@@ -49,8 +49,8 @@ public sealed class ConsultationService(
             .Include(x => x.Patient)
             .Include(x => x.PrescriptionItems)
                 .ThenInclude(p => p.StockTransactions)
+            .Include(x => x.Treatments)
             .Include(x => x.Addendums)
-            .Include(x => x.Reports)
             .FirstOrDefaultAsync(x => x.Id == id, ct);
         return c is null ? Result<Consultation>.Failure("NOT_FOUND", "Consultation not found.") : Result<Consultation>.Success(c);
     }
@@ -64,12 +64,16 @@ public sealed class ConsultationService(
         await using var tx = await db.BeginImmediateAsync(ct);
         try
         {
-            var c = await db.Consultations.Include(x => x.PrescriptionItems).FirstOrDefaultAsync(x => x.Id == id, ct);
+            var c = await db.Consultations
+                .Include(x => x.PrescriptionItems)
+                .Include(x => x.Treatments)
+                .FirstOrDefaultAsync(x => x.Id == id, ct);
             if (c is null) return Result<Consultation>.Failure("NOT_FOUND", "Consultation not found.");
             if (c.Status != "DRAFT") return Result<Consultation>.Failure("IMMUTABLE", "Cannot edit a finalized consultation. Use an addendum.");
 
             ApplyDraftFields(c, cmd);
             ReplaceDraftItems(c, cmd.Items);
+            ReplaceConsultationTreatments(c, cmd.Treatments);
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
             return Result<Consultation>.Success(c);
@@ -101,7 +105,11 @@ public sealed class ConsultationService(
             return Result<FinalizeConsultationResult>.Failure("VALIDATION", validationError);
 
         await using var tx = await db.BeginImmediateAsync(ct);
-        var c = await db.Consultations.Include(x => x.Appointment).Include(x => x.PrescriptionItems).FirstOrDefaultAsync(x => x.Id == id, ct);
+        var c = await db.Consultations
+            .Include(x => x.Appointment)
+            .Include(x => x.PrescriptionItems)
+            .Include(x => x.Treatments)
+            .FirstOrDefaultAsync(x => x.Id == id, ct);
         if (c is null) return Result<FinalizeConsultationResult>.Failure("NOT_FOUND", "Consultation not found.");
         if (c.Status != "DRAFT") return Result<FinalizeConsultationResult>.Failure("IMMUTABLE", "Consultation is already finalized.");
         if (c.Appointment?.Status != "CHECKED_IN") return Result<FinalizeConsultationResult>.Failure("INVALID_STATUS", "Parent appointment must be CHECKED_IN.");
@@ -114,6 +122,7 @@ public sealed class ConsultationService(
 
         ApplyDraftFields(c, cmd);
         ReplaceDraftItems(c, cmd.Items);
+        ReplaceConsultationTreatments(c, cmd.Treatments);
 
         var now = UtcTime.NowUtc();
         long autoMedChargeMinor = 0;
@@ -311,18 +320,66 @@ public sealed class ConsultationService(
         return Result<Consultation>.Success(c);
     }
 
+    public async Task<IReadOnlyList<string>> GetExternalMedicineNamesAsync(CancellationToken ct = default)
+    {
+        var names = await db.PrescriptionItems.AsNoTracking()
+            .Where(p => p.MedicineId == null && p.DispensingSource == "EXTERNAL_PHARMACY" && p.MedicineNameSnapshot != "")
+            .Select(p => p.MedicineNameSnapshot)
+            .Distinct()
+            .ToListAsync(ct);
+
+        return names
+            .Select(n => n.Trim())
+            .Where(n => n.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
     private static void ApplyDraftFields(Consultation c, SaveConsultationCommand cmd)
     {
         c.VitalsJson = cmd.VitalsJson;
         c.ChiefComplaint = cmd.ChiefComplaint?.Trim();
         c.DiagnosisSummary = cmd.DiagnosisSummary?.Trim();
         c.ClinicalNotes = cmd.ClinicalNotes?.Trim();
-        c.TreatmentsJson = cmd.TreatmentsJson;
+        // Legacy column kept for upgrade backfill; new writes live in consultation_treatments.
+        c.TreatmentsJson = cmd.Treatments is null ? cmd.TreatmentsJson : null;
         c.FollowUpDate = cmd.FollowUpDate;
         c.ConsultationFeeMinor = cmd.ConsultationFee.HasValue ? ScaledMath.ToMinorUnits(cmd.ConsultationFee.Value) : null;
         c.MedicineChargeMinor = cmd.MedicineCharge.HasValue ? ScaledMath.ToMinorUnits(cmd.MedicineCharge.Value) : null;
         c.DiscountAmountMinor = ScaledMath.ToMinorUnits(Math.Max(0, cmd.DiscountAmount));
         c.UpdatedAt = UtcTime.NowUtc();
+    }
+
+    private void ReplaceConsultationTreatments(Consultation c, IReadOnlyList<ConsultationTreatmentDraft>? drafts)
+    {
+        if (drafts is null)
+            return;
+
+        if (c.Treatments.Count > 0)
+        {
+            var existing = c.Treatments.ToList();
+            db.ConsultationTreatments.RemoveRange(existing);
+            c.Treatments.Clear();
+        }
+
+        var now = UtcTime.NowUtc();
+        foreach (var d in drafts)
+        {
+            var name = d.Name?.Trim() ?? "";
+            if (name.Length == 0) continue;
+            var row = new ConsultationTreatment
+            {
+                Id = Guid.NewGuid(),
+                ConsultationId = c.Id,
+                TreatmentId = d.TreatmentId,
+                NameSnapshot = name,
+                FeeSnapshotMinor = ScaledMath.ToMinorUnits(Math.Max(0m, Math.Round(d.Fee, 2))),
+                CreatedAt = now
+            };
+            c.Treatments.Add(row);
+            db.ConsultationTreatments.Add(row);
+        }
     }
 
     private static string? ValidateDraftItems(IReadOnlyList<PrescriptionItemDraft> drafts)

@@ -27,6 +27,7 @@ public sealed class Consultation
     public Patient? Patient { get; set; }
     public ICollection<ConsultationAddendum> Addendums { get; set; } = new List<ConsultationAddendum>();
     public ICollection<PrescriptionItem> PrescriptionItems { get; set; } = new List<PrescriptionItem>();
+    public ICollection<ConsultationTreatment> Treatments { get; set; } = new List<ConsultationTreatment>();
     public ICollection<ClinicalReport> Reports { get; set; } = new List<ClinicalReport>();
     public ICollection<StockTransaction> StockTransactions { get; set; } = new List<StockTransaction>();
 }

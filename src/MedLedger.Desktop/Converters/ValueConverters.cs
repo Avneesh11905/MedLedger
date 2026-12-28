@@ -4,25 +4,31 @@ using Avalonia.Media;
 
 namespace MedLedger.Desktop.Converters;
 
+internal static class ConverterHelpers
+{
+    public static (string Bg, string Fg) ResolveStatusColors(object? value) => (value?.ToString()?.ToUpperInvariant() ?? "") switch
+    {
+        "IN_STOCK" or "IN STOCK" or "PAID" or "SENT" or "SENT_MANUAL" or "CHECKED_IN" or "MOCK_SENT" => ("#DCFCE7", "#166534"),
+        "LOW_STOCK" or "LOW STOCK" or "SCHEDULED" or "LINK_READY" or "PENDING" or "DRAFT" => ("#FEF9C3", "#854D0E"),
+        "CRITICAL" or "UNPAID" or "FAILED" => ("#FFEDD5", "#9A3412"),
+        "OUT_OF_STOCK" or "OUT OF STOCK" or "CANCELLED" or "DEAD_LETTER" => ("#FEE2E2", "#991B1B"),
+        "CONFIRMED" or "FINALIZED" or "MOST" => ("#E0F2FE", "#075985"),
+        "MODERATE" => ("#EDE9FE", "#5B21B6"),
+        _ => ("#F1F5F9", "#475569")
+    };
+
+    public static decimal ParseFallback(object? parameter, decimal defaultValue)
+        => parameter != null && decimal.TryParse(parameter.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var fb)
+            ? fb
+            : defaultValue;
+}
+
 public sealed class StatusBadgeBackgroundConverter : IValueConverter
 {
     public static readonly StatusBadgeBackgroundConverter Instance = new();
 
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        var key = value?.ToString()?.ToUpperInvariant() ?? "";
-        var hex = key switch
-        {
-            "IN_STOCK" or "IN STOCK" or "PAID" or "SENT" or "SENT_MANUAL" or "CHECKED_IN" or "MOCK_SENT" => "#DCFCE7",
-            "LOW_STOCK" or "LOW STOCK" or "SCHEDULED" or "LINK_READY" or "PENDING" or "DRAFT" => "#FEF9C3",
-            "CRITICAL" or "UNPAID" or "FAILED" => "#FFEDD5",
-            "OUT_OF_STOCK" or "OUT OF STOCK" or "CANCELLED" or "DEAD_LETTER" => "#FEE2E2",
-            "CONFIRMED" or "FINALIZED" or "MOST" => "#E0F2FE",
-            "MODERATE" => "#EDE9FE",
-            _ => "#F1F5F9"
-        };
-        return SolidColorBrush.Parse(hex);
-    }
+        => SolidColorBrush.Parse(ConverterHelpers.ResolveStatusColors(value).Bg);
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
 }
@@ -32,20 +38,7 @@ public sealed class StatusBadgeForegroundConverter : IValueConverter
     public static readonly StatusBadgeForegroundConverter Instance = new();
 
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        var key = value?.ToString()?.ToUpperInvariant() ?? "";
-        var hex = key switch
-        {
-            "IN_STOCK" or "IN STOCK" or "PAID" or "SENT" or "SENT_MANUAL" or "CHECKED_IN" or "MOCK_SENT" => "#166534",
-            "LOW_STOCK" or "LOW STOCK" or "SCHEDULED" or "LINK_READY" or "PENDING" or "DRAFT" => "#854D0E",
-            "CRITICAL" or "UNPAID" or "FAILED" => "#9A3412",
-            "OUT_OF_STOCK" or "OUT OF STOCK" or "CANCELLED" or "DEAD_LETTER" => "#991B1B",
-            "CONFIRMED" or "FINALIZED" or "MOST" => "#075985",
-            "MODERATE" => "#5B21B6",
-            _ => "#475569"
-        };
-        return SolidColorBrush.Parse(hex);
-    }
+        => SolidColorBrush.Parse(ConverterHelpers.ResolveStatusColors(value).Fg);
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
 }
@@ -62,8 +55,8 @@ public sealed class SafeDecimalConverter : IValueConverter
         {
             decimal d => (decimal?)d,
             int i => (decimal?)i,
-            null => Fallback(parameter),
-            _ => decimal.TryParse(value.ToString(), NumberStyles.Any, culture, out var parsed) ? parsed : Fallback(parameter)
+            null => ConverterHelpers.ParseFallback(parameter, 0m),
+            _ => decimal.TryParse(value.ToString(), NumberStyles.Any, culture, out var parsed) ? parsed : ConverterHelpers.ParseFallback(parameter, 0m)
         };
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
@@ -71,11 +64,8 @@ public sealed class SafeDecimalConverter : IValueConverter
         {
             decimal d => d,
             int i => (decimal)i,
-            _ => Fallback(parameter)
+            _ => ConverterHelpers.ParseFallback(parameter, 0m)
         };
-
-    private static decimal Fallback(object? parameter)
-        => parameter != null && decimal.TryParse(parameter.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var fb) ? fb : 0m;
 }
 
 /// <summary>
@@ -90,7 +80,7 @@ public sealed class SafeIntConverter : IValueConverter
         {
             int i => (decimal?)i,
             decimal d => (decimal?)d,
-            _ => Fallback(parameter)
+            _ => ConverterHelpers.ParseFallback(parameter, 1m)
         };
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
@@ -98,11 +88,8 @@ public sealed class SafeIntConverter : IValueConverter
         {
             decimal d => (int)Math.Round(d),
             int i => i,
-            _ => (int)Fallback(parameter)
+            _ => (int)ConverterHelpers.ParseFallback(parameter, 1m)
         };
-
-    private static decimal Fallback(object? parameter)
-        => parameter != null && decimal.TryParse(parameter.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var fb) ? fb : 1m;
 }
 
 public sealed class EmptyFallbackConverter : IValueConverter

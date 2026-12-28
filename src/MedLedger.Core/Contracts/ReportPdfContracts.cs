@@ -12,5 +12,6 @@ public interface IReportPdfService
     Task<IReadOnlyList<ClinicalReport>> GetByConsultationAsync(Guid consultationId, CancellationToken ct = default);
     Task<IReadOnlyList<ClinicalReport>> GetByPatientAsync(Guid patientId, CancellationToken ct = default);
     Task<Result<string>> GetAbsolutePathAsync(Guid reportId, CancellationToken ct = default);
+    Task<Result> DeleteReportAsync(Guid reportId, CancellationToken ct = default);
     Task<Result<NotificationOutbox>> EmailPdfAsync(Guid reportId, string toEmail, CancellationToken ct = default);
 }

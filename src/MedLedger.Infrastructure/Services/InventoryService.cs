@@ -277,7 +277,7 @@ public sealed class InventoryService(MedLedgerDbContext db) : IInventoryService
             return Result<StockTransaction>.Failure("VALIDATION", "Reason is mandatory for stock reversal.");
 
         await using var tx = await db.BeginImmediateAsync(ct);
-        var item = await db.PrescriptionItems.Include(p => p.Medicine).FirstOrDefaultAsync(p => p.Id == prescriptionItemId, ct);
+        var item = await db.PrescriptionItems.FirstOrDefaultAsync(p => p.Id == prescriptionItemId, ct);
         if (item is null) return Result<StockTransaction>.Failure("NOT_FOUND", "Prescription item not found.");
         if (item.DispensingSource != "IN_CLINIC" || !item.StockDeducted || item.QuantityDispensedMilli <= 0 || item.MedicineId is null)
             return Result<StockTransaction>.Failure("NOT_REVERSIBLE", "Only stock-deducted IN_CLINIC items can be reversed.");

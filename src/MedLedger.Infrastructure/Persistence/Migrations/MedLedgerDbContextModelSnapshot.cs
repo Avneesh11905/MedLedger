@@ -370,6 +370,49 @@ namespace MedLedger.Infrastructure.Persistence.Migrations
                     b.ToTable("consultation_addendums", (string)null);
                 });
 
+            modelBuilder.Entity("MedLedger.Core.Entities.ConsultationTreatment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ConsultationId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("consultation_id");
+
+                    b.Property<string>("CreatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("FeeSnapshotMinor")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("fee_snapshot");
+
+                    b.Property<string>("NameSnapshot")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name_snapshot");
+
+                    b.Property<Guid?>("TreatmentId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("treatment_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConsultationId")
+                        .HasDatabaseName("ix_consultation_treatments_consultation");
+
+                    b.HasIndex("TreatmentId")
+                        .HasDatabaseName("ix_consultation_treatments_treatment");
+
+                    b.ToTable("consultation_treatments", null, t =>
+                        {
+                            t.HasCheckConstraint("chk_ct_fee_nonneg", "fee_snapshot >= 0");
+                        });
+                });
+
             modelBuilder.Entity("MedLedger.Core.Entities.Counter", b =>
                 {
                     b.Property<string>("Key")
@@ -989,6 +1032,50 @@ namespace MedLedger.Infrastructure.Persistence.Migrations
                     b.ToTable("suppliers", (string)null);
                 });
 
+            modelBuilder.Entity("MedLedger.Core.Entities.Treatment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CreatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("FeeMinor")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("fee");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name");
+
+                    b.Property<string>("UpdatedAt")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ux_treatments_name");
+
+                    b.ToTable("treatments", null, t =>
+                        {
+                            t.HasCheckConstraint("chk_treatment_fee_nonneg", "fee >= 0");
+                        });
+                });
+
             modelBuilder.Entity("MedLedger.Core.Entities.Appointment", b =>
                 {
                     b.HasOne("MedLedger.Core.Entities.Patient", "Patient")
@@ -1039,6 +1126,24 @@ namespace MedLedger.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Consultation");
+                });
+
+            modelBuilder.Entity("MedLedger.Core.Entities.ConsultationTreatment", b =>
+                {
+                    b.HasOne("MedLedger.Core.Entities.Consultation", "Consultation")
+                        .WithMany("Treatments")
+                        .HasForeignKey("ConsultationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MedLedger.Core.Entities.Treatment", "Treatment")
+                        .WithMany("ConsultationTreatments")
+                        .HasForeignKey("TreatmentId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Consultation");
+
+                    b.Navigation("Treatment");
                 });
 
             modelBuilder.Entity("MedLedger.Core.Entities.NotificationOutbox", b =>
@@ -1117,6 +1222,8 @@ namespace MedLedger.Infrastructure.Persistence.Migrations
                     b.Navigation("Reports");
 
                     b.Navigation("StockTransactions");
+
+                    b.Navigation("Treatments");
                 });
 
             modelBuilder.Entity("MedLedger.Core.Entities.Medicine", b =>
@@ -1141,6 +1248,11 @@ namespace MedLedger.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("MedLedger.Core.Entities.Supplier", b =>
                 {
                     b.Navigation("StockTransactions");
+                });
+
+            modelBuilder.Entity("MedLedger.Core.Entities.Treatment", b =>
+                {
+                    b.Navigation("ConsultationTreatments");
                 });
 #pragma warning restore 612, 618
         }

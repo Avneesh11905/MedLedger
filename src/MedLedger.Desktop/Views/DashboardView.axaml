@@ -9,8 +9,6 @@
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
           <Button Classes="primary" Content="+ Walk-In" Command="{Binding StartWalkInCommand}"/>
-          <Button Classes="info" Content="Appointments" Command="{Binding GoToSectionCommand}" CommandParameter="Appointments"/>
-          <Button Classes="dark" Content="Medicine Stock" Command="{Binding GoToSectionCommand}" CommandParameter="Inventory"/>
           <Button Classes="secondary" Content="Refresh" Command="{Binding LoadCommand}"/>
         </StackPanel>
         <StackPanel>

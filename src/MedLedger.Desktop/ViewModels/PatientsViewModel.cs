@@ -26,10 +26,12 @@ public sealed record PatientConsultationDetailVm(
     IReadOnlyList<PatientPrescriptionSummary> Prescriptions,
     IReadOnlyList<PatientAddendumSummary> Addendums,
     Guid? AppointmentId = null,
-    Guid? ConsultationId = null)
+    Guid? ConsultationId = null,
+    string? TreatmentsSummary = null)
 {
     public bool CanOpen => AppointmentId.HasValue;
     public bool CanPrintInvoice => ConsultationId.HasValue;
+    public bool HasTreatments => !string.IsNullOrWhiteSpace(TreatmentsSummary);
     public bool IsUnpaid => string.Equals(PaymentStatus, "UNPAID", StringComparison.OrdinalIgnoreCase);
     public string OpenLabel => IsUnpaid ? "Settle →" : "Open →";
 }
@@ -112,6 +114,9 @@ public partial class PatientsViewModel : ViewModelBase
         if (BookAppointmentRequested != null)
             await BookAppointmentRequested(SelectedPatient.Id);
     }
+
+    public Task RefreshSelectedDetailsAsync()
+        => SelectedPatient is null ? Task.CompletedTask : LoadDetailsAsync(SelectedPatient.Id);
 
     [RelayCommand]
     public async Task LoadAsync()
@@ -199,7 +204,8 @@ public partial class PatientsViewModel : ViewModelBase
                     rxList,
                     addList,
                     c.AppointmentId,
-                    c.Id));
+                    c.Id,
+                    FormatTreatmentsSummary(c, cur)));
             }
         }
 
@@ -219,6 +225,29 @@ public partial class PatientsViewModel : ViewModelBase
                 walkInLabel,
                 string.IsNullOrWhiteSpace(a.InternalNotes) ? "" : a.InternalNotes));
         }
+    }
+
+    internal static string? FormatTreatmentsSummary(Consultation c, string cur)
+    {
+        if (c.Treatments.Count > 0)
+        {
+            return string.Join(", ", c.Treatments
+                .OrderBy(t => t.CreatedAt)
+                .Select(t => $"{t.NameSnapshot} ({ScaledMath.FormatMoney(t.FeeSnapshotMinor, cur)})"));
+        }
+
+        if (!string.IsNullOrWhiteSpace(c.TreatmentsJson))
+        {
+            try
+            {
+                var legacy = System.Text.Json.JsonSerializer.Deserialize<List<ClinicTreatmentItem>>(c.TreatmentsJson);
+                if (legacy is { Count: > 0 })
+                    return string.Join(", ", legacy.Select(t => $"{t.Name} ({ScaledMath.FormatMoney(ScaledMath.ToMinorUnits(t.Fee), cur)})"));
+            }
+            catch { }
+        }
+
+        return null;
     }
 
     internal static string FormatVisitDateWithAge(string? finalizedAtUtc, string? dobIso, bool isDobEstimated)
@@ -401,6 +430,7 @@ public partial class PatientsViewModel : ViewModelBase
                 var cur = c.CurrencyCode ?? "INR";
                 var netMinor = (c.ConsultationFeeMinor ?? 0) + (c.MedicineChargeMinor ?? 0) - c.DiscountAmountMinor;
                 var billing = $"{ScaledMath.FormatMoney(netMinor, cur)} ({c.PaymentStatus}{(string.IsNullOrWhiteSpace(c.PaymentMode) ? "" : " • " + c.PaymentMode)})";
+                var treatmentsSummary = FormatTreatmentsSummary(c, cur);
 
                 var inClinic = c.PrescriptionItems
                     .Where(i => i.DispensingSource == "IN_CLINIC" && i.QuantityDispensedMilli > 0)
@@ -433,7 +463,8 @@ public partial class PatientsViewModel : ViewModelBase
                     billing,
                     inClinic,
                     external,
-                    addendums));
+                    addendums,
+                    treatmentsSummary));
             }
         }
 

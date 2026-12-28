@@ -52,19 +52,9 @@ public partial class ConsultationViewModel
         CatalogTreatments.Clear();
         var noneOption = new ClinicTreatmentItem("None", 0m);
         CatalogTreatments.Add(noneOption);
-        var rawJson = await _settings.GetAsync(SettingsKeys.TreatmentsCatalogJson, "");
-        if (!string.IsNullOrWhiteSpace(rawJson))
-        {
-            try
-            {
-                var list = JsonSerializer.Deserialize<List<ClinicTreatmentItem>>(rawJson);
-                if (list != null)
-                {
-                    foreach (var t in list) CatalogTreatments.Add(t);
-                }
-            }
-            catch { }
-        }
+        var rows = await _treatments.SearchAsync(null);
+        foreach (var t in rows)
+            CatalogTreatments.Add(new ClinicTreatmentItem(t.Name, ScaledMath.FromMinorUnits(t.FeeMinor), t.Id));
         SelectedCatalogTreatment = noneOption;
     }
 
@@ -74,6 +64,7 @@ public partial class ConsultationViewModel
         if (IsFinalized || SelectedCatalogTreatment == null || SelectedCatalogTreatment.Name == "None") return;
         SelectedTreatments.Add(SelectedCatalogTreatment);
         SelectedCatalogTreatment = CatalogTreatments.FirstOrDefault();
+        RecalculateDiscountFromPercent();
         NotifyBillingTotals();
     }
 
@@ -82,11 +73,9 @@ public partial class ConsultationViewModel
     {
         if (IsFinalized) return;
         SelectedTreatments.Remove(item);
+        RecalculateDiscountFromPercent();
         NotifyBillingTotals();
     }
-
-    private string? SerializeTreatments()
-        => SelectedTreatments.Count == 0 ? null : JsonSerializer.Serialize(SelectedTreatments.ToList());
 
     private static string NormalizeFrequency(string? raw) => (raw?.Trim() ?? "") switch
     {
@@ -178,6 +167,8 @@ public partial class ConsultationViewModel
             DispensingSource = outOfStock ? "EXTERNAL_PHARMACY" : "IN_CLINIC",
             QuantityPrescribed = 1,
             QuantityDispensed = outOfStock ? 0 : 1,
+            UnitPrice = m.UnitPrice,
+            CurrencySymbol = ScaledMath.CurrencySymbol(CurrencyCode),
             StockBadge = $"{StockStatus.ToDisplayLabel(m.StockStatus)} • {m.BaseUnit}"
         };
         ApplyUnitDefaults(draft);
@@ -228,14 +219,16 @@ public partial class ConsultationViewModel
     public async Task AddCustomExternalAsync()
     {
         if (IsFinalized || string.IsNullOrWhiteSpace(CustomMedicineName)) return;
+        var name = CustomMedicineName.Trim();
         var draft = new PrescriptionLineVm
         {
             MedicineId = null,
-            MedicineName = CustomMedicineName.Trim(),
+            MedicineName = name,
             Unit = "TABLET",
             DispensingSource = "EXTERNAL_PHARMACY",
             QuantityPrescribed = 1,
             QuantityDispensed = 0,
+            CurrencySymbol = ScaledMath.CurrencySymbol(CurrencyCode),
             StockBadge = "Pharmacy"
         };
         draft.RecalculateEstimatedQuantity();
@@ -250,6 +243,9 @@ public partial class ConsultationViewModel
         {
             Items.Add(draft);
         }
+
+        if (!ExternalMedicineOptions.Any(x => string.Equals(x, name, StringComparison.OrdinalIgnoreCase)))
+            ExternalMedicineOptions.Add(name);
 
         CustomMedicineName = "";
     }

@@ -29,7 +29,8 @@ public sealed record SaveConsultationCommand(
     string? PaymentStatus,
     string? PaymentMode,
     IReadOnlyList<PrescriptionItemDraft> Items,
-    string? TreatmentsJson = null);
+    string? TreatmentsJson = null,
+    IReadOnlyList<ConsultationTreatmentDraft>? Treatments = null);
 
 public sealed record StockDelta(Guid MedicineId, string MedicineName, decimal Deducted, decimal NewBalance, string StockStatus);
 public sealed record FinalizeConsultationResult(Consultation Consultation, IReadOnlyList<StockDelta> StockDeltas);
@@ -43,4 +44,5 @@ public interface IConsultationService
     Task<Result<FinalizeConsultationResult>> FinalizeAsync(Guid id, SaveConsultationCommand cmd, CancellationToken ct = default);
     Task<Result<ConsultationAddendum>> AddAddendumAsync(Guid consultationId, string noteText, string? authorName = null, CancellationToken ct = default);
     Task<Result<Consultation>> UpdatePaymentAsync(Guid consultationId, string paymentStatus, string? paymentMode = null, string? paidAtUtc = null, decimal? consultationFee = null, decimal? medicineCharge = null, decimal? discountAmount = null, CancellationToken ct = default);
+    Task<IReadOnlyList<string>> GetExternalMedicineNamesAsync(CancellationToken ct = default);
 }

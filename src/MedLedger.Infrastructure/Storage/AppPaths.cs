@@ -26,7 +26,7 @@ public sealed class AppPaths : IAppPaths
         EnsureDirectories();
     }
 
-    public void EnsureDirectories()
+    private void EnsureDirectories()
     {
         Directory.CreateDirectory(DataDirectory);
         Directory.CreateDirectory(ReportsDirectory);

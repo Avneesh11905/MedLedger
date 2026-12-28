@@ -19,7 +19,6 @@ public sealed class AppointmentService(
         return await db.Appointments.AsNoTracking()
             .Include(a => a.Patient)
             .Include(a => a.Consultation)
-            .Include(a => a.Notifications)
             .Where(a => string.Compare(a.ScheduledStartUtc, startUtc) >= 0 && string.Compare(a.ScheduledStartUtc, endUtc) < 0)
             .OrderBy(a => a.ScheduledStartUtc)
             .ToListAsync(ct);

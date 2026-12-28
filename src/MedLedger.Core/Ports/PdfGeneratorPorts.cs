@@ -36,7 +36,9 @@ public sealed record ConsultationPdfModel(
     IReadOnlyList<PdfPrescriptionLine> ExternalItems,
     IReadOnlyList<PdfAddendumLine> Addendums,
     string GeneratedAtLocal,
-    string? BillingSummaryText = null);
+    string? BillingSummaryText = null,
+    IReadOnlyList<string>? Treatments = null,
+    IReadOnlyList<PdfPrescriptionLine>? AllPrescriptions = null);
 
 public sealed record HistoryVisitPdfSection(
     string VisitDateLocal,
@@ -48,7 +50,8 @@ public sealed record HistoryVisitPdfSection(
     string BillingSummary,
     IReadOnlyList<PdfPrescriptionLine> InClinicItems,
     IReadOnlyList<PdfPrescriptionLine> ExternalItems,
-    IReadOnlyList<PdfAddendumLine> Addendums);
+    IReadOnlyList<PdfAddendumLine> Addendums,
+    string? TreatmentsSummary = null);
 
 public sealed record PatientHistoryPdfModel(
     string ClinicName,

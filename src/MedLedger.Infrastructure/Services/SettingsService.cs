@@ -6,6 +6,7 @@ using MedLedger.Infrastructure.Persistence;
 using MedLedger.SharedKernel;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MedLedger.Infrastructure.Services;
 
@@ -104,10 +105,9 @@ public sealed class SettingsService(
         if (mode == "DISABLED")
             return Result.Failure("EMAIL_DISABLED", "Email provider is disabled in Settings.");
 
-        var loggerFactory = LoggerFactory.Create(b => { });
         IEmailSender sender = mode == "MOCK_LOG"
-            ? new Notifications.MockEmailAdapter(loggerFactory.CreateLogger<Notifications.MockEmailAdapter>())
-            : new Notifications.SmtpEmailAdapter(all, loggerFactory.CreateLogger<Notifications.SmtpEmailAdapter>());
+            ? new Notifications.MockEmailAdapter(NullLogger<Notifications.MockEmailAdapter>.Instance)
+            : new Notifications.SmtpEmailAdapter(all, NullLogger<Notifications.SmtpEmailAdapter>.Instance);
 
         var res = await sender.SendAsync(new EmailMessage(
             toEmail.Trim(),
@@ -128,11 +128,10 @@ public sealed class SettingsService(
         if (mode == "DISABLED")
             return Result<string>.Failure("WA_DISABLED", "WhatsApp provider is disabled in Settings.");
 
-        var loggerFactory = LoggerFactory.Create(b => { });
         IWhatsAppDispatcher dispatcher = mode switch
         {
-            "META_CLOUD_API" => new Notifications.MetaCloudApiAdapter(all, loggerFactory.CreateLogger<Notifications.MetaCloudApiAdapter>()),
-            "MOCK_LOG" => new Notifications.MockWhatsAppAdapter(loggerFactory.CreateLogger<Notifications.MockWhatsAppAdapter>()),
+            "META_CLOUD_API" => new Notifications.MetaCloudApiAdapter(all, NullLogger<Notifications.MetaCloudApiAdapter>.Instance),
+            "MOCK_LOG" => new Notifications.MockWhatsAppAdapter(NullLogger<Notifications.MockWhatsAppAdapter>.Instance),
             _ => new Notifications.WaMeLinkAdapter()
         };
 

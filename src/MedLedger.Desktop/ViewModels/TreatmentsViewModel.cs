@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MedLedger.Core.Contracts;
@@ -7,20 +6,21 @@ using MedLedger.SharedKernel;
 
 namespace MedLedger.Desktop.ViewModels;
 
-public sealed record ClinicTreatmentItem(string Name, decimal Fee)
+public sealed record ClinicTreatmentItem(string Name, decimal Fee, Guid? Id = null)
 {
     public override string ToString() => Name == "None" ? "None" : $"{Name} ({Fee:N2})";
 }
 
-public sealed record TreatmentRowVm(string Name, decimal Fee, string CurrencySymbol, int Index)
+public sealed record TreatmentRowVm(Guid Id, string Name, decimal Fee, string CurrencySymbol)
 {
     public string FeeText => $"{CurrencySymbol}{Fee:N2}";
 }
 
 public partial class TreatmentsViewModel : ViewModelBase
 {
+    private readonly ITreatmentService _treatments;
     private readonly ISettingsService _settings;
-    private readonly List<ClinicTreatmentItem> _allItems = [];
+    private readonly List<TreatmentRowVm> _allItems = [];
     private string _currencySymbol = "₹";
 
     [ObservableProperty] private string _searchQuery = "";
@@ -28,7 +28,7 @@ public partial class TreatmentsViewModel : ViewModelBase
     [ObservableProperty] private decimal _newTreatmentFee;
 
     [ObservableProperty] private bool _isEditing;
-    [ObservableProperty] private int _editingIndex = -1;
+    private Guid? _editingId;
     [ObservableProperty] private string _editName = "";
     [ObservableProperty] private decimal _editFee;
 
@@ -39,8 +39,9 @@ public partial class TreatmentsViewModel : ViewModelBase
 
     public ObservableCollection<TreatmentRowVm> FilteredTreatments { get; } = [];
 
-    public TreatmentsViewModel(ISettingsService settings)
+    public TreatmentsViewModel(ITreatmentService treatments, ISettingsService settings)
     {
+        _treatments = treatments;
         _settings = settings;
     }
 
@@ -56,13 +57,9 @@ public partial class TreatmentsViewModel : ViewModelBase
             CurrencySymbolDisplay = _currencySymbol;
 
             _allItems.Clear();
-            var raw = await _settings.GetAsync(SettingsKeys.TreatmentsCatalogJson, "");
-            if (!string.IsNullOrWhiteSpace(raw))
-            {
-                var items = JsonSerializer.Deserialize<List<ClinicTreatmentItem>>(raw);
-                if (items != null)
-                    _allItems.AddRange(items.Where(t => !string.IsNullOrWhiteSpace(t.Name)));
-            }
+            var rows = await _treatments.SearchAsync(null);
+            foreach (var t in rows)
+                _allItems.Add(new TreatmentRowVm(t.Id, t.Name, ScaledMath.FromMinorUnits(t.FeeMinor), _currencySymbol));
 
             ApplyFilter();
         }
@@ -75,29 +72,19 @@ public partial class TreatmentsViewModel : ViewModelBase
     [RelayCommand]
     public async Task AddTreatmentAsync()
     {
-        var name = NewTreatmentName.Trim();
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            SetError("Enter a treatment name.");
-            return;
-        }
-        if (NewTreatmentFee < 0)
-        {
-            SetError("Price cannot be negative.");
-            return;
-        }
+        var res = await _treatments.CreateAsync(new TreatmentUpsertCommand(NewTreatmentName, NewTreatmentFee));
+        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
 
-        _allItems.Add(new ClinicTreatmentItem(name, Math.Round(NewTreatmentFee, 2)));
         NewTreatmentName = "";
         NewTreatmentFee = 0;
-        await SaveCatalogAsync($"Added treatment: {name}.");
+        SetInfo($"Added treatment: {res.Value!.Name}.");
+        await LoadAsync();
     }
 
     [RelayCommand]
     public void StartEdit(TreatmentRowVm row)
     {
-        if (row.Index < 0 || row.Index >= _allItems.Count) return;
-        EditingIndex = row.Index;
+        _editingId = row.Id;
         EditName = row.Name;
         EditFee = row.Fee;
         IsEditing = true;
@@ -106,29 +93,20 @@ public partial class TreatmentsViewModel : ViewModelBase
     [RelayCommand]
     public async Task SaveEditAsync()
     {
-        if (!IsEditing || EditingIndex < 0 || EditingIndex >= _allItems.Count) return;
-        var name = EditName.Trim();
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            SetError("Treatment name cannot be empty.");
-            return;
-        }
-        if (EditFee < 0)
-        {
-            SetError("Price cannot be negative.");
-            return;
-        }
+        if (!IsEditing || !_editingId.HasValue) return;
+        var res = await _treatments.UpdateAsync(_editingId.Value, new TreatmentUpsertCommand(EditName, EditFee));
+        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
 
-        _allItems[EditingIndex] = new ClinicTreatmentItem(name, Math.Round(EditFee, 2));
         CancelEdit();
-        await SaveCatalogAsync($"Updated treatment: {name}.");
+        SetInfo($"Updated treatment: {res.Value!.Name}.");
+        await LoadAsync();
     }
 
     [RelayCommand]
     public void CancelEdit()
     {
         IsEditing = false;
-        EditingIndex = -1;
+        _editingId = null;
         EditName = "";
         EditFee = 0;
     }
@@ -136,7 +114,6 @@ public partial class TreatmentsViewModel : ViewModelBase
     [RelayCommand]
     public async Task RemoveTreatmentAsync(TreatmentRowVm row)
     {
-        if (row.Index < 0 || row.Index >= _allItems.Count) return;
         var ok = await ConfirmAsync(
             "Remove Treatment?",
             $"Remove '{row.Name}' ({row.FeeText}) from your clinic treatments catalog? Past finalized consultations will keep their saved amounts.",
@@ -144,33 +121,23 @@ public partial class TreatmentsViewModel : ViewModelBase
             cancelLabel: "Keep");
         if (!ok) return;
 
-        _allItems.RemoveAt(row.Index);
-        if (EditingIndex == row.Index) CancelEdit();
-        else if (EditingIndex > row.Index) EditingIndex--;
+        var res = await _treatments.DeleteAsync(row.Id);
+        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
 
-        await SaveCatalogAsync($"Removed treatment: {row.Name}.");
-    }
-
-    private async Task SaveCatalogAsync(string statusMessage)
-    {
-        await _settings.SaveAsync(new Dictionary<string, string>
-        {
-            [SettingsKeys.TreatmentsCatalogJson] = JsonSerializer.Serialize(_allItems)
-        });
-        ApplyFilter();
-        SetInfo(statusMessage);
+        if (_editingId == row.Id) CancelEdit();
+        SetInfo($"Removed treatment: {row.Name}.");
+        await LoadAsync();
     }
 
     private void ApplyFilter()
     {
         var q = SearchQuery.Trim();
         FilteredTreatments.Clear();
-        for (var i = 0; i < _allItems.Count; i++)
+        foreach (var row in _allItems)
         {
-            var t = _allItems[i];
-            if (!string.IsNullOrEmpty(q) && !t.Name.Contains(q, StringComparison.OrdinalIgnoreCase))
+            if (!string.IsNullOrEmpty(q) && !row.Name.Contains(q, StringComparison.OrdinalIgnoreCase))
                 continue;
-            FilteredTreatments.Add(new TreatmentRowVm(t.Name, t.Fee, _currencySymbol, i));
+            FilteredTreatments.Add(row);
         }
 
         HasItems = _allItems.Count > 0;
