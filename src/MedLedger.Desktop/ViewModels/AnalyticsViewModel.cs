@@ -171,7 +171,7 @@ public partial class AnalyticsViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            SetError($"Failed to load analytics: {ex.Message}");
+            SetError(FriendlyErrors.DescribeAndLog(ex, "loading analytics"));
         }
     }
 

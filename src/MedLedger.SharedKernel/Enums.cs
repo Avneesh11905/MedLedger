@@ -66,6 +66,7 @@ public static class SettingsKeys
     public const string DefaultConsultationFee = "default_consultation_fee";
     public const string TreatmentsCatalogJson = "treatments_catalog_json";
     public const string LastBackupAt = "last_backup_at";
+    public const string AutoBackupFolder = "auto_backup_folder";
 
     public const string EmailProviderMode = "email_provider_mode";
     public const string SmtpHost = "smtp_host";

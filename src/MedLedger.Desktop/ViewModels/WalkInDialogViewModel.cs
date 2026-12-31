@@ -118,8 +118,12 @@ public sealed partial class WalkInDialogViewModel : ViewModelBase
                     dob = FlexibleDateParser.FormatIso(parsedDob);
                 }
 
+                var defaultCc = PhoneHelper.InferCountryCode(await _settings.GetAsync(SettingsKeys.ClinicPhone, ""));
+                var normalizedPhone = PhoneHelper.Normalize(PhoneE164, defaultCc);
+                PhoneE164 = normalizedPhone;
+
                 var created = await _patients.CreateAsync(new PatientUpsertCommand(
-                    FullName.Trim(), dob, isEstimated, Sex, null, PhoneE164.Trim(),
+                    FullName.Trim(), dob, isEstimated, Sex, null, normalizedPhone,
                     null, null, null, null, null,
                     string.IsNullOrWhiteSpace(Allergies) ? null : Allergies.Trim(),
                     string.IsNullOrWhiteSpace(ChronicConditions) ? null : ChronicConditions.Trim(),
@@ -171,7 +175,7 @@ public sealed partial class WalkInDialogViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            InlineError = ex.Message;
+            InlineError = MedLedger.Desktop.Helpers.FriendlyErrors.DescribeAndLog(ex, "starting the walk-in visit");
         }
     }
 }

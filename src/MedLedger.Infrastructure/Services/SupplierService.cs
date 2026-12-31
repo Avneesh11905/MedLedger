@@ -137,18 +137,28 @@ public sealed class SupplierService(MedLedgerDbContext db) : ISupplierService
         if (!includeInactive) q = q.Where(s => s.IsActive);
         var rows = await q.OrderBy(s => s.Name).ToListAsync(ct);
 
-        var sb = new System.Text.StringBuilder();
-        sb.AppendLine("name,phone,gst_number,address,notes,is_active");
-        foreach (var s in rows)
+        string[] headers = ["name", "phone", "gst_number", "address", "notes", "is_active"];
+        var dataRows = rows.Select(s => (IReadOnlyList<string?>)
+        [
+            s.Name, s.Phone, s.GstNumber, s.Address, s.Notes, s.IsActive ? "true" : "false"
+        ]).ToList();
+
+        if (ExcelHelper.IsExcelPath(filePath))
         {
-            sb.AppendLine(string.Join(",",
-                CsvHelper.Escape(s.Name),
-                CsvHelper.Escape(s.Phone),
-                CsvHelper.Escape(s.GstNumber),
-                CsvHelper.Escape(s.Address),
-                CsvHelper.Escape(s.Notes),
-                s.IsActive ? "true" : "false"));
+            ExcelHelper.WriteWorkbook(
+                filePath,
+                "Suppliers",
+                headers,
+                dataRows,
+                new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "name" },
+                new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "phone", "gst_number" });
+            return Result<int>.Success(rows.Count);
         }
+
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine(string.Join(",", headers));
+        foreach (var r in dataRows)
+            sb.AppendLine(string.Join(",", r.Select(CsvHelper.Escape)));
 
         await CsvHelper.WriteFileAsync(filePath, sb.ToString(), ct);
         return Result<int>.Success(rows.Count);
@@ -157,12 +167,11 @@ public sealed class SupplierService(MedLedgerDbContext db) : ISupplierService
     public async Task<Result<CsvImportResult>> ImportSuppliersCsvAsync(string filePath, CancellationToken ct = default)
     {
         if (!File.Exists(filePath))
-            return Result<CsvImportResult>.Failure("NOT_FOUND", "CSV file not found.");
+            return Result<CsvImportResult>.Failure("NOT_FOUND", "File not found.");
 
-        var text = await File.ReadAllTextAsync(filePath, System.Text.Encoding.UTF8, ct);
-        var records = CsvHelper.Parse(text);
+        var records = ExcelHelper.ReadTabularFile(filePath);
         if (records.Count <= 1)
-            return Result<CsvImportResult>.Failure("EMPTY_CSV", "CSV file has no data rows.");
+            return Result<CsvImportResult>.Failure("EMPTY_CSV", "Spreadsheet has no data rows.");
 
         var headers = CsvHelper.BuildHeaderMap(records[0]);
         if (!headers.ContainsKey("name"))

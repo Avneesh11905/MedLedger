@@ -10,13 +10,22 @@ public sealed partial class ToastItem : ObservableObject
     public string Message { get; }
     public bool IsError { get; }
     public bool IsInfo => !IsError;
+    [ObservableProperty] private string _copyLabel = "Copy";
+    public IRelayCommand CopyCommand { get; }
     public IRelayCommand DismissCommand { get; }
 
-    public ToastItem(string message, bool isError, Action<ToastItem> dismiss)
+    public ToastItem(string message, bool isError, Action<ToastItem> dismiss, Action<string>? copy = null)
     {
         Message = message;
         IsError = isError;
         DismissCommand = new RelayCommand(() => dismiss(this));
+        CopyCommand = new RelayCommand(() =>
+        {
+            copy?.Invoke(Message);
+            CopyLabel = "Copied";
+            if (Avalonia.Application.Current is not null)
+                DispatcherTimer.RunOnce(() => CopyLabel = "Copy", TimeSpan.FromSeconds(1.5));
+        });
     }
 }
 
@@ -24,9 +33,9 @@ public sealed partial class ToastHostViewModel : ObservableObject
 {
     private const int MaxVisibleToasts = 4;
     private static readonly TimeSpan InfoDuration = TimeSpan.FromSeconds(4);
-    private static readonly TimeSpan ErrorDuration = TimeSpan.FromSeconds(6);
 
     public ObservableCollection<ToastItem> Items { get; } = [];
+    public Action<string>? CopyHandler { get; set; }
 
     public void Show(string message, bool isError = false)
     {
@@ -37,12 +46,12 @@ public sealed partial class ToastHostViewModel : ObservableObject
             while (Items.Count >= MaxVisibleToasts)
                 Items.RemoveAt(0);
 
-            var item = new ToastItem(message.Trim(), isError, Dismiss);
+            var item = new ToastItem(message.Trim(), isError, Dismiss, text => CopyHandler?.Invoke(text));
             Items.Add(item);
 
-            DispatcherTimer.RunOnce(
-                () => Dismiss(item),
-                isError ? ErrorDuration : InfoDuration);
+            // Keep error toasts pinned until the user dismisses or copies them.
+            if (!isError)
+                DispatcherTimer.RunOnce(() => Dismiss(item), InfoDuration);
         }
 
         if (Dispatcher.UIThread.CheckAccess())

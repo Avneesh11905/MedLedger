@@ -315,7 +315,7 @@ public partial class ConsultationViewModel : ViewModelBase
             if (ConsultationId.HasValue && !IsFinalized)
             {
                 AutoSaveStatus = "Auto-save failed";
-                SetError($"Draft auto-save failed: {ex.Message}");
+                SetError(FriendlyErrors.DescribeAndLog(ex, "saving the draft"));
             }
         }
         finally
@@ -406,7 +406,7 @@ public partial class ConsultationViewModel : ViewModelBase
             if (ConsultationId.HasValue && IsFinalized)
             {
                 PaymentSaveStatus = "Save failed";
-                SetError($"Payment auto-save failed: {ex.Message}");
+                SetError(FriendlyErrors.DescribeAndLog(ex, "saving payment details"));
             }
         }
         finally
@@ -569,7 +569,7 @@ public partial class ConsultationViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            SetError($"Failed to open consultation: {ex.Message}");
+            SetError(FriendlyErrors.DescribeAndLog(ex, "opening the consultation"));
         }
     }
 

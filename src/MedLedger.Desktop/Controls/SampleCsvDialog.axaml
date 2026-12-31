@@ -1,0 +1,84 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:MedLedger.Desktop.ViewModels"
+             xmlns:helpers="using:MedLedger.Desktop.Helpers"
+             x:Class="MedLedger.Desktop.Controls.SampleCsvDialog"
+             x:DataType="vm:SampleCsvDialogViewModel"
+             IsVisible="{Binding IsOpen}">
+  <Panel Background="#660F172A" PointerPressed="OnBackdropPointerPressed">
+    <Border Background="#FFFFFF"
+            BorderBrush="#E2E8F0"
+            BorderThickness="1"
+            CornerRadius="12"
+            Width="660"
+            MaxHeight="620"
+            Padding="22"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            BoxShadow="0 20 40 -10 #400F172A, 0 4 12 -2 #200F172A"
+            PointerPressed="OnCardPointerPressed">
+      <Grid RowDefinitions="Auto,*,Auto" RowSpacing="14">
+        <!-- Header -->
+        <DockPanel Grid.Row="0">
+          <Button DockPanel.Dock="Right"
+                  Classes="secondary"
+                  Content="×"
+                  FontSize="15"
+                  Padding="8,2"
+                  MinHeight="0"
+                  VerticalAlignment="Top"
+                  Command="{Binding CloseCommand}"/>
+          <StackPanel Spacing="3">
+            <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="Bold" Foreground="#0F172A"/>
+            <TextBlock Text="Use these column names in the first row of your Excel file."
+                       FontSize="12.5" Foreground="#64748B"/>
+          </StackPanel>
+        </DockPanel>
+
+        <!-- Columns Reference Table -->
+        <Border Grid.Row="1" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
+          <Grid RowDefinitions="Auto,*">
+            <Border Grid.Row="0" Background="#F1F5F9" BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="12,8">
+              <Grid ColumnDefinitions="175,85,155,*" ColumnSpacing="10">
+                <TextBlock Grid.Column="0" Text="COLUMN" FontSize="11" FontWeight="Bold" Foreground="#475569"/>
+                <TextBlock Grid.Column="1" Text="REQUIRED" FontSize="11" FontWeight="Bold" Foreground="#475569"/>
+                <TextBlock Grid.Column="2" Text="EXAMPLE" FontSize="11" FontWeight="Bold" Foreground="#475569"/>
+                <TextBlock Grid.Column="3" Text="NOTES" FontSize="11" FontWeight="Bold" Foreground="#475569"/>
+              </Grid>
+            </Border>
+            <ScrollViewer Grid.Row="1" MaxHeight="310">
+              <ItemsControl ItemsSource="{Binding Columns}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="helpers:SampleCsvColumn">
+                    <Border BorderBrush="#F1F5F9" BorderThickness="0,0,0,1" Padding="12,7">
+                      <Grid ColumnDefinitions="175,85,155,*" ColumnSpacing="10">
+                        <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" Foreground="#0F766E" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        <Border Grid.Column="1" CornerRadius="999" Padding="7,2" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                Background="#FEE2E2" IsVisible="{Binding IsRequired}">
+                          <TextBlock Text="Required" FontSize="10" FontWeight="Bold" Foreground="#991B1B"/>
+                        </Border>
+                        <TextBlock Grid.Column="1" Text="Optional" FontSize="11" Foreground="#94A3B8" VerticalAlignment="Center" IsVisible="{Binding !IsRequired}"/>
+                        <TextBlock Grid.Column="2" Text="{Binding Example}" FontSize="12" Foreground="#0F172A" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="3" Text="{Binding Note}" FontSize="11.5" Foreground="#64748B" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </Grid>
+        </Border>
+
+        <!-- Footer -->
+        <DockPanel Grid.Row="2">
+          <Button DockPanel.Dock="Left" Classes="secondary" Content="{Binding CopyHeadersLabel}" Command="{Binding CopyHeadersCommand}"
+                  ToolTip.Tip="Paste directly into row 1 of Excel"/>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+            <Button Classes="secondary" Content="Save Excel Template..." Command="{Binding SaveTemplateCommand}"/>
+            <Button Classes="primary" Content="Close" Command="{Binding CloseCommand}"/>
+          </StackPanel>
+        </DockPanel>
+      </Grid>
+    </Border>
+  </Panel>
+</UserControl>

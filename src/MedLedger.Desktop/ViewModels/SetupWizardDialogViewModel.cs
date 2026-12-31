@@ -106,7 +106,7 @@ public sealed partial class SetupWizardDialogViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            InlineError = ex.Message;
+            InlineError = MedLedger.Desktop.Helpers.FriendlyErrors.DescribeAndLog(ex, "saving clinic setup");
         }
     }
 

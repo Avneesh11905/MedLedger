@@ -182,7 +182,7 @@ public partial class SuppliersViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            SetError($"Failed to load suppliers: {ex.Message}");
+            SetError(FriendlyErrors.DescribeAndLog(ex, "loading suppliers"));
         }
     }
 
@@ -324,8 +324,8 @@ public partial class SuppliersViewModel : ViewModelBase
     [RelayCommand]
     public async Task ExportSuppliersCsvAsync()
     {
-        var suggested = $"MedLedger_Suppliers_{DateTime.Now:yyyyMMdd}.csv";
-        var dest = await _dialogs.PickSaveFileAsync("Export Suppliers CSV", suggested, "csv", "CSV Files", "*.csv");
+        var suggested = $"MedLedger_Suppliers_{DateTime.Now:yyyyMMdd}.xlsx";
+        var dest = await _dialogs.PickSaveFileAsync("Export Suppliers to Excel", suggested, "xlsx", "Excel Files", "*.xlsx");
         if (string.IsNullOrWhiteSpace(dest)) return;
 
         var res = await _suppliers.ExportSuppliersCsvAsync(dest, includeInactive: IncludeInactive);
@@ -337,15 +337,21 @@ public partial class SuppliersViewModel : ViewModelBase
     [RelayCommand]
     public async Task ImportSuppliersCsvAsync()
     {
-        var src = await _dialogs.PickOpenFileAsync("Import Suppliers CSV", "CSV Files", "*.csv");
+        var src = await _dialogs.PickOpenFileAsync("Import Suppliers from Excel", "Excel Files", "*.xlsx");
         if (string.IsNullOrWhiteSpace(src)) return;
 
         var res = await _suppliers.ImportSuppliersCsvAsync(src);
         if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
-        var summary = $"CSV import complete: {res.Value!.ImportedCount} imported, {res.Value.SkippedCount} skipped.";
+        var summary = $"Import complete: {res.Value!.ImportedCount} imported, {res.Value.SkippedCount} skipped.";
         if (res.Value.Errors.Count > 0)
             summary += $" First issue: {res.Value.Errors[0]}";
         SetInfo(summary);
         await LoadAsync();
     }
+
+    public Action<SampleCsvPreview>? SampleCsvPreviewHandler { get; set; }
+
+    [RelayCommand]
+    public void DownloadSampleCsv()
+        => SampleCsvPreviewHandler?.Invoke(SampleCsvHelper.SuppliersPreview);
 }

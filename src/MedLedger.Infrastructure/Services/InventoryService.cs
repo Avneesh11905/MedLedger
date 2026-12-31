@@ -496,27 +496,37 @@ public sealed class InventoryService(MedLedgerDbContext db) : IInventoryService
         if (!includeInactive) q = q.Where(m => m.IsActive);
         var rows = await q.OrderBy(m => m.GenericName).ToListAsync(ct);
 
-        var sb = new System.Text.StringBuilder();
-        sb.AppendLine("sku,generic_name,base_unit,opening_qty,low_threshold,critical_threshold,unit_price,brand_name,category,strength_form,manufacturer,unit_cost,pack_unit,pack_size,is_active");
-        foreach (var m in rows)
+        string[] headers = ["sku", "generic_name", "base_unit", "opening_qty", "low_threshold", "critical_threshold", "unit_price", "brand_name", "category", "strength_form", "manufacturer", "unit_cost", "pack_unit", "pack_size", "is_active"];
+        var dataRows = rows.Select(m => (IReadOnlyList<string?>)
+        [
+            m.Sku, m.GenericName, m.BaseUnit,
+            CsvHelper.FormatDecimal(ScaledMath.FromMilliUnits(m.CurrentQuantityMilli)),
+            CsvHelper.FormatDecimal(ScaledMath.FromMilliUnits(m.LowThresholdMilli)),
+            CsvHelper.FormatDecimal(ScaledMath.FromMilliUnits(m.CriticalThresholdMilli)),
+            m.UnitPriceMinor.HasValue ? CsvHelper.FormatMoney(m.UnitPriceMinor.Value) : "",
+            m.BrandName, m.Category, m.StrengthForm, m.Manufacturer,
+            m.UnitCostMinor.HasValue ? CsvHelper.FormatMoney(m.UnitCostMinor.Value) : "",
+            m.PackUnit,
+            m.PackSizeMilli.HasValue ? CsvHelper.FormatDecimal(ScaledMath.FromMilliUnits(m.PackSizeMilli.Value)) : "",
+            m.IsActive ? "true" : "false"
+        ]).ToList();
+
+        if (ExcelHelper.IsExcelPath(filePath))
         {
-            sb.AppendLine(string.Join(",",
-                CsvHelper.Escape(m.Sku),
-                CsvHelper.Escape(m.GenericName),
-                CsvHelper.Escape(m.BaseUnit),
-                CsvHelper.FormatDecimal(ScaledMath.FromMilliUnits(m.CurrentQuantityMilli)),
-                CsvHelper.FormatDecimal(ScaledMath.FromMilliUnits(m.LowThresholdMilli)),
-                CsvHelper.FormatDecimal(ScaledMath.FromMilliUnits(m.CriticalThresholdMilli)),
-                m.UnitPriceMinor.HasValue ? CsvHelper.FormatMoney(m.UnitPriceMinor.Value) : "",
-                CsvHelper.Escape(m.BrandName),
-                CsvHelper.Escape(m.Category),
-                CsvHelper.Escape(m.StrengthForm),
-                CsvHelper.Escape(m.Manufacturer),
-                m.UnitCostMinor.HasValue ? CsvHelper.FormatMoney(m.UnitCostMinor.Value) : "",
-                CsvHelper.Escape(m.PackUnit),
-                m.PackSizeMilli.HasValue ? CsvHelper.FormatDecimal(ScaledMath.FromMilliUnits(m.PackSizeMilli.Value)) : "",
-                m.IsActive ? "true" : "false"));
+            ExcelHelper.WriteWorkbook(
+                filePath,
+                "Medicines",
+                headers,
+                dataRows,
+                new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "sku", "generic_name", "base_unit" },
+                new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "sku" });
+            return Result<int>.Success(rows.Count);
         }
+
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine(string.Join(",", headers));
+        foreach (var r in dataRows)
+            sb.AppendLine(string.Join(",", r.Select(CsvHelper.Escape)));
 
         await CsvHelper.WriteFileAsync(filePath, sb.ToString(), ct);
         return Result<int>.Success(rows.Count);
@@ -525,12 +535,11 @@ public sealed class InventoryService(MedLedgerDbContext db) : IInventoryService
     public async Task<Result<CsvImportResult>> ImportMedicinesCsvAsync(string filePath, CancellationToken ct = default)
     {
         if (!File.Exists(filePath))
-            return Result<CsvImportResult>.Failure("NOT_FOUND", "CSV file not found.");
+            return Result<CsvImportResult>.Failure("NOT_FOUND", "File not found.");
 
-        var text = await File.ReadAllTextAsync(filePath, System.Text.Encoding.UTF8, ct);
-        var records = CsvHelper.Parse(text);
+        var records = ExcelHelper.ReadTabularFile(filePath);
         if (records.Count <= 1)
-            return Result<CsvImportResult>.Failure("EMPTY_CSV", "CSV file has no data rows.");
+            return Result<CsvImportResult>.Failure("EMPTY_CSV", "Spreadsheet has no data rows.");
 
         var headers = CsvHelper.BuildHeaderMap(records[0]);
         var hasNamedHeaders = headers.ContainsKey("sku") && headers.ContainsKey("generic_name") && headers.ContainsKey("base_unit");

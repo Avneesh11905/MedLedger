@@ -8,8 +8,10 @@
     <!-- Header -->
     <DockPanel Grid.Row="0">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-        <Button Classes="info" Content="Export CSV" Command="{Binding ExportSuppliersCsvCommand}"/>
-        <Button Classes="dark" Content="Import CSV" Command="{Binding ImportSuppliersCsvCommand}"/>
+        <Button Classes="secondary" Content="Format Guide" Command="{Binding DownloadSampleCsvCommand}"
+                ToolTip.Tip="Preview the required Excel columns and download a template"/>
+        <Button Classes="info" Content="Export Excel" Command="{Binding ExportSuppliersCsvCommand}"/>
+        <Button Classes="dark" Content="Import Excel" Command="{Binding ImportSuppliersCsvCommand}"/>
         <Button Classes="primary" Content="+ New Supplier" Command="{Binding StartNewSupplierCommand}"/>
       </StackPanel>
       <StackPanel Spacing="2">

@@ -1,4 +1,5 @@
 using Avalonia;
+using MedLedger.Core.Ports;
 using MedLedger.Desktop.Helpers;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -14,13 +15,37 @@ internal static class Program
         // Must execute first so Velopack handles install/update/uninstall hooks cleanly.
         AppLifecycleHooks.Run();
 
-        Services = new ServiceCollection()
-            .RegisterServices()
-            .BuildServiceProvider();
+        using var singleInstance = SingleInstanceGuard.TryAcquire();
+        if (singleInstance is null)
+            return;
 
-        AppBootstrap.InitializeDatabaseAsync(Services).GetAwaiter().GetResult();
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            if (e.ExceptionObject is Exception ex)
+                SupportBundle.WriteCrashLog(ex, "APPDOMAIN");
+        };
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            SupportBundle.WriteCrashLog(e.Exception, "TASK");
+            e.SetObserved();
+        };
 
-        BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        try
+        {
+            Services = new ServiceCollection()
+                .RegisterServices()
+                .BuildServiceProvider();
+
+            AppBootstrap.InitializeDatabaseAsync(Services).GetAwaiter().GetResult();
+
+            BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+        }
+        catch (Exception ex)
+        {
+            IAppPaths? paths = null;
+            try { paths = Services?.GetService<IAppPaths>(); } catch { }
+            CrashRecovery.HandleFatalStartup(ex, paths);
+        }
     }
 
     public static AppBuilder BuildAvaloniaApp()

@@ -68,7 +68,7 @@ public partial class TreatmentsViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            SetError($"Failed to load treatments: {ex.Message}");
+            SetError(FriendlyErrors.DescribeAndLog(ex, "loading treatments"));
         }
     }
 
@@ -151,8 +151,8 @@ public partial class TreatmentsViewModel : ViewModelBase
     [RelayCommand]
     public async Task ExportTreatmentsCsvAsync()
     {
-        var suggested = $"MedLedger_Treatments_{DateTime.Now:yyyyMMdd}.csv";
-        var dest = await _dialogs.PickSaveFileAsync("Export Treatments CSV", suggested, "csv", "CSV Files", "*.csv");
+        var suggested = $"MedLedger_Treatments_{DateTime.Now:yyyyMMdd}.xlsx";
+        var dest = await _dialogs.PickSaveFileAsync("Export Treatments to Excel", suggested, "xlsx", "Excel Files", "*.xlsx");
         if (string.IsNullOrWhiteSpace(dest)) return;
 
         var res = await _treatments.ExportTreatmentsCsvAsync(dest);
@@ -164,15 +164,21 @@ public partial class TreatmentsViewModel : ViewModelBase
     [RelayCommand]
     public async Task ImportTreatmentsCsvAsync()
     {
-        var src = await _dialogs.PickOpenFileAsync("Import Treatments CSV", "CSV Files", "*.csv");
+        var src = await _dialogs.PickOpenFileAsync("Import Treatments from Excel", "Excel Files", "*.xlsx");
         if (string.IsNullOrWhiteSpace(src)) return;
 
         var res = await _treatments.ImportTreatmentsCsvAsync(src);
         if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
-        var summary = $"CSV import complete: {res.Value!.ImportedCount} imported, {res.Value.SkippedCount} skipped.";
+        var summary = $"Import complete: {res.Value!.ImportedCount} imported, {res.Value.SkippedCount} skipped.";
         if (res.Value.Errors.Count > 0)
             summary += $" First issue: {res.Value.Errors[0]}";
         SetInfo(summary);
         await LoadAsync();
     }
+
+    public Action<SampleCsvPreview>? SampleCsvPreviewHandler { get; set; }
+
+    [RelayCommand]
+    public void DownloadSampleCsv()
+        => SampleCsvPreviewHandler?.Invoke(SampleCsvHelper.TreatmentsPreview);
 }

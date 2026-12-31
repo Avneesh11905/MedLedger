@@ -268,4 +268,40 @@ public class ReportOutboxAndBackupTests
         var restored = await fx.Backup.RestoreBackupZipAsync(goodZip);
         Assert.True(restored.IsSuccess, restored.Error?.Message);
     }
+
+    [Fact]
+    public async Task Backup_DailyAutoBackup_Creates_Mirrors_SkipsDuplicate_And_Prunes()
+    {
+        using var fx = new TestFixture();
+        var mirrorDir = Path.Combine(fx.Paths.RootDirectory, "cloud-mirror");
+        Directory.CreateDirectory(mirrorDir);
+        await fx.Settings.SaveAsync(new Dictionary<string, string> { [SettingsKeys.AutoBackupFolder] = mirrorDir });
+
+        // Seed 16 old auto-backups to verify pruning keeps 14 newest.
+        var autoDir = Path.Combine(fx.Paths.RootDirectory, "backups");
+        Directory.CreateDirectory(autoDir);
+        for (var i = 1; i <= 16; i++)
+        {
+            var oldDate = DateTime.Now.AddDays(-i);
+            var oldFile = Path.Combine(autoDir, $"auto-backup-{oldDate:yyyy-MM-dd}.zip");
+            File.WriteAllBytes(oldFile, [1, 2, 3]);
+            File.SetLastWriteTimeUtc(oldFile, oldDate.ToUniversalTime());
+        }
+
+        var first = await fx.Backup.RunDailyAutoBackupAsync();
+        Assert.True(first.IsSuccess);
+        Assert.NotNull(first.Value);
+        Assert.True(File.Exists(first.Value!));
+        Assert.True(File.Exists(Path.Combine(mirrorDir, Path.GetFileName(first.Value!))));
+        Assert.Equal(14, Directory.GetFiles(autoDir, "auto-backup-*.zip").Length);
+
+        // Second run on the same day is a no-op.
+        var second = await fx.Backup.RunDailyAutoBackupAsync();
+        Assert.True(second.IsSuccess);
+        Assert.Null(second.Value);
+
+        var recent = fx.Backup.ListRecentBackups(mirrorDir);
+        Assert.NotEmpty(recent);
+        Assert.Equal(Path.GetFileName(first.Value!), recent[0].FileName);
+    }
 }

@@ -21,6 +21,18 @@ public static class AppBootstrap
         var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("Startup");
         try
         {
+            var backup = scope.ServiceProvider.GetRequiredService<IBackupService>();
+            var autoRes = await backup.RunDailyAutoBackupAsync();
+            if (autoRes.IsSuccess && !string.IsNullOrWhiteSpace(autoRes.Value))
+                logger.LogInformation("Created daily automatic backup: {File}", Path.GetFileName(autoRes.Value));
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Daily auto-backup failed on startup");
+        }
+
+        try
+        {
             var outbox = scope.ServiceProvider.GetRequiredService<IOutboxService>();
             var processed = await outbox.ProcessPendingAsync();
             if (processed > 0)

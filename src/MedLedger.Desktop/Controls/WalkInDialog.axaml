@@ -39,7 +39,7 @@
               </StackPanel>
               <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                 <StackPanel Grid.Column="0">
-                  <TextBlock Classes="label" Text="Phone (E.164) *"/>
+                  <TextBlock Classes="label" Text="Phone Number *"/>
                   <TextBox Text="{Binding PhoneE164}" Watermark="+919876543210"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1">

@@ -453,4 +453,52 @@ public class InfrastructureEdgeCaseTests
         Assert.Equal(100m, m1Row.PeriodDeltaPct);
         Assert.NotNull(m1Row.EstDaysLeft);
     }
+
+    [Fact]
+    public async Task Excel_ExportImport_RoundTrips_All_Four_Entities()
+    {
+        using var fx1 = new TestFixture();
+        await fx1.Patients.CreateAsync(new PatientUpsertCommand(
+            "Meera Iyer", "1992-07-19", false, "FEMALE", "O+", "+919876500111",
+            null, "meera@example.com", "Pune", null, null, null, null, null, "WHATSAPP", false));
+        var med = (await fx1.Inventory.CreateAsync(new MedicineUpsertCommand(
+            "XLSX-01", "Cetirizine", "Zyrtec", null, null, null, 2m, 8m, "TABLET", null, null, 15m, 5m))).Value!;
+        await fx1.Inventory.RestockAsync(med.Id, new RestockCommand(40m, "TABLET", "B1", null, null));
+        await fx1.Suppliers.CreateAsync(new SupplierUpsertCommand("Sun Pharma", "+919811122233", "27ABCDE1234F1Z5", "Mumbai", "Preferred"));
+        await fx1.Treatments.CreateAsync(new TreatmentUpsertCommand("Shirodhara", 1500m));
+
+        var pFile = Path.Combine(fx1.Paths.RootDirectory, "patients.xlsx");
+        var mFile = Path.Combine(fx1.Paths.RootDirectory, "medicines.xlsx");
+        var sFile = Path.Combine(fx1.Paths.RootDirectory, "suppliers.xlsx");
+        var tFile = Path.Combine(fx1.Paths.RootDirectory, "treatments.xlsx");
+
+        Assert.Equal(1, (await fx1.Patients.ExportPatientsCsvAsync(pFile)).Value);
+        Assert.Equal(1, (await fx1.Inventory.ExportMedicinesCsvAsync(mFile)).Value);
+        Assert.Equal(1, (await fx1.Suppliers.ExportSuppliersCsvAsync(sFile)).Value);
+        Assert.Equal(1, (await fx1.Treatments.ExportTreatmentsCsvAsync(tFile)).Value);
+
+        using var fx2 = new TestFixture();
+        var pi = await fx2.Patients.ImportPatientsCsvAsync(pFile);
+        Assert.True(pi.IsSuccess, string.Join("; ", pi.Value?.Errors ?? []));
+        Assert.Equal(1, pi.Value!.ImportedCount);
+        var loadedPatient = (await fx2.Patients.SearchAsync("Meera")).Items.Single();
+        Assert.Equal("+919876500111", loadedPatient.PhoneE164);
+        Assert.Equal("1992-07-19", loadedPatient.DateOfBirth);
+
+        var mi = await fx2.Inventory.ImportMedicinesCsvAsync(mFile);
+        Assert.True(mi.IsSuccess);
+        Assert.Equal(1, mi.Value!.ImportedCount);
+        var loadedMed = (await fx2.Inventory.SearchMedicinesAsync("XLSX-01", null, true)).Single();
+        Assert.Equal("XLSX-01", loadedMed.Sku);
+
+        var si = await fx2.Suppliers.ImportSuppliersCsvAsync(sFile);
+        Assert.True(si.IsSuccess);
+        Assert.Equal(1, si.Value!.ImportedCount);
+        Assert.Equal("+919811122233", (await fx2.Suppliers.SearchAsync("Sun Pharma")).Single().Supplier.Phone);
+
+        var ti = await fx2.Treatments.ImportTreatmentsCsvAsync(tFile);
+        Assert.True(ti.IsSuccess);
+        Assert.Equal(1, ti.Value!.ImportedCount);
+        Assert.Equal(150000L, (await fx2.Treatments.SearchAsync("Shirodhara")).Single().FeeMinor);
+    }
 }

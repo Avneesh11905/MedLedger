@@ -102,7 +102,7 @@ public partial class DashboardViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            SetError($"Failed to load dashboard: {ex.Message}");
+            SetError(FriendlyErrors.DescribeAndLog(ex, "loading the dashboard"));
         }
     }
 

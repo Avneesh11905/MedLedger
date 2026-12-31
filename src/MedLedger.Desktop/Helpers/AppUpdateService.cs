@@ -12,8 +12,7 @@ public sealed record UpdateState(
     string StatusText,
     bool IsCheckingOrDownloading,
     bool IsUpdateAvailable,
-    bool IsReadyToRestart,
-    string? TargetVersion);
+    bool IsReadyToRestart);
 
 public sealed class AppUpdateService(ISettingsService settings, ILogger<AppUpdateService> logger)
 {
@@ -32,8 +31,7 @@ public sealed class AppUpdateService(ISettingsService settings, ILogger<AppUpdat
         StatusText: "Ready to check for updates.",
         IsCheckingOrDownloading: false,
         IsUpdateAvailable: false,
-        IsReadyToRestart: false,
-        TargetVersion: null);
+        IsReadyToRestart: false);
 
     public async Task CheckAndDownloadAsync(bool silent = false, CancellationToken ct = default)
     {
@@ -53,32 +51,28 @@ public sealed class AppUpdateService(ISettingsService settings, ILogger<AppUpdat
                     StatusText: "Dev build detected — auto-updates activate when installed via Setup.exe.",
                     IsCheckingOrDownloading: false,
                     IsUpdateAvailable: false,
-                    IsReadyToRestart: false,
-                    TargetVersion: null));
+                    IsReadyToRestart: false));
                 return;
             }
 
             var installedVersion = _manager.CurrentVersion?.ToString() ?? CurrentVersion;
-            Publish(new UpdateState(installedVersion, "Checking GitHub Releases...", true, false, false, null));
+            Publish(new UpdateState(installedVersion, "Checking GitHub Releases...", true, false, false));
 
             var update = await _manager.CheckForUpdatesAsync();
             if (update is null)
             {
                 _pendingUpdate = null;
-                Publish(new UpdateState(installedVersion, $"You're up to date (v{installedVersion}).", false, false, false, null));
+                Publish(new UpdateState(installedVersion, $"You're up to date (v{installedVersion}).", false, false, false));
                 return;
             }
 
             _pendingUpdate = update;
             var targetVer = update.TargetFullRelease.Version.ToString();
-            Publish(new UpdateState(installedVersion, $"Downloading update v{targetVer} (0%)...", true, true, false, targetVer));
+            Publish(new UpdateState(installedVersion, "Downloading", true, true, false));
 
-            await _manager.DownloadUpdatesAsync(update, progress =>
-            {
-                Publish(new UpdateState(installedVersion, $"Downloading update v{targetVer} ({progress}%)...", true, true, false, targetVer));
-            });
+            await _manager.DownloadUpdatesAsync(update);
 
-            Publish(new UpdateState(installedVersion, $"Update v{targetVer} is ready. Restart to install.", false, true, true, targetVer));
+            Publish(new UpdateState(installedVersion, "Restart to update", false, true, true));
             logger.LogInformation("Velopack update v{Version} downloaded and ready to apply.", targetVer);
         }
         catch (Exception ex)
@@ -90,15 +84,14 @@ public sealed class AppUpdateService(ISettingsService settings, ILogger<AppUpdat
                     ? "GitHub rejected the access token (check Contents: Read permission)."
                     : silent
                         ? "Automatic update check failed. Click Check for Updates to retry."
-                        : $"Update check failed: {ex.Message}";
+                        : FriendlyErrors.Describe(ex, "checking for updates");
 
             Publish(new UpdateState(
                 CurrentVersion: _manager?.CurrentVersion?.ToString() ?? CurrentVersion,
                 StatusText: status,
                 IsCheckingOrDownloading: false,
                 IsUpdateAvailable: false,
-                IsReadyToRestart: false,
-                TargetVersion: null));
+                IsReadyToRestart: false));
         }
         finally
         {

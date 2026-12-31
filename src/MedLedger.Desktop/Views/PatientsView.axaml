@@ -7,8 +7,10 @@
   <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="14">
     <DockPanel Grid.Row="0">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-        <Button Classes="info" Content="Export CSV" Command="{Binding ExportPatientsCsvCommand}"/>
-        <Button Classes="dark" Content="Import CSV" Command="{Binding ImportPatientsCsvCommand}"/>
+        <Button Classes="secondary" Content="Format Guide" Command="{Binding DownloadSampleCsvCommand}"
+                ToolTip.Tip="Preview the required Excel columns and download a template"/>
+        <Button Classes="info" Content="Export Excel" Command="{Binding ExportPatientsCsvCommand}"/>
+        <Button Classes="dark" Content="Import Excel" Command="{Binding ImportPatientsCsvCommand}"/>
         <Button Classes="primary" Content="+ New Patient" Command="{Binding StartNewPatientCommand}"/>
       </StackPanel>
       <StackPanel Spacing="2">
@@ -132,7 +134,7 @@
               <TextBox Text="{Binding FullName}"/>
               <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                 <StackPanel Grid.Column="0">
-                  <TextBlock Classes="label" Text="Phone (E.164) *"/>
+                  <TextBlock Classes="label" Text="Phone Number *"/>
                   <TextBox Text="{Binding PhoneE164}"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1">

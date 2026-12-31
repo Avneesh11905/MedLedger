@@ -166,4 +166,28 @@ public class SharedKernelTests
         var today = new DateOnly(2026, 12, 27);
         Assert.False(FlexibleDateParser.TryParseDob(input, out _, out _, today));
     }
+
+    [Theory]
+    [InlineData("+919876543210", "+91")]
+    [InlineData("+14155551234", "+1")]
+    [InlineData("+971501234567", "+971")]
+    [InlineData("9876543210", "+91")]
+    [InlineData("", "+91")]
+    public void PhoneHelper_Infers_Country_Code_From_Clinic_Phone(string? clinicPhone, string expected)
+    {
+        Assert.Equal(expected, PhoneHelper.InferCountryCode(clinicPhone));
+    }
+
+    [Theory]
+    [InlineData("9876543210", "+91", "+919876543210")]
+    [InlineData("09876543210", "+91", "+919876543210")]
+    [InlineData("98765 43210", "+91", "+919876543210")]
+    [InlineData("415-555-1234", "+1", "+14155551234")]
+    [InlineData("+44 7911 123456", "+91", "+447911123456")]
+    [InlineData("00919876543210", "+1", "+919876543210")]
+    [InlineData("", "+91", "")]
+    public void PhoneHelper_Normalizes_Common_Formats(string raw, string defaultCc, string expected)
+    {
+        Assert.Equal(expected, PhoneHelper.Normalize(raw, defaultCc));
+    }
 }

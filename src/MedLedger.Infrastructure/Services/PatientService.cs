@@ -178,28 +178,31 @@ public sealed class PatientService(MedLedgerDbContext db) : IPatientService
         if (!includeInactive) q = q.Where(p => p.IsActive);
         var rows = await q.OrderBy(p => p.PatientCode).ToListAsync(ct);
 
-        var sb = new StringBuilder();
-        sb.AppendLine("patient_code,full_name,date_of_birth,is_dob_estimated,sex,blood_group,phone_e164,alternate_phone,email,address,allergies,chronic_conditions,medical_notes,preferred_channel,email_opt_in,is_active");
-        foreach (var p in rows)
+        string[] headers = ["patient_code", "full_name", "date_of_birth", "is_dob_estimated", "sex", "blood_group", "phone_e164", "alternate_phone", "email", "address", "allergies", "chronic_conditions", "medical_notes", "preferred_channel", "email_opt_in", "is_active"];
+        var dataRows = rows.Select(p => (IReadOnlyList<string?>)
+        [
+            p.PatientCode, p.FullName, p.DateOfBirth, p.IsDobEstimated ? "true" : "false",
+            p.Sex, p.BloodGroup, p.PhoneE164, p.AlternatePhone, p.Email, p.Address,
+            p.Allergies, p.ChronicConditions, p.MedicalNotes, p.PreferredChannel,
+            p.EmailOptIn ? "true" : "false", p.IsActive ? "true" : "false"
+        ]).ToList();
+
+        if (ExcelHelper.IsExcelPath(filePath))
         {
-            sb.AppendLine(string.Join(",",
-                CsvHelper.Escape(p.PatientCode),
-                CsvHelper.Escape(p.FullName),
-                CsvHelper.Escape(p.DateOfBirth),
-                p.IsDobEstimated ? "true" : "false",
-                CsvHelper.Escape(p.Sex),
-                CsvHelper.Escape(p.BloodGroup),
-                CsvHelper.Escape(p.PhoneE164),
-                CsvHelper.Escape(p.AlternatePhone),
-                CsvHelper.Escape(p.Email),
-                CsvHelper.Escape(p.Address),
-                CsvHelper.Escape(p.Allergies),
-                CsvHelper.Escape(p.ChronicConditions),
-                CsvHelper.Escape(p.MedicalNotes),
-                CsvHelper.Escape(p.PreferredChannel),
-                p.EmailOptIn ? "true" : "false",
-                p.IsActive ? "true" : "false"));
+            ExcelHelper.WriteWorkbook(
+                filePath,
+                "Patients",
+                headers,
+                dataRows,
+                new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "full_name", "sex", "phone_e164" },
+                new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "patient_code", "date_of_birth", "phone_e164", "alternate_phone" });
+            return Result<int>.Success(rows.Count);
         }
+
+        var sb = new StringBuilder();
+        sb.AppendLine(string.Join(",", headers));
+        foreach (var r in dataRows)
+            sb.AppendLine(string.Join(",", r.Select(CsvHelper.Escape)));
 
         await CsvHelper.WriteFileAsync(filePath, sb.ToString(), ct);
         return Result<int>.Success(rows.Count);
@@ -208,12 +211,11 @@ public sealed class PatientService(MedLedgerDbContext db) : IPatientService
     public async Task<Result<CsvImportResult>> ImportPatientsCsvAsync(string filePath, CancellationToken ct = default)
     {
         if (!File.Exists(filePath))
-            return Result<CsvImportResult>.Failure("NOT_FOUND", "CSV file not found.");
+            return Result<CsvImportResult>.Failure("NOT_FOUND", "File not found.");
 
-        var text = await File.ReadAllTextAsync(filePath, Encoding.UTF8, ct);
-        var records = CsvHelper.Parse(text);
+        var records = ExcelHelper.ReadTabularFile(filePath);
         if (records.Count <= 1)
-            return Result<CsvImportResult>.Failure("EMPTY_CSV", "CSV file has no data rows.");
+            return Result<CsvImportResult>.Failure("EMPTY_CSV", "Spreadsheet has no data rows.");
 
         var headers = CsvHelper.BuildHeaderMap(records[0]);
         if (!headers.ContainsKey("full_name") || !headers.ContainsKey("phone_e164") || !headers.ContainsKey("sex"))

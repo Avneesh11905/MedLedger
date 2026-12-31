@@ -59,6 +59,23 @@
       <Setter Property="Background" Value="#F1F5F9"/>
       <Setter Property="Foreground" Value="#0F172A"/>
     </Style>
+    <Style Selector="Button.toast-copy">
+      <Setter Property="Background" Value="#F8FAFC"/>
+      <Setter Property="BorderBrush" Value="#E2E8F0"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="4"/>
+      <Setter Property="Foreground" Value="#475569"/>
+      <Setter Property="FontSize" Value="10.5"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Padding" Value="6,2"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="VerticalAlignment" Value="Top"/>
+    </Style>
+    <Style Selector="Button.toast-copy:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#F1F5F9"/>
+      <Setter Property="Foreground" Value="#0F172A"/>
+    </Style>
   </UserControl.Styles>
 
   <ItemsControl ItemsSource="{Binding Items}">
@@ -79,12 +96,18 @@
                   <TextBlock Classes="toast-icon error" Text="!" IsVisible="{Binding IsError}"/>
                 </Panel>
               </Border>
-              <TextBlock Grid.Column="1"
-                         Text="{Binding Message}"
-                         TextWrapping="Wrap"
-                         Foreground="#0F172A"
-                         FontSize="12.5"
-                         VerticalAlignment="Center"/>
+              <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Message}"
+                           TextWrapping="Wrap"
+                           Foreground="#0F172A"
+                           FontSize="12.5"/>
+                <Button Classes="toast-copy"
+                        Content="{Binding CopyLabel}"
+                        IsVisible="{Binding IsError}"
+                        HorizontalAlignment="Left"
+                        ToolTip.Tip="Copy error message to share with support"
+                        Command="{Binding CopyCommand}"/>
+              </StackPanel>
               <Button Grid.Column="2"
                       Classes="toast-close"
                       Content="×"

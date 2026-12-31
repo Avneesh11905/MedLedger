@@ -332,4 +332,60 @@ public class DesktopViewModelsAndConvertersTests
         await vm.StartWalkInAsync();
         Assert.True(walkInTriggered);
     }
+
+    [Fact]
+    public void FriendlyErrors_Translates_Common_Exceptions_To_Plain_English()
+    {
+        var locked = new Microsoft.Data.Sqlite.SqliteException("SQLite Error 5: 'database is locked'.", 5);
+        Assert.Contains("other open copy", FriendlyErrors.Describe(locked, "saving"), StringComparison.OrdinalIgnoreCase);
+
+        var disk = new IOException("There is not enough space on the disk.");
+        Assert.Contains("storage space", FriendlyErrors.Describe(disk, "saving"), StringComparison.OrdinalIgnoreCase);
+
+        var net = new HttpRequestException("Connection refused");
+        Assert.Contains("internet", FriendlyErrors.Describe(net, "checking for updates"), StringComparison.OrdinalIgnoreCase);
+
+        var fmt = new FormatException("String '2026-12-28T12.04.16Z' was not recognized as a valid DateTime.");
+        Assert.Contains("date or number", FriendlyErrors.Describe(fmt, "loading analytics"), StringComparison.OrdinalIgnoreCase);
+
+        var smtp = new InvalidOperationException("SMTP authentication failed");
+        Assert.Contains("mail server", FriendlyErrors.Describe(smtp, "sending email"), StringComparison.OrdinalIgnoreCase);
+
+        var unknown = new InvalidOperationException("boom");
+        Assert.Contains("Support Bundle", FriendlyErrors.Describe(unknown, "loading patients"), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task SupportBundle_Exports_Summary_And_Logs_Without_Database()
+    {
+        using var fx = new TestFixture();
+        File.WriteAllText(Path.Combine(fx.Paths.LogsDirectory, "app-test.log"), "sample log line");
+        var zipPath = Path.Combine(fx.Paths.RootDirectory, "support.zip");
+
+        await SupportBundle.ExportBundleAsync(fx.Paths, zipPath);
+
+        Assert.True(File.Exists(zipPath));
+        using var zip = System.IO.Compression.ZipFile.OpenRead(zipPath);
+        var entries = zip.Entries.Select(e => e.FullName).ToList();
+        Assert.Contains("support-info.txt", entries);
+        Assert.Contains("logs/app-test.log", entries);
+        Assert.DoesNotContain(entries, e => e.EndsWith(".db", StringComparison.OrdinalIgnoreCase));
+
+        using var reader = new StreamReader(zip.GetEntry("support-info.txt")!.Open());
+        var summary = await reader.ReadToEndAsync();
+        Assert.Contains("DB Check:", summary);
+        Assert.Contains("ok", summary, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void ToastItem_CopyCommand_Invokes_Handler_And_Updates_Label()
+    {
+        string? copied = null;
+        var item = new ToastItem("Something went wrong", isError: true, _ => { }, text => copied = text);
+
+        item.CopyCommand.Execute(null);
+
+        Assert.Equal("Something went wrong", copied);
+        Assert.Equal("Copied", item.CopyLabel);
+    }
 }

@@ -11,6 +11,26 @@ using MedLedger.SharedKernel;
 
 namespace MedLedger.Desktop.ViewModels;
 
+public sealed record SettingOption(string Value, string Label)
+{
+    public override string ToString() => Label;
+}
+
+public sealed record OutboxRowVm(
+    NotificationOutbox Item,
+    string ChannelLabel,
+    string TemplateLabel,
+    string Recipient,
+    string Status,
+    string StatusLabel,
+    string? ErrorSummary)
+{
+    public bool HasError => !string.IsNullOrWhiteSpace(ErrorSummary);
+    public bool CanRetry => Status is "FAILED" or "DEAD_LETTER" or "PENDING";
+}
+
+public sealed record BackupRowVm(string FullPath, string DisplayDate, string FileName, string SizeText);
+
 public partial class SettingsViewModel : ViewModelBase
 {
     private readonly ISettingsService _settings;
@@ -68,8 +88,16 @@ public partial class SettingsViewModel : ViewModelBase
     // Backup
     [ObservableProperty] private string _backupPath = "";
     [ObservableProperty] private string _restorePath = "";
+    [ObservableProperty] private string _autoBackupFolder = "";
     [ObservableProperty] private string _lastBackupText = "Never";
     [ObservableProperty] private string _dataFolderPath = "";
+
+    // Email presets & unsaved tracking
+    [ObservableProperty] private string _selectedEmailPreset = "Custom";
+    [ObservableProperty] private string _emailPresetHint = "";
+    [ObservableProperty] private bool _hasUnsavedChanges;
+    private string? _savedSnapshot;
+    private bool _suppressSnapshot;
 
     // Updates
     [ObservableProperty] private string _appVersionText = "";
@@ -78,9 +106,121 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty] private bool _isUpdateBusy;
     [ObservableProperty] private bool _isUpdateReadyToRestart;
 
-    public string[] EmailModes { get; } = ["MOCK_LOG", "SMTP", "DISABLED"];
-    public string[] WaModes { get; } = ["WA_ME_LINK", "META_CLOUD_API", "MOCK_LOG", "DISABLED"];
-    public ObservableCollection<NotificationOutbox> OutboxItems { get; } = [];
+    public SettingOption[] EmailModes { get; } =
+    [
+        new("MOCK_LOG", "Test mode (save to log only)"),
+        new("SMTP", "Send via Email Server"),
+        new("DISABLED", "Disabled")
+    ];
+    public SettingOption[] WaModes { get; } =
+    [
+        new("WA_ME_LINK", "Open WhatsApp on this PC"),
+        new("META_CLOUD_API", "WhatsApp Business API (automatic)"),
+        new("MOCK_LOG", "Test mode (save to log only)"),
+        new("DISABLED", "Disabled")
+    ];
+    public SettingOption[] CurrencyOptions { get; } =
+    [
+        new("INR", "INR (₹)"),
+        new("USD", "USD ($)"),
+        new("EUR", "EUR (€)"),
+        new("GBP", "GBP (£)"),
+        new("AED", "AED (د.إ)"),
+        new("SGD", "SGD (S$)")
+    ];
+
+    public SettingOption SelectedEmailMode
+    {
+        get => EmailModes.FirstOrDefault(o => string.Equals(o.Value, EmailProviderMode, StringComparison.OrdinalIgnoreCase)) ?? EmailModes[0];
+        set { if (value is not null && EmailProviderMode != value.Value) EmailProviderMode = value.Value; }
+    }
+    public SettingOption SelectedWaMode
+    {
+        get => WaModes.FirstOrDefault(o => string.Equals(o.Value, WaProviderMode, StringComparison.OrdinalIgnoreCase)) ?? WaModes[0];
+        set { if (value is not null && WaProviderMode != value.Value) WaProviderMode = value.Value; }
+    }
+    public SettingOption SelectedCurrencyOption
+    {
+        get => CurrencyOptions.FirstOrDefault(o => string.Equals(o.Value, CurrencyCode, StringComparison.OrdinalIgnoreCase)) ?? CurrencyOptions[0];
+        set { if (value is not null && CurrencyCode != value.Value) CurrencyCode = value.Value; }
+    }
+
+    public bool ShowSmtpFields => string.Equals(EmailProviderMode, "SMTP", StringComparison.OrdinalIgnoreCase);
+    public bool ShowWaMetaFields => string.Equals(WaProviderMode, "META_CLOUD_API", StringComparison.OrdinalIgnoreCase);
+
+    partial void OnEmailProviderModeChanged(string value)
+    {
+        OnPropertyChanged(nameof(SelectedEmailMode));
+        OnPropertyChanged(nameof(ShowSmtpFields));
+    }
+    partial void OnWaProviderModeChanged(string value)
+    {
+        OnPropertyChanged(nameof(SelectedWaMode));
+        OnPropertyChanged(nameof(ShowWaMetaFields));
+    }
+    partial void OnCurrencyCodeChanged(string value) => OnPropertyChanged(nameof(SelectedCurrencyOption));
+
+    public string[] EmailPresets { get; } = ["Custom", "Gmail", "Outlook / Microsoft 365", "Resend"];
+
+    public ObservableCollection<BackupRowVm> RecentBackups { get; } = [];
+    public ObservableCollection<OutboxRowVm> OutboxItems { get; } = [];
+
+    partial void OnSelectedEmailPresetChanged(string value)
+    {
+        if (_suppressSnapshot) return;
+        switch (value)
+        {
+            case "Gmail":
+                SmtpHost = "smtp.gmail.com";
+                SmtpPort = "465";
+                SmtpSecure = true;
+                EmailPresetHint = "For Gmail, turn on 2-Step Verification and paste a 16-character App Password below.";
+                break;
+            case "Outlook / Microsoft 365":
+                SmtpHost = "smtp.office365.com";
+                SmtpPort = "587";
+                SmtpSecure = true;
+                EmailPresetHint = "Use your full Outlook/Microsoft 365 email address as the username.";
+                break;
+            case "Resend":
+                SmtpHost = "smtp.resend.com";
+                SmtpPort = "465";
+                SmtpSecure = true;
+                SmtpUsername = "resend";
+                EmailPresetHint = "Paste your Resend API key into the Password field.";
+                break;
+            default:
+                EmailPresetHint = "";
+                break;
+        }
+    }
+
+    protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (_suppressSnapshot || _savedSnapshot is null) return;
+        if (e.PropertyName is nameof(HasUnsavedChanges) or nameof(SelectedEmailPreset) or nameof(EmailPresetHint)
+            or nameof(TestEmailTo) or nameof(TestWaTo) or nameof(BackupPath) or nameof(RestorePath)
+            or nameof(AppVersionText) or nameof(UpdateStatusText) or nameof(IsUpdateBusy) or nameof(IsUpdateReadyToRestart)
+            or nameof(LastBackupText) or nameof(DataFolderPath) or nameof(HasClinicLogo) or nameof(ClinicLogoPreview)
+            or nameof(ClinicLogoBadgeBackground) or nameof(SelectedEmailMode) or nameof(SelectedWaMode)
+            or nameof(SelectedCurrencyOption) or nameof(ShowSmtpFields) or nameof(ShowWaMetaFields))
+        {
+            return;
+        }
+        HasUnsavedChanges = BuildSnapshot() != _savedSnapshot;
+    }
+
+    private string BuildSnapshot() => string.Join("\u001F",
+        ClinicName, ClinicAddress, ClinicPhone, ClinicRegNo, ClinicLogoBadge,
+        DoctorName, DoctorQualification, DoctorRegNo, DoctorPhone,
+        CurrencyCode, DefaultDuration, DefaultConsultationFee.ToString("0.00"),
+        EmailProviderMode, SmtpHost, SmtpPort, SmtpSecure, SmtpUsername, SmtpPassword,
+        SmtpFromName, SmtpFromAddress, SmtpReplyTo,
+        WaProviderMode, WaPhoneNumberId, WaAccessToken, WaApiVersion,
+        WaTemplateBooked, WaTemplateConfirmed, WaTemplateRescheduled,
+        WaTemplateCancelled, WaTemplateReminder, WaTemplateReportPdf,
+        AutoBackupFolder, UpdateGitHubToken);
 
     public event Func<Task>? SettingsChanged;
 
@@ -113,6 +253,9 @@ public partial class SettingsViewModel : ViewModelBase
         var all = await _settings.GetAllAsync();
         string Get(string k, string def = "") => all.TryGetValue(k, out var v) ? v : def;
 
+        _suppressSnapshot = true;
+        try
+        {
         ClinicName = Get(SettingsKeys.ClinicName, "MedLedger Clinic");
         ClinicAddress = Get(SettingsKeys.ClinicAddress);
         ClinicPhone = Get(SettingsKeys.ClinicPhone);
@@ -150,12 +293,50 @@ public partial class SettingsViewModel : ViewModelBase
         WaTemplateReportPdf = Get(SettingsKeys.WaTemplateReportPdf);
 
         var last = Get(SettingsKeys.LastBackupAt);
-        LastBackupText = string.IsNullOrWhiteSpace(last) ? "Never" : last;
+        LastBackupText = string.IsNullOrWhiteSpace(last) ? "Never" : (DateTimeOffset.TryParse(last, out var ldt) ? ldt.ToLocalTime().ToString("dd MMM yyyy, hh:mm tt") : last);
+        AutoBackupFolder = Get(SettingsKeys.AutoBackupFolder);
+        RefreshRecentBackups();
+
+        SelectedEmailPreset = SmtpHost.Trim().ToLowerInvariant() switch
+        {
+            "smtp.gmail.com" => "Gmail",
+            "smtp.office365.com" => "Outlook / Microsoft 365",
+            "smtp.resend.com" => "Resend",
+            _ => "Custom"
+        };
+        EmailPresetHint = "";
 
         UpdateGitHubToken = Get(SettingsKeys.UpdateGitHubToken);
         ApplyUpdateState(_updates.CurrentState);
+        }
+        finally
+        {
+            _suppressSnapshot = false;
+        }
 
         await LoadOutboxAsync();
+
+        _savedSnapshot = BuildSnapshot();
+        HasUnsavedChanges = false;
+    }
+
+    private void RefreshRecentBackups()
+    {
+        RecentBackups.Clear();
+        var today = DateTime.Today;
+        foreach (var b in _backup.ListRecentBackups(AutoBackupFolder))
+        {
+            var day = b.CreatedLocal.Date;
+            var dateLabel = day == today
+                ? $"Today, {b.CreatedLocal:hh:mm tt}"
+                : day == today.AddDays(-1)
+                    ? $"Yesterday, {b.CreatedLocal:hh:mm tt}"
+                    : b.CreatedLocal.ToString("dd MMM yyyy, hh:mm tt");
+            var sizeText = b.SizeBytes >= 1024 * 1024
+                ? $"{b.SizeBytes / (1024.0 * 1024.0):0.0} MB"
+                : $"{Math.Max(1, b.SizeBytes / 1024)} KB";
+            RecentBackups.Add(new BackupRowVm(b.FullPath, dateLabel, b.FileName, sizeText));
+        }
     }
 
     [RelayCommand]
@@ -163,7 +344,43 @@ public partial class SettingsViewModel : ViewModelBase
     {
         OutboxItems.Clear();
         var page = await _outbox.GetOutboxAsync(null, null, 1, 100);
-        foreach (var item in page.Items) OutboxItems.Add(item);
+        foreach (var item in page.Items)
+        {
+            var channel = item.Channel.ToUpperInvariant() switch
+            {
+                "EMAIL" => "Email",
+                "WHATSAPP" => "WhatsApp",
+                _ => item.Channel
+            };
+            var template = item.TemplateCode.ToUpperInvariant() switch
+            {
+                "APPT_BOOKED" => "Appointment Booked",
+                "APPT_CONFIRMED" => "Appointment Confirmed",
+                "APPT_RESCHEDULED" => "Appointment Rescheduled",
+                "APPT_CANCELLED" => "Appointment Cancelled",
+                "APPT_REMINDER" => "Appointment Reminder",
+                "REPORT_PDF" => "Visit Report PDF",
+                "ANALYTICS_REPORT" => "Analytics Summary",
+                _ => item.TemplateCode.Replace('_', ' ')
+            };
+            var statusLabel = item.Status.ToUpperInvariant() switch
+            {
+                "LINK_READY" => "READY TO SEND",
+                "MOCK_SENT" => "TEST SENT",
+                "SENT_MANUAL" => "SENT",
+                "DEAD_LETTER" => "FAILED",
+                "FAILED" => "RETRYING",
+                _ => item.Status.Replace('_', ' ')
+            };
+            OutboxItems.Add(new OutboxRowVm(
+                item,
+                channel,
+                template,
+                string.IsNullOrWhiteSpace(item.RecipientAddress) ? "—" : item.RecipientAddress,
+                item.Status,
+                statusLabel,
+                string.IsNullOrWhiteSpace(item.LastError) ? null : item.LastError.Trim()));
+        }
     }
 
     private void LoadLogoPreview()
@@ -197,7 +414,7 @@ public partial class SettingsViewModel : ViewModelBase
             [SettingsKeys.ClinicLogoBadge] = ClinicIconHelper.NormalizeBadge(ClinicLogoBadge)
         });
         LoadLogoPreview();
-        SetInfo("Clinic logo uploaded & taskbar shortcut icon synced.");
+        SetInfo("Clinic logo updated.");
         if (SettingsChanged != null) await SettingsChanged();
     }
 
@@ -211,7 +428,7 @@ public partial class SettingsViewModel : ViewModelBase
             [SettingsKeys.ClinicLogoPath] = ""
         });
         LoadLogoPreview();
-        SetInfo("Clinic logo removed (reverted to default icon).");
+        SetInfo("Clinic logo removed.");
         if (SettingsChanged != null) await SettingsChanged();
     }
 
@@ -254,10 +471,13 @@ public partial class SettingsViewModel : ViewModelBase
             [SettingsKeys.WaTemplateReminder] = WaTemplateReminder.Trim(),
             [SettingsKeys.WaTemplateReportPdf] = WaTemplateReportPdf.Trim(),
 
+            [SettingsKeys.AutoBackupFolder] = AutoBackupFolder.Trim(),
             [SettingsKeys.UpdateGitHubToken] = UpdateGitHubToken.Trim()
         });
 
-        SetInfo("Settings saved (secrets encrypted via OS protector).");
+        _savedSnapshot = BuildSnapshot();
+        HasUnsavedChanges = false;
+        SetInfo("Settings saved.");
         if (SettingsChanged != null) await SettingsChanged();
     }
 
@@ -267,25 +487,28 @@ public partial class SettingsViewModel : ViewModelBase
         if (string.IsNullOrWhiteSpace(TestEmailTo)) { SetError("Enter a test email address."); return; }
         var res = await _settings.SendTestEmailAsync(TestEmailTo.Trim());
         if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
-        SetInfo($"Test email sent ({EmailProviderMode}).");
+        SetInfo("Test email sent.");
     }
 
     [RelayCommand]
     public async Task SendTestWhatsAppAsync()
     {
-        if (string.IsNullOrWhiteSpace(TestWaTo)) { SetError("Enter a test phone number in E.164 format."); return; }
-        var res = await _settings.SendTestWhatsAppAsync(TestWaTo.Trim());
+        var cc = PhoneHelper.InferCountryCode(ClinicPhone);
+        var normalized = PhoneHelper.Normalize(TestWaTo, cc);
+        if (string.IsNullOrWhiteSpace(normalized)) { SetError("Enter a phone number (10 digits or with country code, e.g. +919876543210)."); return; }
+        TestWaTo = normalized;
+        var res = await _settings.SendTestWhatsAppAsync(normalized);
         if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
         if (!string.IsNullOrWhiteSpace(res.Value)) DesktopShell.OpenUrlOrFile(res.Value);
-        SetInfo($"Test WhatsApp dispatched ({WaProviderMode}).");
+        SetInfo("Test WhatsApp message sent.");
     }
 
     [RelayCommand]
-    public async Task RetryOutboxItemAsync(NotificationOutbox item)
+    public async Task RetryOutboxItemAsync(OutboxRowVm row)
     {
-        var res = await _outbox.RetryOutboxAsync(item.Id);
+        var res = await _outbox.RetryOutboxAsync(row.Item.Id);
         if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
-        SetInfo($"Retried outbox item {item.TemplateCode}.");
+        SetInfo($"Retried {row.TemplateLabel}.");
         await LoadOutboxAsync();
     }
 
@@ -309,6 +532,44 @@ public partial class SettingsViewModel : ViewModelBase
     {
         var file = await _dialogs.PickOpenFileAsync("Select Backup Archive to Restore", "ZIP Archives", "*.zip");
         if (!string.IsNullOrWhiteSpace(file)) RestorePath = file;
+    }
+
+    [RelayCommand]
+    public async Task BrowseAutoBackupFolderAsync()
+    {
+        var folder = await _dialogs.PickFolderAsync("Choose Auto-Backup Folder (e.g., OneDrive or Google Drive)");
+        if (string.IsNullOrWhiteSpace(folder)) return;
+        AutoBackupFolder = folder;
+        await _settings.SaveAsync(new Dictionary<string, string> { [SettingsKeys.AutoBackupFolder] = folder });
+        _savedSnapshot = BuildSnapshot();
+        HasUnsavedChanges = false;
+        RefreshRecentBackups();
+        SetInfo("Auto-backup folder saved. Daily backups will also be copied here.");
+    }
+
+    [RelayCommand]
+    public async Task ClearAutoBackupFolderAsync()
+    {
+        AutoBackupFolder = "";
+        await _settings.SaveAsync(new Dictionary<string, string> { [SettingsKeys.AutoBackupFolder] = "" });
+        _savedSnapshot = BuildSnapshot();
+        HasUnsavedChanges = false;
+        RefreshRecentBackups();
+        SetInfo("Custom auto-backup folder cleared.");
+    }
+
+    [RelayCommand]
+    public async Task RestoreBackupEntryAsync(BackupRowVm entry)
+    {
+        var ok = await ConfirmAsync(
+            "Restore Backup?",
+            $"Replace current clinic data with the backup from {entry.DisplayDate}? A safety backup of your current data will be saved first.",
+            confirmLabel: "Restore Backup",
+            cancelLabel: "Cancel");
+        if (!ok) return;
+        var res = await _backup.RestoreBackupZipAsync(entry.FullPath);
+        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
+        SetInfo("Backup restored! Please restart MedLedger to reload fresh data.");
     }
 
     [RelayCommand]
@@ -344,6 +605,24 @@ public partial class SettingsViewModel : ViewModelBase
     public void OpenLogsFolder() => DesktopShell.OpenUrlOrFile(_paths.LogsDirectory);
 
     [RelayCommand]
+    public async Task ExportSupportBundleAsync()
+    {
+        var defaultName = $"MedLedger_Support_{DateTime.Now:yyyyMMdd_HHmm}.zip";
+        var dest = await _dialogs.PickSaveFileAsync("Export Support Bundle", defaultName, "zip", "ZIP Archives", "*.zip");
+        if (string.IsNullOrWhiteSpace(dest)) return;
+
+        try
+        {
+            await SupportBundle.ExportBundleAsync(_paths, dest);
+            SetInfo($"Support bundle saved to {Path.GetFileName(dest)} (no patient data included).");
+        }
+        catch (Exception ex)
+        {
+            SetError(FriendlyErrors.DescribeAndLog(ex, "exporting the support bundle", _paths.LogsDirectory));
+        }
+    }
+
+    [RelayCommand]
     public async Task CheckForUpdatesAsync()
     {
         await _updates.CheckAndDownloadAsync(silent: false);
@@ -359,6 +638,6 @@ public partial class SettingsViewModel : ViewModelBase
         {
             [SettingsKeys.UpdateGitHubToken] = UpdateGitHubToken.Trim()
         });
-        SetInfo("GitHub update token saved (encrypted via OS protector).");
+        SetInfo("Access token saved.");
     }
 }

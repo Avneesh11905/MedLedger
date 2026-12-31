@@ -226,7 +226,7 @@ public partial class PatientsViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            SetError($"Failed to load patients: {ex.Message}");
+            SetError(FriendlyErrors.DescribeAndLog(ex, "loading patients"));
         }
     }
 
@@ -453,14 +453,20 @@ public partial class PatientsViewModel : ViewModelBase
             if (estFromInput) isEstimated = IsDobEstimated = true;
         }
 
+        var defaultCc = PhoneHelper.InferCountryCode(await _settings.GetAsync(SettingsKeys.ClinicPhone, ""));
+        var normalizedPhone = PhoneHelper.Normalize(PhoneE164, defaultCc);
+        var normalizedAlt = string.IsNullOrWhiteSpace(AlternatePhone) ? null : PhoneHelper.Normalize(AlternatePhone, defaultCc);
+        PhoneE164 = normalizedPhone;
+        if (normalizedAlt is not null) AlternatePhone = normalizedAlt;
+
         var cmd = new PatientUpsertCommand(
             FullName,
             dobIso,
             isEstimated,
             Sex,
             string.IsNullOrWhiteSpace(BloodGroup) ? null : BloodGroup.Trim(),
-            PhoneE164.Trim(),
-            string.IsNullOrWhiteSpace(AlternatePhone) ? null : AlternatePhone.Trim(),
+            normalizedPhone,
+            normalizedAlt,
             string.IsNullOrWhiteSpace(Email) ? null : Email.Trim(),
             string.IsNullOrWhiteSpace(Address) ? null : Address.Trim(),
             IsEditing ? SelectedPatientDetail?.EmergencyContactName : null,
@@ -629,8 +635,8 @@ public partial class PatientsViewModel : ViewModelBase
     [RelayCommand]
     public async Task ExportPatientsCsvAsync()
     {
-        var suggested = $"MedLedger_Patients_{DateTime.Now:yyyyMMdd}.csv";
-        var dest = await _dialogs.PickSaveFileAsync("Export Patients CSV", suggested, "csv", "CSV Files", "*.csv");
+        var suggested = $"MedLedger_Patients_{DateTime.Now:yyyyMMdd}.xlsx";
+        var dest = await _dialogs.PickSaveFileAsync("Export Patients to Excel", suggested, "xlsx", "Excel Files", "*.xlsx");
         if (string.IsNullOrWhiteSpace(dest)) return;
 
         var res = await _patients.ExportPatientsCsvAsync(dest, includeInactive: IncludeInactive);
@@ -642,15 +648,21 @@ public partial class PatientsViewModel : ViewModelBase
     [RelayCommand]
     public async Task ImportPatientsCsvAsync()
     {
-        var src = await _dialogs.PickOpenFileAsync("Import Patients CSV", "CSV Files", "*.csv");
+        var src = await _dialogs.PickOpenFileAsync("Import Patients from Excel", "Excel Files", "*.xlsx");
         if (string.IsNullOrWhiteSpace(src)) return;
 
         var res = await _patients.ImportPatientsCsvAsync(src);
         if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
-        var summary = $"CSV import complete: {res.Value!.ImportedCount} imported, {res.Value.SkippedCount} skipped.";
+        var summary = $"Import complete: {res.Value!.ImportedCount} imported, {res.Value.SkippedCount} skipped.";
         if (res.Value.Errors.Count > 0)
             summary += $" First issue: {res.Value.Errors[0]}";
         SetInfo(summary);
         await LoadAsync();
     }
+
+    public Action<SampleCsvPreview>? SampleCsvPreviewHandler { get; set; }
+
+    [RelayCommand]
+    public void DownloadSampleCsv()
+        => SampleCsvPreviewHandler?.Invoke(SampleCsvHelper.PatientsPreview);
 }

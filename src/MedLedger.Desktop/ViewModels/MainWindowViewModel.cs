@@ -15,8 +15,6 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly ISettingsService _settings;
     private readonly IAppPaths _paths;
     private readonly AppUpdateService _updates;
-    private bool _updateBannerDismissed;
-    private string? _notifiedReadyVersion;
 
     public DashboardViewModel Dashboard { get; }
     public AppointmentsViewModel Appointments { get; }
@@ -31,6 +29,7 @@ public partial class MainWindowViewModel : ViewModelBase
     public ConfirmDialogViewModel ConfirmDialog { get; } = new();
     public MedicineEntryDialogViewModel MedicineEntryDialog { get; } = new();
     public PdfPreviewDialogViewModel PdfPreview { get; } = new();
+    public SampleCsvDialogViewModel SampleCsvDialog { get; }
     public BookAppointmentDialogViewModel BookAppointmentDialog { get; }
     public WalkInDialogViewModel WalkInDialog { get; }
     public SetupWizardDialogViewModel SetupWizard { get; }
@@ -43,9 +42,8 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty] private WindowIcon? _appWindowIcon;
     [ObservableProperty] private bool _showBackupBanner;
     [ObservableProperty] private string _backupBannerText = "";
-    [ObservableProperty] private string _appVersionLabel = "Local SQLite • v1.0.0";
-    [ObservableProperty] private bool _showUpdateBanner;
-    [ObservableProperty] private string _updateBannerText = "";
+    [ObservableProperty] private string _appVersionLabel = "MedLedger • v1.0.0";
+    [ObservableProperty] private bool _isUpdateDownloading;
     [ObservableProperty] private bool _isUpdateReadyToRestart;
     [ObservableProperty] private double _zoomScale = 1.0;
 
@@ -85,7 +83,7 @@ public partial class MainWindowViewModel : ViewModelBase
         _settings = settings;
         _paths = paths;
         _updates = updates;
-        AppVersionLabel = $"Local SQLite • v{updates.CurrentVersion}";
+        AppVersionLabel = $"MedLedger • v{updates.CurrentVersion}";
         AppWindowIcon = ClinicIconHelper.LoadDefaultWindowIcon();
         _updates.StateChanged += OnUpdateStateChanged;
         Dashboard = dashboard;
@@ -98,6 +96,7 @@ public partial class MainWindowViewModel : ViewModelBase
         Analytics = analytics;
         Settings = settingsVm;
         BookAppointmentDialog = new BookAppointmentDialogViewModel(appointments, patients);
+        SampleCsvDialog = new SampleCsvDialogViewModel(dialogs);
         WalkInDialog = new WalkInDialogViewModel(patients, appointments, settings);
         SetupWizard = new SetupWizardDialogViewModel(settings, paths, dialogs);
         _currentView = dashboard;
@@ -132,8 +131,12 @@ public partial class MainWindowViewModel : ViewModelBase
         Consultation.PreviewRequested += req => PdfPreview.ShowAsync(req);
         Consultation.MedicineEntryRequested += (title, draft, isEdit) => MedicineEntryDialog.ShowAsync(title, draft, isEdit);
         Settings.SettingsChanged += async () => await RefreshHeaderAsync();
+        Patients.SampleCsvPreviewHandler = SampleCsvDialog.Show;
+        Inventory.SampleCsvPreviewHandler = SampleCsvDialog.Show;
+        Suppliers.SampleCsvPreviewHandler = SampleCsvDialog.Show;
+        Treatments.SampleCsvPreviewHandler = SampleCsvDialog.Show;
 
-        foreach (var vm in new ViewModelBase[] { this, dashboard, appointmentsVm, patientsVm, consultation, inventory, suppliers, treatments, analytics, settingsVm, BookAppointmentDialog, WalkInDialog, SetupWizard })
+        foreach (var vm in new ViewModelBase[] { this, dashboard, appointmentsVm, patientsVm, consultation, inventory, suppliers, treatments, analytics, settingsVm, BookAppointmentDialog, WalkInDialog, SetupWizard, SampleCsvDialog })
         {
             vm.NotificationRaised += (msg, isError) => Toasts.Show(msg, isError);
             vm.ConfirmationHandler = req => ConfirmDialog.ShowAsync(req);
@@ -184,46 +187,14 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         Dispatcher.UIThread.Post(() =>
         {
-            AppVersionLabel = $"Local SQLite • v{state.CurrentVersion}";
+            AppVersionLabel = $"MedLedger • v{state.CurrentVersion}";
+            IsUpdateDownloading = state.IsCheckingOrDownloading && state.IsUpdateAvailable;
             IsUpdateReadyToRestart = state.IsReadyToRestart;
-
-            if (state.IsReadyToRestart)
-            {
-                UpdateBannerText = state.StatusText;
-                if (_notifiedReadyVersion != state.TargetVersion)
-                {
-                    _notifiedReadyVersion = state.TargetVersion;
-                    _updateBannerDismissed = false;
-                    ShowUpdateBanner = true;
-                    SetInfo($"Update v{state.TargetVersion} is ready — click Restart & Update.");
-                }
-                else if (!_updateBannerDismissed)
-                {
-                    ShowUpdateBanner = true;
-                }
-            }
-            else if (state.IsUpdateAvailable)
-            {
-                UpdateBannerText = state.StatusText;
-                if (!_updateBannerDismissed)
-                    ShowUpdateBanner = true;
-            }
-            else
-            {
-                ShowUpdateBanner = false;
-            }
         });
     }
 
     [RelayCommand]
     public void ApplyUpdateAndRestart() => _updates.ApplyAndRestart();
-
-    [RelayCommand]
-    public void DismissUpdateBanner()
-    {
-        _updateBannerDismissed = true;
-        ShowUpdateBanner = false;
-    }
 
     public async Task AdjustZoomAsync(double delta)
     {
@@ -328,6 +299,18 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (ReferenceEquals(CurrentView, Consultation) && section != "Consultation")
             await Consultation.FlushPendingDraftAsync();
+
+        if (ReferenceEquals(CurrentView, Settings) && section != "Settings" && Settings.HasUnsavedChanges)
+        {
+            var saveFirst = await ConfirmAsync(
+                "Unsaved Changes",
+                "You have unsaved changes in Settings. Save them before leaving?",
+                confirmLabel: "Save & Leave",
+                cancelLabel: "Discard",
+                isDanger: false);
+            if (saveFirst)
+                await Settings.SaveSettingsAsync();
+        }
 
         ActiveSection = section;
         switch (section)

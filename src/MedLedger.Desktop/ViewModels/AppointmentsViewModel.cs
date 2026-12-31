@@ -98,7 +98,7 @@ public partial class AppointmentsViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            SetError($"Failed to load appointments: {ex.Message}");
+            SetError(FriendlyErrors.DescribeAndLog(ex, "loading appointments"));
         }
     }
 
@@ -205,7 +205,7 @@ public partial class AppointmentsViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            SetError($"Could not open browser for WhatsApp link: {ex.Message}");
+            SetError(FriendlyErrors.DescribeAndLog(ex, "opening the WhatsApp link"));
         }
         await LoadAsync();
     }

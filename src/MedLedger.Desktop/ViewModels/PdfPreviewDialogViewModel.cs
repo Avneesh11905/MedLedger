@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MedLedger.Desktop.Helpers;
 using MedLedger.SharedKernel;
 
 namespace MedLedger.Desktop.ViewModels;
@@ -79,7 +80,7 @@ public sealed partial class PdfPreviewDialogViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            ErrorText = $"Preview failed: {ex.Message}";
+            ErrorText = FriendlyErrors.DescribeAndLog(ex, "creating the preview");
             Subtitle = "";
         }
         finally

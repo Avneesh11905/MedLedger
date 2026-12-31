@@ -110,6 +110,87 @@ public sealed class BackupService(
         }
     }
 
+    public async Task<Result<string?>> RunDailyAutoBackupAsync(CancellationToken ct = default)
+    {
+        const int maxKeep = 14;
+        try
+        {
+            var autoDir = Path.Combine(paths.RootDirectory, "backups");
+            Directory.CreateDirectory(autoDir);
+            var todayName = $"auto-backup-{DateTime.Now:yyyy-MM-dd}.zip";
+            var todayPath = Path.Combine(autoDir, todayName);
+
+            string? createdPath = null;
+            if (!File.Exists(todayPath))
+            {
+                var res = await CreateBackupZipAsync(todayPath, ct);
+                if (!res.IsSuccess)
+                    return Result<string?>.Failure(res.Error!.Code, res.Error.Message);
+                createdPath = todayPath;
+                PruneOldAutoBackups(autoDir, maxKeep);
+            }
+
+            // Mirror to optional user-chosen cloud/external folder (OneDrive, Google Drive, USB, etc.).
+            var customFolder = await settings.GetAsync(SettingsKeys.AutoBackupFolder, "", ct);
+            if (!string.IsNullOrWhiteSpace(customFolder) && Directory.Exists(customFolder))
+            {
+                var mirrorPath = Path.Combine(customFolder, todayName);
+                if (!File.Exists(mirrorPath) && File.Exists(todayPath))
+                {
+                    File.Copy(todayPath, mirrorPath, overwrite: false);
+                    PruneOldAutoBackups(customFolder, maxKeep);
+                }
+            }
+
+            return Result<string?>.Success(createdPath);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Daily auto-backup failed.");
+            return Result<string?>.Failure("AUTO_BACKUP_FAILED", ex.Message);
+        }
+    }
+
+    public IReadOnlyList<BackupEntry> ListRecentBackups(string? customFolder = null)
+    {
+        var folders = new List<string> { Path.Combine(paths.RootDirectory, "backups") };
+        if (!string.IsNullOrWhiteSpace(customFolder) && Directory.Exists(customFolder)
+            && !string.Equals(Path.GetFullPath(customFolder), Path.GetFullPath(folders[0]), StringComparison.OrdinalIgnoreCase))
+        {
+            folders.Add(customFolder);
+        }
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var entries = new List<BackupEntry>();
+        foreach (var dir in folders)
+        {
+            if (!Directory.Exists(dir)) continue;
+            foreach (var file in Directory.EnumerateFiles(dir, "*.zip"))
+            {
+                var info = new FileInfo(file);
+                if (!seen.Add(info.Name)) continue;
+                entries.Add(new BackupEntry(info.FullName, info.Name, info.LastWriteTime, info.Length));
+            }
+        }
+
+        return entries.OrderByDescending(e => e.CreatedLocal).Take(20).ToList();
+    }
+
+    private static void PruneOldAutoBackups(string directory, int maxKeep)
+    {
+        try
+        {
+            var old = Directory.EnumerateFiles(directory, "auto-backup-*.zip")
+                .Select(p => new FileInfo(p))
+                .OrderByDescending(f => f.LastWriteTimeUtc)
+                .Skip(maxKeep)
+                .ToList();
+            foreach (var f in old)
+                f.Delete();
+        }
+        catch { }
+    }
+
     private static void AddDirectoryToZip(ZipArchive zip, string sourceDir, string entryPrefix)
     {
         if (!Directory.Exists(sourceDir)) return;
