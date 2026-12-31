@@ -17,6 +17,7 @@ public sealed record UpdateState(
 public sealed class AppUpdateService(ISettingsService settings, ILogger<AppUpdateService> logger)
 {
     public const string GitHubRepoUrl = "https://github.com/Avneesh11905/MedLedger";
+    private static readonly TimeSpan CheckTimeout = TimeSpan.FromSeconds(20);
 
     private UpdateManager? _manager;
     private UpdateInfo? _pendingUpdate;
@@ -58,7 +59,7 @@ public sealed class AppUpdateService(ISettingsService settings, ILogger<AppUpdat
             var installedVersion = _manager.CurrentVersion?.ToString() ?? CurrentVersion;
             Publish(new UpdateState(installedVersion, "Checking GitHub Releases...", true, false, false));
 
-            var update = await _manager.CheckForUpdatesAsync();
+            var update = await _manager.CheckForUpdatesAsync().WaitAsync(CheckTimeout, ct);
             if (update is null)
             {
                 _pendingUpdate = null;
@@ -75,13 +76,23 @@ public sealed class AppUpdateService(ISettingsService settings, ILogger<AppUpdat
             Publish(new UpdateState(installedVersion, "Restart to update", false, true, true));
             logger.LogInformation("Velopack update v{Version} downloaded and ready to apply.", targetVer);
         }
+        catch (TimeoutException)
+        {
+            logger.LogWarning("Update check timed out after {Seconds}s.", CheckTimeout.TotalSeconds);
+            Publish(new UpdateState(
+                CurrentVersion: _manager?.CurrentVersion?.ToString() ?? CurrentVersion,
+                StatusText: "Couldn't reach the update server in time. Check your internet connection and click Check for Updates to try again.",
+                IsCheckingOrDownloading: false,
+                IsUpdateAvailable: false,
+                IsReadyToRestart: false));
+        }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Update check failed.");
             var status = ex is HttpRequestException h && h.StatusCode == System.Net.HttpStatusCode.NotFound
-                ? "Could not reach GitHub Releases (404). If the repository is private, save a read-only GitHub token below."
+                ? "Couldn't reach the update server. If the repository is private, check your access token under Advanced."
                 : ex is HttpRequestException h2 && h2.StatusCode is System.Net.HttpStatusCode.Unauthorized or System.Net.HttpStatusCode.Forbidden
-                    ? "GitHub rejected the access token (check Contents: Read permission)."
+                    ? "The access token was rejected. Please check it under Advanced settings."
                     : silent
                         ? "Automatic update check failed. Click Check for Updates to retry."
                         : FriendlyErrors.Describe(ex, "checking for updates");
