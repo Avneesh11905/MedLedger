@@ -17,7 +17,7 @@
       </WrapPanel>
       <StackPanel VerticalAlignment="Center" Spacing="2">
         <TextBlock Classes="h1" Text="Medicine Stock"/>
-        <TextBlock Classes="muted" Text="Registry, unit-safe ledger, CSV import, and live visual status badges" TextWrapping="Wrap"/>
+        <TextBlock Classes="muted" Text="Medicine directory, stock history, Excel import, and live stock status" TextWrapping="Wrap"/>
       </StackPanel>
     </DockPanel>
 

@@ -103,7 +103,7 @@
           <StackPanel Spacing="10">
             <StackPanel>
               <TextBlock Classes="h2" Text="Today's Reminders"/>
-              <TextBlock Classes="muted" Text="Patient WhatsApp links ready to send (no doctor alerts in v1)"/>
+              <TextBlock Classes="muted" Text="Patient WhatsApp reminders ready to send"/>
             </StackPanel>
             <ItemsControl ItemsSource="{Binding Reminders}">
               <ItemsControl.ItemTemplate>

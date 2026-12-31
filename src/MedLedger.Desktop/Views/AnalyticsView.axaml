@@ -188,7 +188,7 @@
               <StackPanel Spacing="10">
                 <DockPanel>
                   <TextBlock DockPanel.Dock="Right" Classes="muted" Text="{Binding TierSummary}"/>
-                  <TextBlock Classes="h2" Text="Unit-Safe Usage Ranking (by Dispense Tx count)"/>
+                  <TextBlock Classes="h2" Text="Most Used Medicines (by times dispensed)"/>
                 </DockPanel>
                 <ItemsControl ItemsSource="{Binding StockRows}">
                   <ItemsControl.ItemTemplate>

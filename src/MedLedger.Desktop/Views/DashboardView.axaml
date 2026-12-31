@@ -109,12 +109,12 @@
           </StackPanel>
         </Border>
 
-        <!-- Stock Attention (Visual Badges Only in v1) -->
+        <!-- Stock Attention -->
         <Border Grid.Column="1" Classes="card" Margin="8,0">
           <StackPanel Spacing="12">
             <StackPanel>
               <TextBlock Classes="h2" Text="Stock Badges"/>
-              <TextBlock Classes="muted" Text="Live in-app thresholds (no email alerts in v1)"/>
+              <TextBlock Classes="muted" Text="Items at or below reorder levels"/>
             </StackPanel>
 
             <ItemsControl ItemsSource="{Binding StockAttention}">
