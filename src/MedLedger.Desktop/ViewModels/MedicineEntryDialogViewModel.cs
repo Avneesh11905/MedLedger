@@ -14,13 +14,11 @@ public sealed partial class MedicineEntryDialogViewModel : ObservableObject
     [ObservableProperty] private string? _inlineError;
 
     public bool HasDraft => Draft != null;
-    public bool IsTotalQtyHintVisible => Draft != null;
     public bool IsGivenNowEditable => Draft?.IsInClinic == true;
 
     partial void OnDraftChanged(PrescriptionLineVm? value)
     {
         OnPropertyChanged(nameof(HasDraft));
-        OnPropertyChanged(nameof(IsTotalQtyHintVisible));
         OnPropertyChanged(nameof(IsGivenNowEditable));
     }
 

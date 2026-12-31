@@ -130,9 +130,7 @@ public sealed class QuestPdfGenerator : IPdfGenerator
                     }
 
                     // Unified Prescription Table (Rx) — no confusing split into clinic vs external
-                    var rxList = m.AllPrescriptions is { Count: > 0 }
-                        ? m.AllPrescriptions
-                        : m.InClinicItems.Concat(m.ExternalItems).ToList();
+                    var rxList = m.AllPrescriptions ?? [];
                     if (rxList.Count > 0)
                     {
                         col.Item().Column(rx =>

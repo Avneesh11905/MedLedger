@@ -20,12 +20,6 @@ public sealed class AppPaths : IAppPaths
         EnsureDirectories();
     }
 
-    public AppPaths(string customRootDirectory)
-    {
-        RootDirectory = customRootDirectory;
-        EnsureDirectories();
-    }
-
     private void EnsureDirectories()
     {
         Directory.CreateDirectory(DataDirectory);

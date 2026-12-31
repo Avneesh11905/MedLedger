@@ -271,7 +271,7 @@ public sealed class InventoryService(MedLedgerDbContext db) : IInventoryService
         return Result<StockTransaction>.Success(entry);
     }
 
-    public async Task<Result<StockTransaction>> ReverseDispensedStockAsync(Guid prescriptionItemId, string reason, string? authorName = null, CancellationToken ct = default)
+    public async Task<Result<StockTransaction>> ReverseDispensedStockAsync(Guid prescriptionItemId, string reason, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(reason))
             return Result<StockTransaction>.Failure("VALIDATION", "Reason is mandatory for stock reversal.");
@@ -304,7 +304,7 @@ public sealed class InventoryService(MedLedgerDbContext db) : IInventoryService
         };
         db.StockTransactions.Add(entry);
 
-        var author = await CounterHelper.GetAuthorFallbackAsync(db, authorName, ct);
+        var author = await CounterHelper.GetAuthorFallbackAsync(db, null, ct);
         db.ConsultationAddendums.Add(new ConsultationAddendum
         {
             Id = Guid.NewGuid(),
@@ -329,7 +329,7 @@ public sealed class InventoryService(MedLedgerDbContext db) : IInventoryService
         return Result<StockTransaction>.Success(entry);
     }
 
-    public async Task<Result<StockTransaction>> UndoReturnStockAsync(Guid prescriptionItemId, string reason, string? authorName = null, CancellationToken ct = default)
+    public async Task<Result<StockTransaction>> UndoReturnStockAsync(Guid prescriptionItemId, string reason, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(reason))
             return Result<StockTransaction>.Failure("VALIDATION", "Reason is mandatory to undo a stock return.");
@@ -372,7 +372,7 @@ public sealed class InventoryService(MedLedgerDbContext db) : IInventoryService
         };
         db.StockTransactions.Add(entry);
 
-        var author = await CounterHelper.GetAuthorFallbackAsync(db, authorName, ct);
+        var author = await CounterHelper.GetAuthorFallbackAsync(db, null, ct);
         db.ConsultationAddendums.Add(new ConsultationAddendum
         {
             Id = Guid.NewGuid(),
@@ -487,14 +487,59 @@ public sealed class InventoryService(MedLedgerDbContext db) : IInventoryService
             .ToListAsync(ct);
     }
 
+    public async Task<Result<int>> ExportMedicinesCsvAsync(string filePath, bool includeInactive = true, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(filePath))
+            return Result<int>.Failure("VALIDATION", "Destination file path is required.");
+
+        var q = db.Medicines.AsNoTracking().AsQueryable();
+        if (!includeInactive) q = q.Where(m => m.IsActive);
+        var rows = await q.OrderBy(m => m.GenericName).ToListAsync(ct);
+
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("sku,generic_name,base_unit,opening_qty,low_threshold,critical_threshold,unit_price,brand_name,category,strength_form,manufacturer,unit_cost,pack_unit,pack_size,is_active");
+        foreach (var m in rows)
+        {
+            sb.AppendLine(string.Join(",",
+                CsvHelper.Escape(m.Sku),
+                CsvHelper.Escape(m.GenericName),
+                CsvHelper.Escape(m.BaseUnit),
+                CsvHelper.FormatDecimal(ScaledMath.FromMilliUnits(m.CurrentQuantityMilli)),
+                CsvHelper.FormatDecimal(ScaledMath.FromMilliUnits(m.LowThresholdMilli)),
+                CsvHelper.FormatDecimal(ScaledMath.FromMilliUnits(m.CriticalThresholdMilli)),
+                m.UnitPriceMinor.HasValue ? CsvHelper.FormatMoney(m.UnitPriceMinor.Value) : "",
+                CsvHelper.Escape(m.BrandName),
+                CsvHelper.Escape(m.Category),
+                CsvHelper.Escape(m.StrengthForm),
+                CsvHelper.Escape(m.Manufacturer),
+                m.UnitCostMinor.HasValue ? CsvHelper.FormatMoney(m.UnitCostMinor.Value) : "",
+                CsvHelper.Escape(m.PackUnit),
+                m.PackSizeMilli.HasValue ? CsvHelper.FormatDecimal(ScaledMath.FromMilliUnits(m.PackSizeMilli.Value)) : "",
+                m.IsActive ? "true" : "false"));
+        }
+
+        await CsvHelper.WriteFileAsync(filePath, sb.ToString(), ct);
+        return Result<int>.Success(rows.Count);
+    }
+
     public async Task<Result<CsvImportResult>> ImportMedicinesCsvAsync(string filePath, CancellationToken ct = default)
     {
         if (!File.Exists(filePath))
             return Result<CsvImportResult>.Failure("NOT_FOUND", "CSV file not found.");
 
-        var lines = await File.ReadAllLinesAsync(filePath, ct);
-        if (lines.Length <= 1)
+        var text = await File.ReadAllTextAsync(filePath, System.Text.Encoding.UTF8, ct);
+        var records = CsvHelper.Parse(text);
+        if (records.Count <= 1)
             return Result<CsvImportResult>.Failure("EMPTY_CSV", "CSV file has no data rows.");
+
+        var headers = CsvHelper.BuildHeaderMap(records[0]);
+        var hasNamedHeaders = headers.ContainsKey("sku") && headers.ContainsKey("generic_name") && headers.ContainsKey("base_unit");
+
+        string? Col(List<string> row, string name, int fallbackIndex)
+        {
+            if (hasNamedHeaders) return CsvHelper.Col(row, headers, name);
+            return fallbackIndex < row.Count && !string.IsNullOrWhiteSpace(row[fallbackIndex]) ? row[fallbackIndex].Trim() : null;
+        }
 
         int imported = 0, skipped = 0;
         var errors = new List<string>();
@@ -502,35 +547,60 @@ public sealed class InventoryService(MedLedgerDbContext db) : IInventoryService
         var now = UtcTime.NowUtc();
 
         await using var tx = await db.BeginImmediateAsync(ct);
-        for (var i = 1; i < lines.Length; i++)
+        for (var i = 1; i < records.Count; i++)
         {
-            if (string.IsNullOrWhiteSpace(lines[i])) continue;
-            var cols = lines[i].Split(',').Select(c => c.Trim().Trim('"')).ToArray();
-            if (cols.Length < 6) { skipped++; errors.Add($"Line {i + 1}: expected at least 6 columns (sku,generic_name,base_unit,opening_qty,low_threshold,critical_threshold)."); continue; }
+            var row = records[i];
+            if (row.All(string.IsNullOrWhiteSpace)) continue;
 
-            var sku = cols[0].ToUpperInvariant();
+            var skuRaw = Col(row, "sku", 0);
+            var genericName = Col(row, "generic_name", 1);
+            var baseUnitRaw = Col(row, "base_unit", 2);
+            var openingRaw = Col(row, "opening_qty", 3);
+            var lowRaw = Col(row, "low_threshold", 4);
+            var critRaw = Col(row, "critical_threshold", 5);
+            if (skuRaw is null || genericName is null || baseUnitRaw is null || openingRaw is null || lowRaw is null || critRaw is null)
+            { skipped++; errors.Add($"Line {i + 1}: expected at least 6 columns (sku,generic_name,base_unit,opening_qty,low_threshold,critical_threshold)."); continue; }
+
+            var sku = skuRaw.ToUpperInvariant();
             if (!seenSkus.Add(sku) || await db.Medicines.AnyAsync(m => m.Sku == sku, ct)) { skipped++; errors.Add($"Line {i + 1}: duplicate SKU {sku}."); continue; }
-            if (!decimal.TryParse(cols[3], System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var openingQty)
-                || !decimal.TryParse(cols[4], System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var low)
-                || !decimal.TryParse(cols[5], System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var crit))
+            if (!CsvHelper.TryParseDecimal(openingRaw, out var openingQty)
+                || !CsvHelper.TryParseDecimal(lowRaw, out var low)
+                || !CsvHelper.TryParseDecimal(critRaw, out var crit))
             { skipped++; errors.Add($"Line {i + 1}: invalid numeric values."); continue; }
 
-            var baseUnit = cols[2].ToUpperInvariant();
+            var baseUnit = baseUnitRaw.ToUpperInvariant();
             if (!DomainConstants.ValidUnits.Contains(baseUnit) || crit < 0 || low <= crit)
             { skipped++; errors.Add($"Line {i + 1}: invalid unit or thresholds."); continue; }
+
+            var priceRaw = Col(row, "unit_price", 6);
+            var costRaw = Col(row, "unit_cost", 11);
+            var packUnit = Col(row, "pack_unit", 12)?.ToUpperInvariant();
+            var packSizeRaw = Col(row, "pack_size", 13);
+            long? packSizeMilli = null;
+            if (!string.IsNullOrWhiteSpace(packUnit) && CsvHelper.TryParseDecimal(packSizeRaw, out var ps) && ps > 0 && DomainConstants.ValidUnits.Contains(packUnit) && !string.Equals(packUnit, baseUnit, StringComparison.OrdinalIgnoreCase))
+                packSizeMilli = ScaledMath.ToMilliUnits(ps);
+            else
+                packUnit = null;
 
             var openMilli = ScaledMath.ToMilliUnits(openingQty);
             var med = new Medicine
             {
                 Id = Guid.NewGuid(),
                 Sku = sku,
-                GenericName = cols[1],
+                GenericName = genericName,
+                BrandName = Col(row, "brand_name", 7),
+                Category = Col(row, "category", 8),
+                StrengthForm = Col(row, "strength_form", 9),
+                Manufacturer = Col(row, "manufacturer", 10),
                 BaseUnit = baseUnit,
+                PackUnit = packUnit,
+                PackSizeMilli = packSizeMilli,
                 CurrentQuantityMilli = openMilli,
                 LowThresholdMilli = ScaledMath.ToMilliUnits(low),
                 CriticalThresholdMilli = ScaledMath.ToMilliUnits(crit),
-                UnitPriceMinor = cols.Length > 6 && decimal.TryParse(cols[6], System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var price) ? ScaledMath.ToMinorUnits(price) : null,
-                IsActive = true,
+                UnitPriceMinor = priceRaw is not null && CsvHelper.TryParseDecimal(priceRaw, out var price) && price >= 0 ? ScaledMath.ToMinorUnits(price) : null,
+                UnitCostMinor = costRaw is not null && CsvHelper.TryParseDecimal(costRaw, out var cost) && cost >= 0 ? ScaledMath.ToMinorUnits(cost) : null,
+                IsActive = CsvHelper.ParseBool(Col(row, "is_active", 14), fallback: true),
                 CreatedAt = now,
                 UpdatedAt = now
             };
@@ -568,6 +638,69 @@ public sealed class InventoryService(MedLedgerDbContext db) : IInventoryService
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return Result<CsvImportResult>.Success(new CsvImportResult(imported, skipped, errors));
+    }
+
+    public async Task<Result> DeleteMedicineAsync(Guid id, CancellationToken ct = default)
+    {
+        await using var tx = await db.BeginImmediateAsync(ct);
+        var med = await db.Medicines.FirstOrDefaultAsync(m => m.Id == id, ct);
+        if (med is null) return Result.Failure("NOT_FOUND", "Medicine not found.");
+
+        var hasRx = await db.PrescriptionItems.AsNoTracking().AnyAsync(p => p.MedicineId == id, ct);
+        if (hasRx)
+            return Result.Failure("HAS_HISTORY", "This medicine is referenced by prescriptions. Archive it instead.");
+
+        var txs = await db.StockTransactions.Where(t => t.MedicineId == id).ToListAsync(ct);
+        var hasNonOpeningHistory = txs.Any(t => t.TxType != "RESTOCK_IN") || txs.Count > 1;
+        if (hasNonOpeningHistory)
+            return Result.Failure("HAS_HISTORY", "This medicine has stock ledger history. Archive it instead.");
+
+        if (txs.Count > 0)
+            db.StockTransactions.RemoveRange(txs);
+
+        db.Medicines.Remove(med);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return Result.Success();
+    }
+
+    public async Task<Result> DeleteRestockAsync(Guid transactionId, CancellationToken ct = default)
+    {
+        await using var tx = await db.BeginImmediateAsync(ct);
+        var target = await db.StockTransactions.FirstOrDefaultAsync(t => t.Id == transactionId, ct);
+        if (target is null) return Result.Failure("NOT_FOUND", "Stock transaction not found.");
+        if (target.TxType != "RESTOCK_IN")
+            return Result.Failure("INVALID_TYPE", "Only RESTOCK_IN entries can be deleted.");
+
+        var med = await db.Medicines.FirstOrDefaultAsync(m => m.Id == target.MedicineId, ct);
+        if (med is null) return Result.Failure("NOT_FOUND", "Medicine not found.");
+
+        var remaining = (await db.StockTransactions
+            .Where(t => t.MedicineId == med.Id && t.Id != target.Id)
+            .ToListAsync(ct))
+            .OrderBy(t => t.CreatedAt, StringComparer.Ordinal)
+            .ThenByDescending(t => t.QuantityDeltaMilli > 0)
+            .ThenBy(t => t.Id)
+            .ToList();
+
+        long running = 0;
+        foreach (var row in remaining)
+        {
+            running += row.QuantityDeltaMilli;
+            if (running < 0)
+            {
+                db.ChangeTracker.Clear();
+                return Result.Failure("INSUFFICIENT_STOCK", "Deleting this stock-in would make stock balance negative. Adjust or write off stock instead.");
+            }
+            row.BalanceAfterMilli = running;
+        }
+
+        med.CurrentQuantityMilli = running;
+        med.UpdatedAt = UtcTime.NowUtc();
+        db.StockTransactions.Remove(target);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return Result.Success();
     }
 
     private static string? ValidateMedicine(MedicineUpsertCommand cmd)

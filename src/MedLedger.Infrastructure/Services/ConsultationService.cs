@@ -239,7 +239,7 @@ public sealed class ConsultationService(
         return Result<FinalizeConsultationResult>.Success(new FinalizeConsultationResult(c, deltas));
     }
 
-    public async Task<Result<ConsultationAddendum>> AddAddendumAsync(Guid consultationId, string noteText, string? authorName = null, CancellationToken ct = default)
+    public async Task<Result<ConsultationAddendum>> AddAddendumAsync(Guid consultationId, string noteText, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(noteText)) return Result<ConsultationAddendum>.Failure("VALIDATION", "Addendum text is required.");
         var c = await db.Consultations.FirstOrDefaultAsync(x => x.Id == consultationId, ct);
@@ -247,7 +247,7 @@ public sealed class ConsultationService(
         if (c.Status != "FINALIZED") return Result<ConsultationAddendum>.Failure("INVALID_STATUS", "Addendums apply only to finalized consultations.");
 
         var now = UtcTime.NowUtc();
-        var author = await CounterHelper.GetAuthorFallbackAsync(db, authorName, ct);
+        var author = await CounterHelper.GetAuthorFallbackAsync(db, null, ct);
         var addendum = new ConsultationAddendum
         {
             Id = Guid.NewGuid(),
@@ -271,7 +271,7 @@ public sealed class ConsultationService(
         return Result<ConsultationAddendum>.Success(addendum);
     }
 
-    public async Task<Result<Consultation>> UpdatePaymentAsync(Guid consultationId, string paymentStatus, string? paymentMode = null, string? paidAtUtc = null, decimal? consultationFee = null, decimal? medicineCharge = null, decimal? discountAmount = null, CancellationToken ct = default, IReadOnlyList<ConsultationTreatmentDraft>? treatmentFees = null)
+    public async Task<Result<Consultation>> UpdatePaymentAsync(Guid consultationId, string paymentStatus, string? paymentMode = null, decimal? consultationFee = null, decimal? medicineCharge = null, decimal? discountAmount = null, CancellationToken ct = default, IReadOnlyList<ConsultationTreatmentDraft>? treatmentFees = null)
     {
         var c = await db.Consultations.Include(x => x.Treatments).FirstOrDefaultAsync(x => x.Id == consultationId, ct);
         if (c is null) return Result<Consultation>.Failure("NOT_FOUND", "Consultation not found.");
@@ -301,7 +301,7 @@ public sealed class ConsultationService(
                 return Result<Consultation>.Failure("VALIDATION", "Payment mode is required for non-zero PAID visits.");
             c.PaymentStatus = "PAID";
             c.PaymentMode = net > 0 ? paymentMode : null;
-            c.PaidAt = string.IsNullOrWhiteSpace(paidAtUtc) ? now : paidAtUtc;
+            c.PaidAt = now;
         }
         else if (status is "UNPAID" or "WAIVED")
         {

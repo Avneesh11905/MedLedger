@@ -25,7 +25,6 @@ public sealed partial class WalkInDialogViewModel : ViewModelBase
     [ObservableProperty] private string _patientSearchText = "";
     [ObservableProperty] private string? _inlineError;
 
-    public bool IsExistingPatient => !IsNewPatient;
     public int SelectedTabIndex
     {
         get => IsNewPatient ? 0 : 1;
@@ -52,7 +51,6 @@ public sealed partial class WalkInDialogViewModel : ViewModelBase
     partial void OnIsNewPatientChanged(bool value)
     {
         InlineError = null;
-        OnPropertyChanged(nameof(IsExistingPatient));
         OnPropertyChanged(nameof(SelectedTabIndex));
         OnPropertyChanged(nameof(PrimaryButtonLabel));
     }
@@ -78,12 +76,6 @@ public sealed partial class WalkInDialogViewModel : ViewModelBase
 
         IsOpen = true;
     }
-
-    [RelayCommand]
-    public void SwitchToNew() => IsNewPatient = true;
-
-    [RelayCommand]
-    public void SwitchToExisting() => IsNewPatient = false;
 
     [RelayCommand]
     public void Cancel()

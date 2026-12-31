@@ -10,7 +10,7 @@ using MedLedger.SharedKernel;
 
 namespace MedLedger.Desktop.ViewModels;
 
-public sealed record PatientRow(Guid Id, string PatientCode, string FullName, string Phone, string Sex, string? DateOfBirth, string PreferredChannel, bool IsActive, string StatusLabel, bool HasUnpaid = false);
+public sealed record PatientRow(Guid Id, string PatientCode, string FullName, string Phone, bool IsActive, string StatusLabel, bool HasUnpaid = false);
 
 public sealed record PatientPrescriptionSummary(string MedicineName, string DosageLine, string SourceBadge, string QuantityText, string Instructions)
 {
@@ -52,8 +52,7 @@ public sealed record PatientAppointmentDetailVm(
     string DateTimeLocal,
     string Status,
     string ChiefComplaint,
-    string WalkInLabel,
-    string Notes);
+    string WalkInLabel);
 
 public partial class PatientsViewModel : ViewModelBase
 {
@@ -212,8 +211,8 @@ public partial class PatientsViewModel : ViewModelBase
                 else archived++;
                 if (hasUnpaid) unpaid++;
                 Patients.Add(new PatientRow(
-                    p.Id, p.PatientCode, p.FullName, p.PhoneE164, p.Sex, p.DateOfBirth,
-                    p.PreferredChannel, p.IsActive, p.IsActive ? "ACTIVE" : "ARCHIVED", hasUnpaid));
+                    p.Id, p.PatientCode, p.FullName, p.PhoneE164,
+                    p.IsActive, p.IsActive ? "ACTIVE" : "ARCHIVED", hasUnpaid));
             }
 
             TotalPatients = Patients.Count;
@@ -308,8 +307,7 @@ public partial class PatientsViewModel : ViewModelBase
                 $"{startLocal:dd MMM yyyy, hh:mm tt} – {endLocal:hh:mm tt}",
                 a.Status,
                 string.IsNullOrWhiteSpace(a.ChiefComplaint) ? "—" : a.ChiefComplaint,
-                walkInLabel,
-                string.IsNullOrWhiteSpace(a.InternalNotes) ? "" : a.InternalNotes));
+                walkInLabel));
         }
     }
 
@@ -606,6 +604,25 @@ public partial class PatientsViewModel : ViewModelBase
         var res = await _patients.SetActiveAsync(SelectedPatient.Id, !SelectedPatient.IsActive);
         if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
         SetInfo(SelectedPatient.IsActive ? "Patient archived." : "Patient restored.");
+        await LoadAsync();
+    }
+
+    [RelayCommand]
+    public async Task DeletePatientAsync()
+    {
+        if (SelectedPatient == null) return;
+        var p = SelectedPatient;
+        var ok = await ConfirmAsync(
+            "Delete Patient?",
+            $"Permanently delete '{p.FullName}' ({p.PatientCode})? Only patients without finalized consultation history can be deleted. Unvisited/draft appointments will also be removed.",
+            confirmLabel: "Delete",
+            cancelLabel: "Keep");
+        if (!ok) return;
+
+        var res = await _patients.DeleteAsync(p.Id);
+        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
+        SelectedPatient = null;
+        SetInfo($"Deleted patient '{p.FullName}'.");
         await LoadAsync();
     }
 

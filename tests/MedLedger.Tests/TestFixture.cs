@@ -35,7 +35,8 @@ internal sealed class TempAppPaths : IAppPaths, IDisposable
 
     public void Dispose()
     {
-        SqliteConnection.ClearAllPools();
+        using (var conn = new SqliteConnection($"Data Source={DatabasePath}"))
+            SqliteConnection.ClearPool(conn);
         try { if (Directory.Exists(RootDirectory)) Directory.Delete(RootDirectory, recursive: true); } catch { }
     }
 }

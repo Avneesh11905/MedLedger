@@ -157,7 +157,7 @@ public class InventoryAndConsultationTests
         // Backup zip includes data/medledger.db
         var zipPath = Path.Combine(fx.Paths.RootDirectory, "test-backup.zip");
         var backup = await fx.Backup.CreateBackupZipAsync(zipPath);
-        Assert.True(backup.IsSuccess);
+        Assert.True(backup.IsSuccess, $"{backup.Error?.Code}: {backup.Error?.Message}");
         using var zip = ZipFile.OpenRead(zipPath);
         Assert.Contains(zip.Entries, e => e.FullName.Replace('\\', '/') == "data/medledger.db");
     }
@@ -429,5 +429,138 @@ public class InventoryAndConsultationTests
 
         var inv = await fx.Reports.GenerateInvoicePdfAsync(draft.Id, "A4");
         Assert.True(inv.IsSuccess);
+    }
+
+    [Fact]
+    public async Task CsvExportImport_Medicines_Suppliers_And_Treatments_RoundTrip()
+    {
+        using var fx = new TestFixture();
+
+        // Medicines: create with comma/quotes in fields + pack config, export, wipe via second fixture? Just export & re-import dedup + new row.
+        var med = (await fx.Inventory.CreateAsync(new MedicineUpsertCommand(
+            "EXP-001", "Ibuprofen, 400mg", "Brufen", "Pain", "Tablet", "Abbott \"IN\"",
+            2.50m, 5.75m, "TABLET", "STRIP", 10m, 20m, 5m))).Value!;
+        await fx.Inventory.RestockAsync(med.Id, new RestockCommand(30m, "TABLET", "B1", null, null));
+
+        var medCsv = Path.Combine(fx.Paths.RootDirectory, "meds_export.csv");
+        var medExp = await fx.Inventory.ExportMedicinesCsvAsync(medCsv);
+        Assert.True(medExp.IsSuccess);
+        Assert.Equal(1, medExp.Value);
+
+        // Re-importing same file skips duplicate SKU cleanly.
+        var medDup = await fx.Inventory.ImportMedicinesCsvAsync(medCsv);
+        Assert.True(medDup.IsSuccess);
+        Assert.Equal(0, medDup.Value!.ImportedCount);
+        Assert.Equal(1, medDup.Value.SkippedCount);
+
+        // Import into a clean DB verifies full round-trip of quoted fields, cost/price, and pack config.
+        using var fx2 = new TestFixture();
+        var medImp = await fx2.Inventory.ImportMedicinesCsvAsync(medCsv);
+        Assert.True(medImp.IsSuccess);
+        Assert.Equal(1, medImp.Value!.ImportedCount);
+        var loadedMed = (await fx2.Inventory.SearchMedicinesAsync("EXP-001")).Single();
+        Assert.Equal("Ibuprofen, 400mg", loadedMed.GenericName);
+        Assert.Equal("Abbott \"IN\"", loadedMed.Manufacturer);
+        Assert.Equal(250L, loadedMed.UnitCostMinor);
+        Assert.Equal(575L, loadedMed.UnitPriceMinor);
+        Assert.Equal("STRIP", loadedMed.PackUnit);
+        Assert.Equal(10_000L, loadedMed.PackSizeMilli);
+        Assert.Equal(30_000L, loadedMed.CurrentQuantityMilli);
+
+        // Suppliers round-trip + dedup.
+        Assert.True((await fx.Suppliers.CreateAsync(new SupplierUpsertCommand(
+            "Apollo, Pharma", "+919800001111", "12 MG Road, Pune", "27aabcu9603r1zm", "Net 15 days"))).IsSuccess);
+        var supCsv = Path.Combine(fx.Paths.RootDirectory, "suppliers.csv");
+        var supExp = await fx.Suppliers.ExportSuppliersCsvAsync(supCsv);
+        Assert.True(supExp.IsSuccess);
+        Assert.Equal(1, supExp.Value);
+        Assert.Equal(0, (await fx.Suppliers.ImportSuppliersCsvAsync(supCsv)).Value!.ImportedCount);
+        Assert.Equal(1, (await fx2.Suppliers.ImportSuppliersCsvAsync(supCsv)).Value!.ImportedCount);
+        var loadedSup = (await fx2.Suppliers.SearchAsync("Apollo")).Single().Supplier;
+        Assert.Equal("Apollo, Pharma", loadedSup.Name);
+        Assert.Equal("27AABCU9603R1ZM", loadedSup.GstNumber);
+        Assert.Equal("12 MG Road, Pune", loadedSup.Address);
+
+        // Treatments round-trip + dedup + invalid fee skip.
+        Assert.True((await fx.Treatments.CreateAsync(new TreatmentUpsertCommand("Abhyanga, Full Body", 1250.50m))).IsSuccess);
+        var trCsv = Path.Combine(fx.Paths.RootDirectory, "treatments.csv");
+        var trExp = await fx.Treatments.ExportTreatmentsCsvAsync(trCsv);
+        Assert.True(trExp.IsSuccess);
+        Assert.Equal(1, trExp.Value);
+        Assert.Equal(0, (await fx.Treatments.ImportTreatmentsCsvAsync(trCsv)).Value!.ImportedCount);
+        await File.AppendAllTextAsync(trCsv, "Bad Fee,-10,true\n");
+        var trImp = await fx2.Treatments.ImportTreatmentsCsvAsync(trCsv);
+        Assert.True(trImp.IsSuccess);
+        Assert.Equal(1, trImp.Value!.ImportedCount);
+        Assert.Equal(1, trImp.Value.SkippedCount);
+        var loadedTr = (await fx2.Treatments.SearchAsync("Abhyanga")).Single();
+        Assert.Equal("Abhyanga, Full Body", loadedTr.Name);
+        Assert.Equal(1250_50L, loadedTr.FeeMinor);
+    }
+
+    [Fact]
+    public async Task SafeDelete_ProtectsHistory_And_AllowsMistakeCleanup()
+    {
+        using var fx = new TestFixture();
+
+        // 1. Mistaken medicine with single opening restock can be deleted.
+        var junkMed = (await fx.Inventory.CreateAsync(new MedicineUpsertCommand(
+            "DEL-JUNK", "Junk Med", null, null, null, null, 1m, 2m, "TABLET", null, null, 10m, 2m))).Value!;
+        await fx.Inventory.RestockAsync(junkMed.Id, new RestockCommand(5m, "TABLET", "B1", null, null));
+        Assert.True((await fx.Inventory.DeleteMedicineAsync(junkMed.Id)).IsSuccess);
+        Assert.Empty(await fx.Inventory.SearchMedicinesAsync("DEL-JUNK", includeInactive: true));
+
+        // 2. Supplier delete succeeds while preserving snapshot on past restock.
+        var realMed = (await fx.Inventory.CreateAsync(new MedicineUpsertCommand(
+            "DEL-REAL", "Real Med", null, null, null, null, 2m, 5m, "TABLET", null, null, 10m, 2m))).Value!;
+        var tx1 = (await fx.Inventory.RestockAsync(realMed.Id, new RestockCommand(10m, "TABLET", "B1", null, null, 20m, "TempSup", "+919000000001", "PAID", "CASH"))).Value!;
+        var tx2 = (await fx.Inventory.RestockAsync(realMed.Id, new RestockCommand(6m, "TABLET", "B2", null, null, 12m, "TempSup", "+919000000001", "UNPAID", null))).Value!;
+        var sup = (await fx.Suppliers.SearchAsync("TempSup")).Single().Supplier;
+        Assert.True((await fx.Suppliers.DeleteAsync(sup.Id)).IsSuccess);
+        Assert.Empty(await fx.Suppliers.SearchAsync("TempSup", includeInactive: true));
+        var ledgerAfterSupDel = (await fx.Inventory.GetLedgerAsync(realMed.Id)).Items;
+        Assert.All(ledgerAfterSupDel, t => { Assert.Null(t.SupplierId); Assert.Equal("TempSup", t.SupplierName); });
+
+        // 3. Delete one restock entry recomputes balances; deleting when it would go negative is blocked.
+        var p = (await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "Del Patient", null, false, "MALE", null, "+919800005555",
+            null, null, null, null, null, null, null, null, "NONE", false))).Value!.Patient;
+        var apptDraft = (await fx.Appointments.BookAsync(new BookAppointmentCommand(
+            p.Id, DateTimeOffset.UtcNow.AddMinutes(30), 15, "Check", null, false, true))).Value!;
+        await fx.Appointments.UpdateStatusAsync(apptDraft.Id, "CHECKED_IN");
+        var draft = (await fx.Consultations.GetOrCreateDraftAsync(apptDraft.Id)).Value!;
+        Assert.True((await fx.Consultations.FinalizeAsync(draft.Id, new SaveConsultationCommand(
+            null, "Check", "OK", null, null, 100m, null, 0m, "PAID", "CASH",
+            [new PrescriptionItemDraft(null, realMed.Id, realMed.GenericName, "TABLET", "IN_CLINIC", "1", "1-0-0", "Oral", "1 day", null, 8m, 8m)]))).IsSuccess);
+
+        // Balance is 10 + 6 - 8 = 8. Removing tx1 (+10) would drop balance to -2 -> blocked.
+        Assert.False((await fx.Inventory.DeleteRestockAsync(tx1.Id)).IsSuccess);
+        // Removing tx2 (+6) leaves 10 - 8 = 2 -> succeeds.
+        Assert.True((await fx.Inventory.DeleteRestockAsync(tx2.Id)).IsSuccess);
+        Assert.Equal(2_000L, (await fx.Inventory.GetByIdAsync(realMed.Id)).Value!.CurrentQuantityMilli);
+
+        // Medicine with finalized Rx history cannot be deleted.
+        Assert.Equal("HAS_HISTORY", (await fx.Inventory.DeleteMedicineAsync(realMed.Id)).Error?.Code);
+
+        // 4. Finalized appointment and patient with finalized visit cannot be deleted.
+        Assert.Equal("HAS_HISTORY", (await fx.Appointments.DeleteAsync(apptDraft.Id)).Error?.Code);
+        Assert.Equal("HAS_HISTORY", (await fx.Patients.DeleteAsync(p.Id)).Error?.Code);
+
+        // 5. Unvisited patient + draft appointment can be deleted cleanly.
+        var junkP = (await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "Junk Patient", null, false, "FEMALE", null, "+919800006666",
+            null, null, null, null, null, null, null, null, "NONE", false))).Value!.Patient;
+        var junkAppt = (await fx.Appointments.BookAsync(new BookAppointmentCommand(
+            junkP.Id, DateTimeOffset.UtcNow.AddHours(2), 15, "Mistake", null, false, true))).Value!;
+        await fx.Appointments.UpdateStatusAsync(junkAppt.Id, "CHECKED_IN");
+        _ = await fx.Consultations.GetOrCreateDraftAsync(junkAppt.Id);
+        Assert.True((await fx.Appointments.DeleteAsync(junkAppt.Id)).IsSuccess);
+
+        var junkAppt2 = (await fx.Appointments.BookAsync(new BookAppointmentCommand(
+            junkP.Id, DateTimeOffset.UtcNow.AddHours(3), 15, "Mistake 2", null, false, true))).Value!;
+        Assert.True((await fx.Patients.DeleteAsync(junkP.Id)).IsSuccess);
+        Assert.False((await fx.Patients.GetByIdAsync(junkP.Id)).IsSuccess);
+        Assert.Empty(await fx.Appointments.GetByPatientAsync(junkP.Id));
+        Assert.NotEqual(Guid.Empty, junkAppt2.Id);
     }
 }

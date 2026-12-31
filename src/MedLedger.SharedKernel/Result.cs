@@ -1,6 +1,6 @@
 namespace MedLedger.SharedKernel;
 
-public sealed record Error(string Code, string Message, IReadOnlyDictionary<string, object?>? Details = null);
+public sealed record Error(string Code, string Message);
 
 public class Result
 {
@@ -15,8 +15,8 @@ public class Result
     }
 
     public static Result Success() => new(true, null);
-    public static Result Failure(string code, string message, IReadOnlyDictionary<string, object?>? details = null)
-        => new(false, new Error(code, message, details));
+    public static Result Failure(string code, string message)
+        => new(false, new Error(code, message));
 }
 
 public sealed class Result<T> : Result
@@ -27,8 +27,8 @@ public sealed class Result<T> : Result
         => Value = value;
 
     public static Result<T> Success(T value) => new(true, value, null);
-    public new static Result<T> Failure(string code, string message, IReadOnlyDictionary<string, object?>? details = null)
-        => new(false, default, new Error(code, message, details));
+    public new static Result<T> Failure(string code, string message)
+        => new(false, default, new Error(code, message));
 }
 
 public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount);

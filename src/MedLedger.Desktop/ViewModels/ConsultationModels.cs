@@ -289,7 +289,7 @@ public partial class PrescriptionLineVm : ObservableObject
     }
 }
 
-public sealed record MedicinePickerOption(Guid Id, string Display, string GenericName, string BaseUnit, decimal CurrentQty, decimal UnitPrice, string StockStatus)
+public sealed record MedicinePickerOption(Guid Id, string Display, string GenericName, string BaseUnit, decimal UnitPrice, string StockStatus)
 {
     public override string ToString() => Display;
 }

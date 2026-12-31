@@ -36,7 +36,6 @@ public sealed record ConsultationPdfModel(
     IReadOnlyList<PdfPrescriptionLine> ExternalItems,
     IReadOnlyList<PdfAddendumLine> Addendums,
     string GeneratedAtLocal,
-    string? BillingSummaryText = null,
     IReadOnlyList<string>? Treatments = null,
     IReadOnlyList<PdfPrescriptionLine>? AllPrescriptions = null);
 

@@ -8,7 +8,7 @@ using MedLedger.SharedKernel;
 
 namespace MedLedger.Desktop.ViewModels;
 
-public sealed record MedicineRow(Guid Id, string Sku, string Name, string BaseUnit, string BalanceText, string ThresholdText, string PriceText, string Status, string DisplayStatus, bool IsActive);
+public sealed record MedicineRow(Guid Id, string Sku, string Name, string BaseUnit, string BalanceText, string PriceText, string Status, string DisplayStatus, bool IsActive);
 public sealed record LedgerRow(
     Guid Id,
     string CreatedAtLocal,
@@ -116,8 +116,6 @@ public partial class InventoryViewModel : ViewModelBase
     [ObservableProperty] private string _adjustTxType = "MANUAL_ADJUSTMENT_OUT";
     [ObservableProperty] private decimal _adjustQty = 1;
     [ObservableProperty] private string _adjustReason = "";
-
-    [ObservableProperty] private string _csvImportPath = "";
 
     public string[] StatusFilters { get; } = ["ALL", "IN_STOCK", "LOW_STOCK", "CRITICAL", "OUT_OF_STOCK"];
     public string[] UnitOptions { get; } = DomainConstants.ValidUnits;
@@ -286,7 +284,6 @@ public partial class InventoryViewModel : ViewModelBase
                     string.IsNullOrWhiteSpace(m.BrandName) ? m.GenericName : $"{m.GenericName} ({m.BrandName})",
                     m.BaseUnit,
                     ScaledMath.FormatQuantity(m.CurrentQuantityMilli, m.BaseUnit),
-                    $"L:{ScaledMath.FromMilliUnits(m.LowThresholdMilli):0.##} / C:{ScaledMath.FromMilliUnits(m.CriticalThresholdMilli):0.##}",
                     m.UnitPriceMinor.HasValue ? ScaledMath.FormatMoney(m.UnitPriceMinor.Value, "INR") : "—",
                     st,
                     StockStatus.ToDisplayLabel(st),
@@ -619,19 +616,68 @@ public partial class InventoryViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    public async Task BrowseCsvAsync()
+    public async Task DeleteMedicineAsync()
     {
-        var path = await _dialogs.PickOpenFileAsync("Select Medicine CSV", "CSV Files", "*.csv");
-        if (!string.IsNullOrWhiteSpace(path)) CsvImportPath = path;
+        if (SelectedMedicine == null) return;
+        var med = SelectedMedicine;
+        var ok = await ConfirmAsync(
+            "Delete Medicine?",
+            $"Permanently delete '{med.Name}' ({med.Sku})? Only medicines with no prescription or ledger history can be deleted.",
+            confirmLabel: "Delete",
+            cancelLabel: "Keep");
+        if (!ok) return;
+
+        var res = await _inventory.DeleteMedicineAsync(med.Id);
+        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
+        SelectedMedicine = null;
+        SetInfo($"Deleted medicine '{med.Name}'.");
+        await LoadAsync();
     }
 
     [RelayCommand]
-    public async Task ImportCsvAsync()
+    public async Task DeleteRestockAsync(LedgerRow row)
     {
-        if (string.IsNullOrWhiteSpace(CsvImportPath)) { SetError("Enter a CSV file path to import."); return; }
-        var res = await _inventory.ImportMedicinesCsvAsync(CsvImportPath.Trim());
+        if (SelectedMedicine == null) return;
+        var medId = SelectedMedicine.Id;
+        var ok = await ConfirmAsync(
+            "Delete Stock-In Entry?",
+            $"Permanently remove this RESTOCK_IN ({row.DeltaText}) from {SelectedMedicine.Name}? Subsequent balances will be recalculated.",
+            confirmLabel: "Delete",
+            cancelLabel: "Keep");
+        if (!ok) return;
+
+        var res = await _inventory.DeleteRestockAsync(row.Id);
         if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
-        SetInfo($"CSV import complete: {res.Value!.ImportedCount} imported, {res.Value.SkippedCount} skipped.");
+        SetInfo("Deleted stock-in entry and recalculated balance.");
+        await LoadAsync();
+        await LoadLedgerAsync(medId);
+    }
+
+    [RelayCommand]
+    public async Task ExportMedicinesCsvAsync()
+    {
+        var suggested = $"MedLedger_Medicines_{DateTime.Now:yyyyMMdd}.csv";
+        var dest = await _dialogs.PickSaveFileAsync("Export Medicines CSV", suggested, "csv", "CSV Files", "*.csv");
+        if (string.IsNullOrWhiteSpace(dest)) return;
+
+        var res = await _inventory.ExportMedicinesCsvAsync(dest, includeInactive: IncludeInactive);
+        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
+        SetInfo($"Exported {res.Value} medicine(s) to {Path.GetFileName(dest)}.");
+        DesktopShell.OpenUrlOrFile(dest);
+    }
+
+    [RelayCommand]
+    public async Task ImportMedicinesCsvAsync()
+    {
+        var src = await _dialogs.PickOpenFileAsync("Import Medicines CSV", "CSV Files", "*.csv");
+        if (string.IsNullOrWhiteSpace(src)) return;
+
+        var res = await _inventory.ImportMedicinesCsvAsync(src);
+        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
+        var summary = $"CSV import complete: {res.Value!.ImportedCount} imported, {res.Value.SkippedCount} skipped.";
+        if (res.Value.Errors.Count > 0)
+            summary += $" First issue: {res.Value.Errors[0]}";
+        SetInfo(summary);
         await LoadAsync();
     }
 }

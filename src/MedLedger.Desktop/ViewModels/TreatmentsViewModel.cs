@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MedLedger.Core.Contracts;
+using MedLedger.Desktop.Helpers;
 using MedLedger.SharedKernel;
 
 namespace MedLedger.Desktop.ViewModels;
@@ -20,6 +21,7 @@ public partial class TreatmentsViewModel : ViewModelBase
 {
     private readonly ITreatmentService _treatments;
     private readonly ISettingsService _settings;
+    private readonly IFileDialogService _dialogs;
     private readonly List<TreatmentRowVm> _allItems = [];
     private string _currencySymbol = "₹";
 
@@ -39,10 +41,11 @@ public partial class TreatmentsViewModel : ViewModelBase
 
     public ObservableCollection<TreatmentRowVm> FilteredTreatments { get; } = [];
 
-    public TreatmentsViewModel(ITreatmentService treatments, ISettingsService settings)
+    public TreatmentsViewModel(ITreatmentService treatments, ISettingsService settings, IFileDialogService dialogs)
     {
         _treatments = treatments;
         _settings = settings;
+        _dialogs = dialogs;
     }
 
     partial void OnSearchQueryChanged(string value) => ApplyFilter();
@@ -143,5 +146,33 @@ public partial class TreatmentsViewModel : ViewModelBase
         HasItems = _allItems.Count > 0;
         HasFilteredItems = FilteredTreatments.Count > 0;
         CountSummary = _allItems.Count == 1 ? "1 treatment" : $"{_allItems.Count} treatments";
+    }
+
+    [RelayCommand]
+    public async Task ExportTreatmentsCsvAsync()
+    {
+        var suggested = $"MedLedger_Treatments_{DateTime.Now:yyyyMMdd}.csv";
+        var dest = await _dialogs.PickSaveFileAsync("Export Treatments CSV", suggested, "csv", "CSV Files", "*.csv");
+        if (string.IsNullOrWhiteSpace(dest)) return;
+
+        var res = await _treatments.ExportTreatmentsCsvAsync(dest);
+        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
+        SetInfo($"Exported {res.Value} treatment(s) to {Path.GetFileName(dest)}.");
+        DesktopShell.OpenUrlOrFile(dest);
+    }
+
+    [RelayCommand]
+    public async Task ImportTreatmentsCsvAsync()
+    {
+        var src = await _dialogs.PickOpenFileAsync("Import Treatments CSV", "CSV Files", "*.csv");
+        if (string.IsNullOrWhiteSpace(src)) return;
+
+        var res = await _treatments.ImportTreatmentsCsvAsync(src);
+        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
+        var summary = $"CSV import complete: {res.Value!.ImportedCount} imported, {res.Value.SkippedCount} skipped.";
+        if (res.Value.Errors.Count > 0)
+            summary += $" First issue: {res.Value.Errors[0]}";
+        SetInfo(summary);
+        await LoadAsync();
     }
 }

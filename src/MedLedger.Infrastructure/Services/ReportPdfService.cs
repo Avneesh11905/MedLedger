@@ -170,7 +170,6 @@ public sealed class ReportPdfService(
             external.Select(x => string.IsNullOrWhiteSpace(x.Dosage) ? x with { Dosage = "—" } : x).ToList(),
             c.Addendums.OrderBy(a => a.CreatedAt).Select(a => new PdfAddendumLine(a.AuthorName, TimeZoneInfo.ConvertTime(UtcTime.ParseUtc(a.CreatedAt), TimeZoneInfo.Local).ToString("dd MMM yyyy HH:mm"), a.NoteText)).ToList(),
             nowLocal.ToString("dd MMM yyyy HH:mm"),
-            BillingSummaryText: null,
             Treatments: clinicalTreatments,
             AllPrescriptions: allPrescriptions);
 

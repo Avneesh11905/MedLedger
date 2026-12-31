@@ -161,22 +161,6 @@
       <Setter Property="Foreground" Value="#FFFFFF"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
-    <Style Selector="Button.link">
-      <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="Padding" Value="0,2"/>
-      <Setter Property="Foreground" Value="#0F766E"/>
-      <Setter Property="FontSize" Value="12"/>
-      <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="HorizontalContentAlignment" Value="Left"/>
-    </Style>
-    <Style Selector="Button.link:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="Foreground" Value="#0D9488"/>
-    </Style>
-    <Style Selector="Button.link:pointerover TextBlock">
-      <Setter Property="TextDecorations" Value="Underline"/>
-    </Style>
     <Style Selector="TabControl">
       <Setter Property="Padding" Value="0"/>
       <Setter Property="Template">
@@ -648,7 +632,7 @@
       <Setter Property="Template">
         <ControlTemplate>
           <DataValidationErrors>
-            <Grid Name="LayoutRoot" Margin="{TemplateBinding Padding}">
+            <Grid Margin="{TemplateBinding Padding}">
               <Button Name="PART_FlyoutButton"
                       Background="{TemplateBinding Background}"
                       BorderBrush="{TemplateBinding BorderBrush}"
@@ -773,7 +757,7 @@
                   CornerRadius="{TemplateBinding CornerRadius}"
                   ClipToBounds="True"
                   BoxShadow="0 12 28 -4 #2E0F172A, 0 4 10 -2 #1A0F172A">
-            <Grid Name="ContentPanel" RowDefinitions="Auto,Auto,Auto">
+            <Grid RowDefinitions="Auto,Auto,Auto">
               <!-- Compact Header -->
               <Border Grid.Row="0" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="14,10">
                 <TextBlock Text="Select Time" FontSize="12" FontWeight="SemiBold" Foreground="#0F172A"/>
@@ -807,8 +791,8 @@
                                            ItemHeight="36"
                                            ShouldLoop="True"/>
                     </ScrollViewer>
-                    <RepeatButton Name="PART_HourUpButton" Classes="tp-nav" VerticalAlignment="Top" Height="28" IsVisible="False"/>
-                    <RepeatButton Name="PART_HourDownButton" Classes="tp-nav" VerticalAlignment="Bottom" Height="28" IsVisible="False"/>
+                    <RepeatButton Name="PART_HourUpButton" VerticalAlignment="Top" Height="28" IsVisible="False"/>
+                    <RepeatButton Name="PART_HourDownButton" VerticalAlignment="Bottom" Height="28" IsVisible="False"/>
                   </Panel>
 
                   <Rectangle Name="PART_FirstSpacer" Grid.Column="1" Width="0" Fill="Transparent"/>
@@ -821,8 +805,8 @@
                                            ItemHeight="36"
                                            ShouldLoop="True"/>
                     </ScrollViewer>
-                    <RepeatButton Name="PART_MinuteUpButton" Classes="tp-nav" VerticalAlignment="Top" Height="28" IsVisible="False"/>
-                    <RepeatButton Name="PART_MinuteDownButton" Classes="tp-nav" VerticalAlignment="Bottom" Height="28" IsVisible="False"/>
+                    <RepeatButton Name="PART_MinuteUpButton" VerticalAlignment="Top" Height="28" IsVisible="False"/>
+                    <RepeatButton Name="PART_MinuteDownButton" VerticalAlignment="Bottom" Height="28" IsVisible="False"/>
                   </Panel>
 
                   <Rectangle Name="PART_SecondSpacer" Grid.Column="3" Width="0" Fill="Transparent"/>
@@ -835,8 +819,8 @@
                                            ItemHeight="36"
                                            ShouldLoop="True"/>
                     </ScrollViewer>
-                    <RepeatButton Name="PART_SecondUpButton" Classes="tp-nav" VerticalAlignment="Top" Height="28" IsVisible="False"/>
-                    <RepeatButton Name="PART_SecondDownButton" Classes="tp-nav" VerticalAlignment="Bottom" Height="28" IsVisible="False"/>
+                    <RepeatButton Name="PART_SecondUpButton" VerticalAlignment="Top" Height="28" IsVisible="False"/>
+                    <RepeatButton Name="PART_SecondDownButton" VerticalAlignment="Bottom" Height="28" IsVisible="False"/>
                   </Panel>
 
                   <Rectangle Name="PART_ThirdSpacer" Grid.Column="5" Width="0" Fill="Transparent"/>
@@ -849,8 +833,8 @@
                                            ItemHeight="36"
                                            ShouldLoop="False"/>
                     </ScrollViewer>
-                    <RepeatButton Name="PART_PeriodUpButton" Classes="tp-nav" VerticalAlignment="Top" Height="28" IsVisible="False"/>
-                    <RepeatButton Name="PART_PeriodDownButton" Classes="tp-nav" VerticalAlignment="Bottom" Height="28" IsVisible="False"/>
+                    <RepeatButton Name="PART_PeriodUpButton" VerticalAlignment="Top" Height="28" IsVisible="False"/>
+                    <RepeatButton Name="PART_PeriodDownButton" VerticalAlignment="Bottom" Height="28" IsVisible="False"/>
                   </Panel>
                 </Grid>
 
@@ -875,7 +859,7 @@
 
               <!-- Modern Footer Actions -->
               <Border Grid.Row="2" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="0,1,0,0" Padding="10,9">
-                <Grid Name="AcceptDismissGrid" ColumnDefinitions="*,*" ColumnSpacing="8">
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                   <Button Grid.Column="0"
                           Name="PART_DismissButton"
                           Classes="secondary"
@@ -1101,8 +1085,7 @@
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Template">
         <ControlTemplate>
-          <Border Name="ThumbBar"
-                  Background="{TemplateBinding Background}"
+          <Border Background="{TemplateBinding Background}"
                   CornerRadius="{TemplateBinding CornerRadius}"/>
         </ControlTemplate>
       </Setter>

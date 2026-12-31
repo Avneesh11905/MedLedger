@@ -8,7 +8,6 @@ using Velopack.Sources;
 namespace MedLedger.Desktop.Helpers;
 
 public sealed record UpdateState(
-    bool IsInstalled,
     string CurrentVersion,
     string StatusText,
     bool IsCheckingOrDownloading,
@@ -29,7 +28,6 @@ public sealed class AppUpdateService(ISettingsService settings, ILogger<AppUpdat
     public string CurrentVersion { get; } = ReadAssemblyVersion();
 
     public UpdateState CurrentState { get; private set; } = new(
-        IsInstalled: false,
         CurrentVersion: ReadAssemblyVersion(),
         StatusText: "Ready to check for updates.",
         IsCheckingOrDownloading: false,
@@ -51,7 +49,6 @@ public sealed class AppUpdateService(ISettingsService settings, ILogger<AppUpdat
             if (!_manager.IsInstalled)
             {
                 Publish(new UpdateState(
-                    IsInstalled: false,
                     CurrentVersion: CurrentVersion,
                     StatusText: "Dev build detected — auto-updates activate when installed via Setup.exe.",
                     IsCheckingOrDownloading: false,
@@ -62,26 +59,26 @@ public sealed class AppUpdateService(ISettingsService settings, ILogger<AppUpdat
             }
 
             var installedVersion = _manager.CurrentVersion?.ToString() ?? CurrentVersion;
-            Publish(new UpdateState(true, installedVersion, "Checking GitHub Releases...", true, false, false, null));
+            Publish(new UpdateState(installedVersion, "Checking GitHub Releases...", true, false, false, null));
 
             var update = await _manager.CheckForUpdatesAsync();
             if (update is null)
             {
                 _pendingUpdate = null;
-                Publish(new UpdateState(true, installedVersion, $"You're up to date (v{installedVersion}).", false, false, false, null));
+                Publish(new UpdateState(installedVersion, $"You're up to date (v{installedVersion}).", false, false, false, null));
                 return;
             }
 
             _pendingUpdate = update;
             var targetVer = update.TargetFullRelease.Version.ToString();
-            Publish(new UpdateState(true, installedVersion, $"Downloading update v{targetVer} (0%)...", true, true, false, targetVer));
+            Publish(new UpdateState(installedVersion, $"Downloading update v{targetVer} (0%)...", true, true, false, targetVer));
 
             await _manager.DownloadUpdatesAsync(update, progress =>
             {
-                Publish(new UpdateState(true, installedVersion, $"Downloading update v{targetVer} ({progress}%)...", true, true, false, targetVer));
+                Publish(new UpdateState(installedVersion, $"Downloading update v{targetVer} ({progress}%)...", true, true, false, targetVer));
             });
 
-            Publish(new UpdateState(true, installedVersion, $"Update v{targetVer} is ready. Restart to install.", false, true, true, targetVer));
+            Publish(new UpdateState(installedVersion, $"Update v{targetVer} is ready. Restart to install.", false, true, true, targetVer));
             logger.LogInformation("Velopack update v{Version} downloaded and ready to apply.", targetVer);
         }
         catch (Exception ex)
@@ -96,7 +93,6 @@ public sealed class AppUpdateService(ISettingsService settings, ILogger<AppUpdat
                         : $"Update check failed: {ex.Message}";
 
             Publish(new UpdateState(
-                IsInstalled: _manager?.IsInstalled ?? false,
                 CurrentVersion: _manager?.CurrentVersion?.ToString() ?? CurrentVersion,
                 StatusText: status,
                 IsCheckingOrDownloading: false,

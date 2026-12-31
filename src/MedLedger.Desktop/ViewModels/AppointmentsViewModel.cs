@@ -11,12 +11,9 @@ public sealed record AppointmentRow(
     Guid Id,
     Guid PatientId,
     string TimeRange,
-    string PatientCode,
     string PatientName,
     string Status,
     string ChiefComplaint,
-    bool IsWalkIn,
-    int Version,
     bool IsFinalized,
     string? OverdueLabel = null)
 {
@@ -26,13 +23,14 @@ public sealed record AppointmentRow(
     public bool CanReschedule => Status is "SCHEDULED" or "CONFIRMED";
     public bool CanNoShow => Status is "SCHEDULED" or "CONFIRMED";
     public bool CanCancel => Status is "SCHEDULED" or "CONFIRMED" || (Status == "CHECKED_IN" && !IsFinalized);
+    public bool CanDelete => !IsFinalized;
     public bool CanOpenConsult => Status is "SCHEDULED" or "CONFIRMED" or "CHECKED_IN";
-    public bool HasLeftActions => CanConfirm || CanCheckIn || CanReschedule || CanNoShow || CanCancel;
+    public bool HasLeftActions => CanConfirm || CanCheckIn || CanReschedule || CanNoShow || CanCancel || CanDelete;
     public bool HasAnyAction => HasLeftActions || CanOpenConsult;
-    public bool ShowDivider => (CanConfirm || CanCheckIn || CanReschedule) && (CanNoShow || CanCancel);
+    public bool ShowDivider => (CanConfirm || CanCheckIn || CanReschedule) && (CanNoShow || CanCancel || CanDelete);
     public string ConsultButtonLabel => IsFinalized ? "View Record →" : "Open Consult →";
 }
-public sealed record ReminderRow(Guid OutboxId, string TemplateCode, string Recipient, string Status, string Summary);
+public sealed record ReminderRow(Guid OutboxId, string Recipient, string Summary);
 public sealed record PatientOption(Guid Id, string Display)
 {
     public override string ToString() => Display;
@@ -83,12 +81,9 @@ public partial class AppointmentsViewModel : ViewModelBase
                 Schedule.Add(new AppointmentRow(
                     a.Id, a.PatientId,
                     $"{startLocal:HH:mm}–{endLocal:HH:mm}",
-                    p?.PatientCode ?? "—",
                     p?.FullName ?? "Unknown",
                     a.Status,
                     string.IsNullOrWhiteSpace(a.ChiefComplaint) ? "—" : a.ChiefComplaint,
-                    a.IsWalkIn,
-                    a.Version,
                     a.Consultation?.Status == "FINALIZED",
                     AppointmentTiming.GetOverdueLabel(a.Status, a.ScheduledEndUtc, nowUtc)));
             }
@@ -98,7 +93,7 @@ public partial class AppointmentsViewModel : ViewModelBase
             foreach (var r in rems)
             {
                 var summary = r.TemplateCode.Replace("APPT_", "");
-                Reminders.Add(new ReminderRow(r.Id, r.TemplateCode, r.RecipientAddress ?? "—", r.Status, summary));
+                Reminders.Add(new ReminderRow(r.Id, r.RecipientAddress ?? "—", summary));
             }
         }
         catch (Exception ex)
@@ -159,6 +154,23 @@ public partial class AppointmentsViewModel : ViewModelBase
             cancelLabel: "Keep Appointment");
         if (!ok) return;
         await ChangeStatusAsync(row.Id, "NO_SHOW");
+    }
+
+    [RelayCommand]
+    public async Task DeleteAppointmentAsync(AppointmentRow row)
+    {
+        var extra = row.Status == "CHECKED_IN" ? " Its draft consultation will also be removed." : "";
+        var ok = await ConfirmAsync(
+            "Delete Appointment?",
+            $"Permanently delete the appointment for {row.PatientName} ({row.TimeRange})?{extra}",
+            confirmLabel: "Delete",
+            cancelLabel: "Keep");
+        if (!ok) return;
+
+        var res = await _appointments.DeleteAsync(row.Id);
+        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
+        SetInfo("Appointment deleted.");
+        await LoadAsync();
     }
 
     private async Task ChangeStatusAsync(Guid id, string status)

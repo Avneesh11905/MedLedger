@@ -13,4 +13,6 @@ public interface ITreatmentService
     Task<Result<Treatment>> CreateAsync(TreatmentUpsertCommand cmd, CancellationToken ct = default);
     Task<Result<Treatment>> UpdateAsync(Guid id, TreatmentUpsertCommand cmd, CancellationToken ct = default);
     Task<Result> DeleteAsync(Guid id, CancellationToken ct = default);
+    Task<Result<int>> ExportTreatmentsCsvAsync(string filePath, bool includeInactive = true, CancellationToken ct = default);
+    Task<Result<CsvImportResult>> ImportTreatmentsCsvAsync(string filePath, CancellationToken ct = default);
 }

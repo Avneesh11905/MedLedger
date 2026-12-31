@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MedLedger.Core.Contracts;
+using MedLedger.Desktop.Helpers;
 using MedLedger.SharedKernel;
 
 namespace MedLedger.Desktop.ViewModels;
@@ -38,8 +39,7 @@ public sealed record SupplierTxRow(
     string MedicineName,
     string QtyText,
     string CostText,
-    string? PaymentStatus,
-    string? PaymentMode)
+    string? PaymentStatus)
 {
     public bool HasPaymentStatus => !string.IsNullOrWhiteSpace(PaymentStatus);
     public bool CanMarkPaid => PaymentStatus == "UNPAID";
@@ -49,6 +49,7 @@ public partial class SuppliersViewModel : ViewModelBase
 {
     private readonly ISupplierService _suppliers;
     private readonly IInventoryService _inventory;
+    private readonly IFileDialogService _dialogs;
 
     private CancellationTokenSource? _searchCts;
     private int _loadVersion;
@@ -85,10 +86,11 @@ public partial class SuppliersViewModel : ViewModelBase
     public ObservableCollection<SupplierRow> Suppliers { get; } = [];
     public ObservableCollection<SupplierTxRow> Transactions { get; } = [];
 
-    public SuppliersViewModel(ISupplierService suppliers, IInventoryService inventory)
+    public SuppliersViewModel(ISupplierService suppliers, IInventoryService inventory, IFileDialogService dialogs)
     {
         _suppliers = suppliers;
         _inventory = inventory;
+        _dialogs = dialogs;
     }
 
     partial void OnSearchQueryChanged(string value)
@@ -200,8 +202,7 @@ public partial class SuppliersViewModel : ViewModelBase
                 medName,
                 ScaledMath.FormatQuantity(tx.QuantityDeltaMilli, unit),
                 cost,
-                tx.PaymentStatus,
-                tx.PaymentMode));
+                tx.PaymentStatus));
         }
     }
 
@@ -280,6 +281,25 @@ public partial class SuppliersViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    public async Task DeleteSupplierAsync()
+    {
+        if (SelectedSupplier == null) return;
+        var s = SelectedSupplier;
+        var ok = await ConfirmAsync(
+            "Delete Supplier?",
+            $"Permanently delete '{s.Name}'? Past stock-in records will keep their saved supplier name and phone snapshot.",
+            confirmLabel: "Delete",
+            cancelLabel: "Keep");
+        if (!ok) return;
+
+        var res = await _suppliers.DeleteAsync(s.Id);
+        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
+        SelectedSupplier = null;
+        SetInfo($"Deleted supplier '{s.Name}'.");
+        await LoadAsync();
+    }
+
+    [RelayCommand]
     public async Task MarkTxPaidAsync(SupplierTxRow row)
     {
         if (SelectedSupplier == null) return;
@@ -299,5 +319,33 @@ public partial class SuppliersViewModel : ViewModelBase
         SetInfo($"Marked purchase paid via {mode}.");
         await LoadAsync();
         await LoadTransactionsAsync(SelectedSupplier.Id);
+    }
+
+    [RelayCommand]
+    public async Task ExportSuppliersCsvAsync()
+    {
+        var suggested = $"MedLedger_Suppliers_{DateTime.Now:yyyyMMdd}.csv";
+        var dest = await _dialogs.PickSaveFileAsync("Export Suppliers CSV", suggested, "csv", "CSV Files", "*.csv");
+        if (string.IsNullOrWhiteSpace(dest)) return;
+
+        var res = await _suppliers.ExportSuppliersCsvAsync(dest, includeInactive: IncludeInactive);
+        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
+        SetInfo($"Exported {res.Value} supplier(s) to {Path.GetFileName(dest)}.");
+        DesktopShell.OpenUrlOrFile(dest);
+    }
+
+    [RelayCommand]
+    public async Task ImportSuppliersCsvAsync()
+    {
+        var src = await _dialogs.PickOpenFileAsync("Import Suppliers CSV", "CSV Files", "*.csv");
+        if (string.IsNullOrWhiteSpace(src)) return;
+
+        var res = await _suppliers.ImportSuppliersCsvAsync(src);
+        if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
+        var summary = $"CSV import complete: {res.Value!.ImportedCount} imported, {res.Value.SkippedCount} skipped.";
+        if (res.Value.Errors.Count > 0)
+            summary += $" First issue: {res.Value.Errors[0]}";
+        SetInfo(summary);
+        await LoadAsync();
     }
 }

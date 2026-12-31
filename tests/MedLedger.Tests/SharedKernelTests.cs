@@ -40,10 +40,44 @@ public class SharedKernelTests
     {
         Assert.Equal("1 tab", ScaledMath.FormatQuantity(1000, "TABLET"));
         Assert.Equal("3 tabs", ScaledMath.FormatQuantity(3000, "TABLET"));
+        Assert.Equal("1 cap", ScaledMath.FormatQuantity(1000, "CAPSULE"));
+        Assert.Equal("2 caps", ScaledMath.FormatQuantity(2000, "CAPSULE"));
+        Assert.Equal("1 btl", ScaledMath.FormatQuantity(1000, "BOTTLE"));
+        Assert.Equal("2 btls", ScaledMath.FormatQuantity(2000, "BOTTLE"));
+        Assert.Equal("1 amp", ScaledMath.FormatQuantity(1000, "AMPOULE"));
+        Assert.Equal("2 amps", ScaledMath.FormatQuantity(2000, "AMPOULE"));
+        Assert.Equal("1 vial", ScaledMath.FormatQuantity(1000, "VIAL"));
+        Assert.Equal("2 vials", ScaledMath.FormatQuantity(2000, "VIAL"));
+        Assert.Equal("1 strip", ScaledMath.FormatQuantity(1000, "STRIP"));
+        Assert.Equal("2 strips", ScaledMath.FormatQuantity(2000, "STRIP"));
+        Assert.Equal("1 sachet", ScaledMath.FormatQuantity(1000, "SACHET"));
+        Assert.Equal("2 sachets", ScaledMath.FormatQuantity(2000, "SACHET"));
+        Assert.Equal("1 tube", ScaledMath.FormatQuantity(1000, "TUBE"));
+        Assert.Equal("2 tubes", ScaledMath.FormatQuantity(2000, "TUBE"));
+        Assert.Equal("1 box", ScaledMath.FormatQuantity(1000, "BOX"));
+        Assert.Equal("2 boxes", ScaledMath.FormatQuantity(2000, "BOX"));
+        Assert.Equal("1 drop", ScaledMath.FormatQuantity(1000, "DROP"));
+        Assert.Equal("3 drops", ScaledMath.FormatQuantity(3000, "DROP"));
         Assert.Equal("2.5 ml", ScaledMath.FormatQuantity(2500, "ML"));
+        Assert.Equal("500 mg", ScaledMath.FormatQuantity(500_000, "MG"));
+        Assert.Equal("1 unit", ScaledMath.FormatQuantity(1000, "OTHER"));
+        Assert.Equal("4 units", ScaledMath.FormatQuantity(4000, "OTHER"));
         Assert.Equal("₹125.50", ScaledMath.FormatMoney(12_550, "INR"));
         Assert.Equal("$10.00", ScaledMath.FormatMoney(1_000, "USD"));
+        Assert.Equal("€7.25", ScaledMath.FormatMoney(725, "EUR"));
+        Assert.Equal("£5.00", ScaledMath.FormatMoney(500, "GBP"));
         Assert.Equal("AED 5.00", ScaledMath.FormatMoney(500, "AED"));
+    }
+
+    [Theory]
+    [InlineData(StockStatus.InStock, "IN STOCK")]
+    [InlineData(StockStatus.LowStock, "LOW STOCK")]
+    [InlineData(StockStatus.Critical, "CRITICAL")]
+    [InlineData(StockStatus.OutOfStock, "OUT OF STOCK")]
+    [InlineData("CUSTOM", "CUSTOM")]
+    public void StockStatus_ToDisplayLabel_Maps_Known_And_Fallback(string status, string expected)
+    {
+        Assert.Equal(expected, StockStatus.ToDisplayLabel(status));
     }
 
     [Theory]
@@ -97,6 +131,7 @@ public class SharedKernelTests
 
     [Theory]
     [InlineData("11/9/05", "11-09-2005", false)]
+    [InlineData("11 / 9 / 05", "11-09-2005", false)]
     [InlineData("11-9-2005", "11-09-2005", false)]
     [InlineData("11.09.2005", "11-09-2005", false)]
     [InlineData("11 9 05", "11-09-2005", false)]
@@ -106,7 +141,11 @@ public class SharedKernelTests
     [InlineData("11092005", "11-09-2005", false)]
     [InlineData("110905", "11-09-2005", false)]
     [InlineData("15/8/85", "15-08-1985", false)]
+    [InlineData("01/01/26", "01-01-2026", false)]
+    [InlineData("01/01/27", "01-01-1927", false)]
+    [InlineData("0", "01-01-2026", true)]
     [InlineData("21", "01-01-2005", true)]
+    [InlineData("126", "01-01-1900", true)]
     public void FlexibleDateParser_Normalizes_Common_Formats_And_Age(string input, string expectedDisplay, bool expectedEstimated)
     {
         var today = new DateOnly(2026, 12, 27);

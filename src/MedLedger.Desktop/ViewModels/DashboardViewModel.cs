@@ -7,15 +7,15 @@ using MedLedger.SharedKernel;
 
 namespace MedLedger.Desktop.ViewModels;
 
-public sealed record DashboardQueueRow(Guid AppointmentId, string TimeLabel, string PatientCode, string PatientName, string Status, string ChiefComplaint, bool IsFinalized = false, string? OverdueLabel = null)
+public sealed record DashboardQueueRow(Guid AppointmentId, string TimeLabel, string PatientName, string Status, string ChiefComplaint, string? OverdueLabel = null)
 {
     public bool IsOverdue => !string.IsNullOrEmpty(OverdueLabel);
     public bool CanCheckIn => Status is "SCHEDULED" or "CONFIRMED";
     public bool CanNoShow => Status is "SCHEDULED" or "CONFIRMED";
     public bool CanOpenConsult => Status is not ("CANCELLED" or "NO_SHOW");
-    public string ActionLabel => IsFinalized ? "View" : "Consult";
+    public string ActionLabel => "Consult";
 }
-public sealed record DashboardStockRow(Guid MedicineId, string Name, string BalanceText, string Status, string DisplayStatus);
+public sealed record DashboardStockRow(string Name, string BalanceText, string Status, string DisplayStatus);
 
 public partial class DashboardViewModel : ViewModelBase
 {
@@ -69,15 +69,12 @@ public partial class DashboardViewModel : ViewModelBase
             {
                 patientMap.TryGetValue(a.PatientId, out var p);
                 var startLocal = TimeZoneInfo.ConvertTime(UtcTime.ParseUtc(a.ScheduledStartUtc), TimeZoneInfo.Local);
-                var isFinalized = a.Consultation?.Status == "FINALIZED";
                 Queue.Add(new DashboardQueueRow(
                     a.Id,
                     startLocal.ToString("HH:mm"),
-                    p?.PatientCode ?? "—",
                     p?.FullName ?? "Unknown",
-                    isFinalized ? "FINALIZED" : a.Status,
+                    a.Status,
                     string.IsNullOrWhiteSpace(a.ChiefComplaint) ? "General visit" : a.ChiefComplaint,
-                    isFinalized,
                     AppointmentTiming.GetOverdueLabel(a.Status, a.ScheduledEndUtc, nowUtc)));
             }
 
@@ -96,7 +93,6 @@ public partial class DashboardViewModel : ViewModelBase
                 if (st != StockStatus.InStock)
                 {
                     StockAttention.Add(new DashboardStockRow(
-                        m.Id,
                         string.IsNullOrWhiteSpace(m.BrandName) ? m.GenericName : $"{m.GenericName} ({m.BrandName})",
                         ScaledMath.FormatQuantity(m.CurrentQuantityMilli, m.BaseUnit),
                         st,
@@ -131,7 +127,7 @@ public partial class DashboardViewModel : ViewModelBase
     [RelayCommand]
     public async Task OpenConsultationAsync(DashboardQueueRow row)
     {
-        if (!row.IsFinalized && row.Status != "CHECKED_IN")
+        if (row.Status != "CHECKED_IN")
         {
             var checkIn = await _appointments.UpdateStatusAsync(row.AppointmentId, "CHECKED_IN");
             if (!checkIn.IsSuccess) { SetError(checkIn.Error!.Message); return; }

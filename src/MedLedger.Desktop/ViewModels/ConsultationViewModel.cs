@@ -381,7 +381,7 @@ public partial class ConsultationViewModel : ViewModelBase
                 .ToList();
             _hasPendingPaymentSave = false;
 
-            var res = await _consultations.UpdatePaymentAsync(id, status, mode, null, consultTotal, med, disc, ct, treatmentDrafts);
+            var res = await _consultations.UpdatePaymentAsync(id, status, mode, consultTotal, med, disc, ct, treatmentDrafts);
             if (!res.IsSuccess)
             {
                 _hasPendingPaymentSave = true;
@@ -584,7 +584,6 @@ public partial class ConsultationViewModel : ViewModelBase
             var label = $"{m.GenericName} [{StockStatus.ToDisplayLabel(st)}: {qtyText}]";
             CatalogMedicines.Add(new MedicinePickerOption(
                 m.Id, label, m.GenericName, m.BaseUnit,
-                ScaledMath.FromMilliUnits(m.CurrentQuantityMilli),
                 m.UnitPriceMinor.HasValue ? ScaledMath.FromMinorUnits(m.UnitPriceMinor.Value) : 0m,
                 st));
         }

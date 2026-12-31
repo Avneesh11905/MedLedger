@@ -51,11 +51,14 @@ public interface IInventoryService
     Task<Result> SetActiveAsync(Guid id, bool isActive, CancellationToken ct = default);
     Task<Result<StockTransaction>> RestockAsync(Guid id, RestockCommand cmd, CancellationToken ct = default);
     Task<Result<StockTransaction>> AdjustStockAsync(Guid id, AdjustStockCommand cmd, CancellationToken ct = default);
-    Task<Result<StockTransaction>> ReverseDispensedStockAsync(Guid prescriptionItemId, string reason, string? authorName = null, CancellationToken ct = default);
-    Task<Result<StockTransaction>> UndoReturnStockAsync(Guid prescriptionItemId, string reason, string? authorName = null, CancellationToken ct = default);
+    Task<Result<StockTransaction>> ReverseDispensedStockAsync(Guid prescriptionItemId, string reason, CancellationToken ct = default);
+    Task<Result<StockTransaction>> UndoReturnStockAsync(Guid prescriptionItemId, string reason, CancellationToken ct = default);
     Task<Result<StockTransaction>> MarkRestockPaidAsync(Guid transactionId, string paymentMode, CancellationToken ct = default);
     Task<Result<StockTransaction>> UpdateRestockDetailsAsync(Guid transactionId, UpdateRestockDetailsCommand cmd, CancellationToken ct = default);
     Task<PagedResult<StockTransaction>> GetLedgerAsync(Guid medicineId, int page = 1, int pageSize = 50, bool onlyUnpaid = false, CancellationToken ct = default);
     Task<IReadOnlyList<SupplierOption>> GetSuppliersAsync(CancellationToken ct = default);
+    Task<Result<int>> ExportMedicinesCsvAsync(string filePath, bool includeInactive = true, CancellationToken ct = default);
     Task<Result<CsvImportResult>> ImportMedicinesCsvAsync(string filePath, CancellationToken ct = default);
+    Task<Result> DeleteMedicineAsync(Guid id, CancellationToken ct = default);
+    Task<Result> DeleteRestockAsync(Guid transactionId, CancellationToken ct = default);
 }

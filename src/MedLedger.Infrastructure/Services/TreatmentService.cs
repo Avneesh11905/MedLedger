@@ -81,4 +81,95 @@ public sealed class TreatmentService(MedLedgerDbContext db) : ITreatmentService
         await db.SaveChangesAsync(ct);
         return Result.Success();
     }
+
+    public async Task<Result<int>> ExportTreatmentsCsvAsync(string filePath, bool includeInactive = true, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(filePath))
+            return Result<int>.Failure("VALIDATION", "Destination file path is required.");
+
+        var q = db.Treatments.AsNoTracking().AsQueryable();
+        if (!includeInactive) q = q.Where(t => t.IsActive);
+        var rows = await q.OrderBy(t => t.Name).ToListAsync(ct);
+
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("name,fee,is_active");
+        foreach (var t in rows)
+        {
+            sb.AppendLine(string.Join(",",
+                CsvHelper.Escape(t.Name),
+                CsvHelper.FormatMoney(t.FeeMinor),
+                t.IsActive ? "true" : "false"));
+        }
+
+        await CsvHelper.WriteFileAsync(filePath, sb.ToString(), ct);
+        return Result<int>.Success(rows.Count);
+    }
+
+    public async Task<Result<CsvImportResult>> ImportTreatmentsCsvAsync(string filePath, CancellationToken ct = default)
+    {
+        if (!File.Exists(filePath))
+            return Result<CsvImportResult>.Failure("NOT_FOUND", "CSV file not found.");
+
+        var text = await File.ReadAllTextAsync(filePath, System.Text.Encoding.UTF8, ct);
+        var records = CsvHelper.Parse(text);
+        if (records.Count <= 1)
+            return Result<CsvImportResult>.Failure("EMPTY_CSV", "CSV file has no data rows.");
+
+        var headers = CsvHelper.BuildHeaderMap(records[0]);
+        if (!headers.ContainsKey("name") || !headers.ContainsKey("fee"))
+            return Result<CsvImportResult>.Failure("VALIDATION", "CSV header must include at least: name, fee.");
+
+        var existingNames = (await db.Treatments.AsNoTracking()
+            .Select(t => t.Name)
+            .ToListAsync(ct))
+            .Select(n => n.Trim().ToLowerInvariant())
+            .ToHashSet(StringComparer.Ordinal);
+
+        int imported = 0, skipped = 0;
+        var errors = new List<string>();
+        var now = UtcTime.NowUtc();
+
+        await using var tx = await db.BeginImmediateAsync(ct);
+        for (var i = 1; i < records.Count; i++)
+        {
+            var row = records[i];
+            if (row.All(string.IsNullOrWhiteSpace)) continue;
+
+            var name = CsvHelper.Col(row, headers, "name");
+            var feeRaw = CsvHelper.Col(row, headers, "fee");
+            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(feeRaw))
+            {
+                skipped++;
+                errors.Add($"Row {i + 1}: name and fee are required.");
+                continue;
+            }
+            if (!CsvHelper.TryParseDecimal(feeRaw, out var fee) || fee < 0)
+            {
+                skipped++;
+                errors.Add($"Row {i + 1}: invalid fee '{feeRaw}'.");
+                continue;
+            }
+            if (!existingNames.Add(name.ToLowerInvariant()))
+            {
+                skipped++;
+                errors.Add($"Row {i + 1}: duplicate treatment '{name}'.");
+                continue;
+            }
+
+            db.Treatments.Add(new Treatment
+            {
+                Id = Guid.NewGuid(),
+                Name = name,
+                FeeMinor = ScaledMath.ToMinorUnits(Math.Round(fee, 2)),
+                IsActive = CsvHelper.ParseBool(CsvHelper.Col(row, headers, "is_active"), fallback: true),
+                CreatedAt = now,
+                UpdatedAt = now
+            });
+            imported++;
+        }
+
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return Result<CsvImportResult>.Success(new CsvImportResult(imported, skipped, errors));
+    }
 }

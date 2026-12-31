@@ -162,6 +162,24 @@ public sealed class AppointmentService(
             : Result<string>.Failure("NO_LINK", "No wa.me link available for this entry.");
     }
 
+    public async Task<Result> DeleteAsync(Guid id, CancellationToken ct = default)
+    {
+        await using var tx = await db.BeginImmediateAsync(ct);
+        var appt = await db.Appointments.Include(a => a.Consultation).FirstOrDefaultAsync(a => a.Id == id, ct);
+        if (appt is null) return Result.Failure("NOT_FOUND", "Appointment not found.");
+        if (appt.Consultation?.Status == "FINALIZED")
+            return Result.Failure("HAS_HISTORY", "Cannot delete an appointment with a finalized consultation.");
+
+        if (appt.Consultation is not null)
+            db.Consultations.Remove(appt.Consultation);
+
+        // notification_outbox.appointment_id is ON DELETE SET NULL.
+        db.Appointments.Remove(appt);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return Result.Success();
+    }
+
     private Task<bool> HasOverlapAsync(Guid? excludeId, string startUtc, string endUtc, CancellationToken ct)
         => db.Appointments.AsNoTracking().AnyAsync(a =>
             a.Id != excludeId

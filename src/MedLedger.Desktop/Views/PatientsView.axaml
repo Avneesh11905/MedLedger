@@ -59,33 +59,33 @@
         <Grid RowDefinitions="Auto,Auto,*">
           <DockPanel Grid.Row="0" Margin="12,10">
             <Border DockPanel.Dock="Right" Background="#F1F5F9" BorderBrush="#E2E8F0" BorderThickness="1"
-                    CornerRadius="999" Padding="9,2" VerticalAlignment="Center">
-              <TextBlock Text="{Binding CountSummary}" FontSize="11" FontWeight="SemiBold" Foreground="#475569"/>
+                    CornerRadius="999" Padding="10,3" VerticalAlignment="Center">
+              <TextBlock Text="{Binding CountSummary}" FontSize="12" FontWeight="SemiBold" Foreground="#475569"/>
             </Border>
-            <TextBlock Text="DIRECTORY" FontSize="10.5" FontWeight="Bold" Foreground="#0F766E" VerticalAlignment="Center"/>
+            <TextBlock Text="DIRECTORY" FontSize="12" FontWeight="Bold" Foreground="#0F766E" VerticalAlignment="Center"/>
           </DockPanel>
-          <Border Grid.Row="1" Background="#F1F5F9" BorderBrush="#E2E8F0" BorderThickness="0,1,0,1" Padding="12,9">
-            <Grid ColumnDefinitions="92,*,122,92" ColumnSpacing="10">
-              <TextBlock Grid.Column="0" Text="ID" FontSize="10.5" FontWeight="Bold" Foreground="#475569"/>
-              <TextBlock Grid.Column="1" Text="PATIENT" FontSize="10.5" FontWeight="Bold" Foreground="#475569"/>
-              <TextBlock Grid.Column="2" Text="PHONE" FontSize="10.5" FontWeight="Bold" Foreground="#475569"/>
-              <TextBlock Grid.Column="3" Text="STATUS" FontSize="10.5" FontWeight="Bold" Foreground="#475569" HorizontalAlignment="Right"/>
+          <Border Grid.Row="1" Background="#F1F5F9" BorderBrush="#E2E8F0" BorderThickness="0,1,0,1" Padding="12,10">
+            <Grid ColumnDefinitions="102,*,136,96" ColumnSpacing="10">
+              <TextBlock Grid.Column="0" Text="ID" FontSize="11.5" FontWeight="Bold" Foreground="#475569"/>
+              <TextBlock Grid.Column="1" Text="PATIENT" FontSize="11.5" FontWeight="Bold" Foreground="#475569"/>
+              <TextBlock Grid.Column="2" Text="PHONE" FontSize="11.5" FontWeight="Bold" Foreground="#475569"/>
+              <TextBlock Grid.Column="3" Text="STATUS" FontSize="11.5" FontWeight="Bold" Foreground="#475569" HorizontalAlignment="Right"/>
             </Grid>
           </Border>
           <ListBox Grid.Row="2" Classes="data-table" IsVisible="{Binding HasPatients}"
                    ItemsSource="{Binding Patients}" SelectedItem="{Binding SelectedPatient}">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:PatientRow">
-                <Grid ColumnDefinitions="92,*,122,92" ColumnSpacing="10">
-                  <TextBlock Grid.Column="0" Text="{Binding PatientCode}" FontSize="12" FontWeight="SemiBold" Foreground="#0D9488" VerticalAlignment="Center"/>
-                  <TextBlock Grid.Column="1" Text="{Binding FullName}" FontSize="13" FontWeight="SemiBold" Foreground="#0F172A" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                  <TextBlock Grid.Column="2" Text="{Binding Phone}" FontSize="12" Foreground="#475569" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                <Grid ColumnDefinitions="102,*,136,96" ColumnSpacing="10">
+                  <TextBlock Grid.Column="0" Text="{Binding PatientCode}" FontSize="13.5" FontWeight="SemiBold" Foreground="#0D9488" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="1" Text="{Binding FullName}" FontSize="14.5" FontWeight="SemiBold" Foreground="#0F172A" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="2" Text="{Binding Phone}" FontSize="13.5" Foreground="#475569" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                   <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <Border IsVisible="{Binding HasUnpaid}" CornerRadius="999" Padding="7,2" Background="#FFEDD5">
-                      <TextBlock Text="UNPAID" FontSize="9.5" FontWeight="Bold" Foreground="#9A3412"/>
+                    <Border IsVisible="{Binding HasUnpaid}" CornerRadius="999" Padding="9,3" Background="#FFEDD5">
+                      <TextBlock Text="UNPAID" FontSize="11" FontWeight="Bold" Foreground="#9A3412"/>
                     </Border>
-                    <Border IsVisible="{Binding !HasUnpaid}" CornerRadius="999" Padding="7,2" Background="#F1F5F9">
-                      <TextBlock Text="{Binding StatusLabel}" FontSize="9.5" FontWeight="Bold" Foreground="#475569"/>
+                    <Border IsVisible="{Binding !HasUnpaid}" CornerRadius="999" Padding="9,3" Background="#F1F5F9">
+                      <TextBlock Text="{Binding StatusLabel}" FontSize="11" FontWeight="Bold" Foreground="#475569"/>
                     </Border>
                   </StackPanel>
                 </Grid>
@@ -216,8 +216,10 @@
                               Command="{Binding BookAppointmentForSelectedCommand}"/>
                       <Button Classes="warning" Content="Edit" Padding="10,5" FontSize="11" Margin="0,0,6,0"
                               Command="{Binding StartEditPatientCommand}"/>
-                      <Button Classes="danger" Content="Archive / Restore" Padding="10,5" FontSize="11"
+                      <Button Classes="secondary" Content="Archive / Restore" Padding="10,5" FontSize="11" Margin="0,0,6,0"
                               Command="{Binding ToggleArchiveCommand}"/>
+                      <Button Classes="danger" Content="Delete" Padding="10,5" FontSize="11"
+                              Command="{Binding DeletePatientCommand}"/>
                     </WrapPanel>
                   </StackPanel>
                 </Border>

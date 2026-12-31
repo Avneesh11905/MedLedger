@@ -200,4 +200,70 @@ public class DatabaseMigrationTests
             Assert.Equal("2026-12-28T12:19:16Z", appt.ScheduledEndUtc);
         }
     }
+
+    [Fact]
+    public async Task MigrateWithBackup_Backfills_Suppliers_From_Orphan_Restock_Transactions()
+    {
+        using var paths = new TempAppPaths();
+        var backupDir = Path.Combine(paths.RootDirectory, "backups");
+        var medId = Guid.NewGuid();
+        var tx1Id = Guid.NewGuid();
+        var tx2Id = Guid.NewGuid();
+        var tx3Id = Guid.NewGuid();
+
+        await using (var db = CreateContext(paths.DatabasePath))
+        {
+            await db.MigrateWithBackupAsync(paths.DatabasePath, backupDir);
+            db.Medicines.Add(new Medicine
+            {
+                Id = medId,
+                Sku = "BF-001",
+                GenericName = "Backfill Med",
+                BaseUnit = "TABLET",
+                CurrentQuantityMilli = 30_000,
+                LowThresholdMilli = 10_000,
+                CriticalThresholdMilli = 2_000,
+                IsActive = true,
+                CreatedAt = "2026-01-01T00:00:00Z",
+                UpdatedAt = "2026-01-01T00:00:00Z"
+            });
+            db.StockTransactions.AddRange(
+                new StockTransaction
+                {
+                    Id = tx1Id, MedicineId = medId, TxType = "RESTOCK_IN",
+                    QuantityDeltaMilli = 10_000, BalanceAfterMilli = 10_000,
+                    SupplierName = "Legacy Pharma", SupplierPhone = null,
+                    CreatedAt = "2026-01-02T00:00:00Z"
+                },
+                new StockTransaction
+                {
+                    Id = tx2Id, MedicineId = medId, TxType = "RESTOCK_IN",
+                    QuantityDeltaMilli = 10_000, BalanceAfterMilli = 20_000,
+                    SupplierName = "legacy pharma", SupplierPhone = "+919800001122",
+                    CreatedAt = "2026-01-03T00:00:00Z"
+                },
+                new StockTransaction
+                {
+                    Id = tx3Id, MedicineId = medId, TxType = "RESTOCK_IN",
+                    QuantityDeltaMilli = 10_000, BalanceAfterMilli = 30_000,
+                    SupplierName = "Second Supplier", SupplierPhone = "+919800003344",
+                    CreatedAt = "2026-01-04T00:00:00Z"
+                });
+            await db.SaveChangesAsync();
+        }
+
+        await using (var upgraded = CreateContext(paths.DatabasePath))
+        {
+            await upgraded.MigrateWithBackupAsync(paths.DatabasePath, backupDir);
+            var suppliers = await upgraded.Suppliers.AsNoTracking().OrderBy(s => s.Name).ToListAsync();
+            Assert.Equal(2, suppliers.Count);
+            var legacy = suppliers.Single(s => string.Equals(s.Name, "Legacy Pharma", StringComparison.OrdinalIgnoreCase));
+            Assert.Equal("+919800001122", legacy.Phone);
+
+            var txs = await upgraded.StockTransactions.AsNoTracking().ToDictionaryAsync(t => t.Id);
+            Assert.Equal(legacy.Id, txs[tx1Id].SupplierId);
+            Assert.Equal(legacy.Id, txs[tx2Id].SupplierId);
+            Assert.Equal(suppliers.Single(s => s.Name == "Second Supplier").Id, txs[tx3Id].SupplierId);
+        }
+    }
 }

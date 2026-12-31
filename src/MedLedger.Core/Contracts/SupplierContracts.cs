@@ -24,4 +24,7 @@ public interface ISupplierService
     Task<Result<Supplier>> UpdateAsync(Guid id, SupplierUpsertCommand cmd, CancellationToken ct = default);
     Task<Result> SetActiveAsync(Guid id, bool isActive, CancellationToken ct = default);
     Task<IReadOnlyList<StockTransaction>> GetTransactionsAsync(Guid supplierId, bool onlyUnpaid = false, CancellationToken ct = default);
+    Task<Result<int>> ExportSuppliersCsvAsync(string filePath, bool includeInactive = true, CancellationToken ct = default);
+    Task<Result<CsvImportResult>> ImportSuppliersCsvAsync(string filePath, CancellationToken ct = default);
+    Task<Result> DeleteAsync(Guid id, CancellationToken ct = default);
 }

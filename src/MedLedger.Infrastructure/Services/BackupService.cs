@@ -76,7 +76,9 @@ public sealed class BackupService(
 
             // Save pre-restore safety backup first
             var safetyPath = Path.Combine(paths.RootDirectory, $"pre-restore-{DateTime.Now:yyyyMMdd-HHmmss}.zip");
-            await CreateBackupZipAsync(safetyPath, ct);
+            var safetyResult = await CreateBackupZipAsync(safetyPath, ct);
+            if (!safetyResult.IsSuccess)
+                return Result.Failure("SAFETY_BACKUP_FAILED", $"Restore aborted because safety backup failed: {safetyResult.Error?.Message}");
 
             await db.Database.CloseConnectionAsync();
             SqliteConnection.ClearAllPools();

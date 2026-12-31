@@ -128,6 +128,108 @@ public sealed class SupplierService(MedLedgerDbContext db) : ISupplierService
         return await q.OrderByDescending(t => t.CreatedAt).ToListAsync(ct);
     }
 
+    public async Task<Result<int>> ExportSuppliersCsvAsync(string filePath, bool includeInactive = true, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(filePath))
+            return Result<int>.Failure("VALIDATION", "Destination file path is required.");
+
+        var q = db.Suppliers.AsNoTracking().AsQueryable();
+        if (!includeInactive) q = q.Where(s => s.IsActive);
+        var rows = await q.OrderBy(s => s.Name).ToListAsync(ct);
+
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("name,phone,gst_number,address,notes,is_active");
+        foreach (var s in rows)
+        {
+            sb.AppendLine(string.Join(",",
+                CsvHelper.Escape(s.Name),
+                CsvHelper.Escape(s.Phone),
+                CsvHelper.Escape(s.GstNumber),
+                CsvHelper.Escape(s.Address),
+                CsvHelper.Escape(s.Notes),
+                s.IsActive ? "true" : "false"));
+        }
+
+        await CsvHelper.WriteFileAsync(filePath, sb.ToString(), ct);
+        return Result<int>.Success(rows.Count);
+    }
+
+    public async Task<Result<CsvImportResult>> ImportSuppliersCsvAsync(string filePath, CancellationToken ct = default)
+    {
+        if (!File.Exists(filePath))
+            return Result<CsvImportResult>.Failure("NOT_FOUND", "CSV file not found.");
+
+        var text = await File.ReadAllTextAsync(filePath, System.Text.Encoding.UTF8, ct);
+        var records = CsvHelper.Parse(text);
+        if (records.Count <= 1)
+            return Result<CsvImportResult>.Failure("EMPTY_CSV", "CSV file has no data rows.");
+
+        var headers = CsvHelper.BuildHeaderMap(records[0]);
+        if (!headers.ContainsKey("name"))
+            return Result<CsvImportResult>.Failure("VALIDATION", "CSV header must include at least: name.");
+
+        var existingNames = (await db.Suppliers.AsNoTracking()
+            .Select(s => s.Name)
+            .ToListAsync(ct))
+            .Select(n => n.Trim().ToLowerInvariant())
+            .ToHashSet(StringComparer.Ordinal);
+
+        int imported = 0, skipped = 0;
+        var errors = new List<string>();
+        var now = UtcTime.NowUtc();
+
+        await using var tx = await db.BeginImmediateAsync(ct);
+        for (var i = 1; i < records.Count; i++)
+        {
+            var row = records[i];
+            if (row.All(string.IsNullOrWhiteSpace)) continue;
+
+            var name = CsvHelper.Col(row, headers, "name");
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                skipped++;
+                errors.Add($"Row {i + 1}: name is required.");
+                continue;
+            }
+            if (!existingNames.Add(name.ToLowerInvariant()))
+            {
+                skipped++;
+                errors.Add($"Row {i + 1}: duplicate supplier '{name}'.");
+                continue;
+            }
+
+            db.Suppliers.Add(new Supplier
+            {
+                Id = Guid.NewGuid(),
+                Name = name,
+                Phone = CsvHelper.Col(row, headers, "phone"),
+                GstNumber = CsvHelper.Col(row, headers, "gst_number")?.ToUpperInvariant(),
+                Address = CsvHelper.Col(row, headers, "address"),
+                Notes = CsvHelper.Col(row, headers, "notes"),
+                IsActive = CsvHelper.ParseBool(CsvHelper.Col(row, headers, "is_active"), fallback: true),
+                CreatedAt = now,
+                UpdatedAt = now
+            });
+            imported++;
+        }
+
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return Result<CsvImportResult>.Success(new CsvImportResult(imported, skipped, errors));
+    }
+
+    public async Task<Result> DeleteAsync(Guid id, CancellationToken ct = default)
+    {
+        var supplier = await db.Suppliers.FirstOrDefaultAsync(s => s.Id == id, ct);
+        if (supplier is null)
+            return Result.Failure("NOT_FOUND", "Supplier not found.");
+
+        // stock_transactions.supplier_id is ON DELETE SET NULL; snapshot name/phone remain intact.
+        db.Suppliers.Remove(supplier);
+        await db.SaveChangesAsync(ct);
+        return Result.Success();
+    }
+
     internal static async Task<Supplier?> GetOrCreateAsync(MedLedgerDbContext db, string? name, string? phone, string nowUtc, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(name))

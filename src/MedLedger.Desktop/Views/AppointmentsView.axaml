@@ -79,9 +79,12 @@
                           <Button Classes="secondary" Classes.overdue-action="{Binding IsOverdue}" Content="No Show" Padding="12,6" FontSize="12"
                                   IsVisible="{Binding CanNoShow}"
                                   Command="{Binding $parent[UserControl].((vm:AppointmentsViewModel)DataContext).NoShowCommand}" CommandParameter="{Binding}"/>
-                          <Button Classes="danger" Content="Cancel" Padding="12,6" FontSize="12"
+                          <Button Classes="secondary" Content="Cancel" Padding="12,6" FontSize="12"
                                   IsVisible="{Binding CanCancel}"
                                   Command="{Binding $parent[UserControl].((vm:AppointmentsViewModel)DataContext).CancelCommand}" CommandParameter="{Binding}"/>
+                          <Button Classes="danger" Content="Delete" Padding="12,6" FontSize="12"
+                                  IsVisible="{Binding CanDelete}"
+                                  Command="{Binding $parent[UserControl].((vm:AppointmentsViewModel)DataContext).DeleteAppointmentCommand}" CommandParameter="{Binding}"/>
                         </StackPanel>
                       </DockPanel>
                     </StackPanel>

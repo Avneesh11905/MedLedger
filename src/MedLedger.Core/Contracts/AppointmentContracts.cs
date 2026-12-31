@@ -21,4 +21,5 @@ public interface IAppointmentService
     Task<Result<Appointment>> UpdateStatusAsync(Guid id, string status, CancellationToken ct = default);
     Task<IReadOnlyList<NotificationOutbox>> GetTodaysRemindersAsync(CancellationToken ct = default);
     Task<Result<string>> OpenPatientWhatsAppLinkAsync(Guid outboxId, CancellationToken ct = default);
+    Task<Result> DeleteAsync(Guid id, CancellationToken ct = default);
 }

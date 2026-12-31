@@ -1,0 +1,335 @@
+using System.Globalization;
+using Avalonia.Media;
+using MedLedger.Core.Contracts;
+using MedLedger.Desktop.Converters;
+using MedLedger.Desktop.Helpers;
+using MedLedger.Desktop.ViewModels;
+
+namespace MedLedger.Tests;
+
+public class DesktopViewModelsAndConvertersTests
+{
+    private sealed class NoOpFileDialogService : IFileDialogService
+    {
+        public Task<string?> PickOpenFileAsync(string title, string filterName, params string[] extensions) => Task.FromResult<string?>(null);
+        public Task<string?> PickSaveFileAsync(string title, string suggestedFileName, string defaultExt, string filterName, params string[] extensions) => Task.FromResult<string?>(null);
+        public Task<string?> PickFolderAsync(string title) => Task.FromResult<string?>(null);
+    }
+
+    [Theory]
+    [InlineData("IN_STOCK", "#DCFCE7", "#166534")]
+    [InlineData("PAID", "#DCFCE7", "#166534")]
+    [InlineData("LOW_STOCK", "#FEF9C3", "#854D0E")]
+    [InlineData("SCHEDULED", "#FEF9C3", "#854D0E")]
+    [InlineData("CRITICAL", "#FFEDD5", "#9A3412")]
+    [InlineData("UNPAID", "#FFEDD5", "#9A3412")]
+    [InlineData("OUT_OF_STOCK", "#FEE2E2", "#991B1B")]
+    [InlineData("DEAD_LETTER", "#FEE2E2", "#991B1B")]
+    [InlineData("CONFIRMED", "#E0F2FE", "#075985")]
+    [InlineData("MODERATE", "#EDE9FE", "#5B21B6")]
+    [InlineData("UNKNOWN", "#F1F5F9", "#475569")]
+    public void StatusBadgeConverters_Return_Expected_Colors(string status, string expectedBg, string expectedFg)
+    {
+        var bg = Assert.IsType<SolidColorBrush>(StatusBadgeBackgroundConverter.Instance.Convert(status, typeof(IBrush), null, CultureInfo.InvariantCulture));
+        var fg = Assert.IsType<SolidColorBrush>(StatusBadgeForegroundConverter.Instance.Convert(status, typeof(IBrush), null, CultureInfo.InvariantCulture));
+        Assert.Equal(Color.Parse(expectedBg), bg.Color);
+        Assert.Equal(Color.Parse(expectedFg), fg.Color);
+    }
+
+    [Fact]
+    public void SafeDecimal_SafeInt_And_EmptyFallback_Converters_Work()
+    {
+        var ci = CultureInfo.InvariantCulture;
+
+        // SafeDecimalConverter
+        Assert.Equal(12.5m, SafeDecimalConverter.Instance.Convert(12.5m, typeof(decimal?), null, ci));
+        Assert.Equal(5m, SafeDecimalConverter.Instance.Convert(5, typeof(decimal?), null, ci));
+        Assert.Equal(9.5m, SafeDecimalConverter.Instance.Convert(null, typeof(decimal?), "9.5", ci));
+        Assert.Equal(3.25m, SafeDecimalConverter.Instance.Convert("3.25", typeof(decimal?), null, ci));
+        Assert.Equal(0m, SafeDecimalConverter.Instance.Convert("bad", typeof(decimal?), null, ci));
+        Assert.Equal(7m, SafeDecimalConverter.Instance.ConvertBack(7m, typeof(decimal), null, ci));
+        Assert.Equal(4m, SafeDecimalConverter.Instance.ConvertBack(4, typeof(decimal), null, ci));
+        Assert.Equal(2m, SafeDecimalConverter.Instance.ConvertBack(null, typeof(decimal), "2", ci));
+
+        // SafeIntConverter
+        Assert.Equal(3m, SafeIntConverter.Instance.Convert(3, typeof(decimal?), null, ci));
+        Assert.Equal(4.5m, SafeIntConverter.Instance.Convert(4.5m, typeof(decimal?), null, ci));
+        Assert.Equal(15m, SafeIntConverter.Instance.Convert(null, typeof(decimal?), "15", ci));
+        Assert.Equal(4, SafeIntConverter.Instance.ConvertBack(3.6m, typeof(int), null, ci));
+        Assert.Equal(8, SafeIntConverter.Instance.ConvertBack(8, typeof(int), null, ci));
+        Assert.Equal(1, SafeIntConverter.Instance.ConvertBack(null, typeof(int), null, ci));
+
+        // EmptyFallbackConverter
+        Assert.Equal("None", EmptyFallbackConverter.Instance.Convert(null, typeof(string), null, ci));
+        Assert.Equal("None", EmptyFallbackConverter.Instance.Convert("   ", typeof(string), null, ci));
+        Assert.Equal("N/A", EmptyFallbackConverter.Instance.Convert("", typeof(string), "N/A", ci));
+        Assert.Equal("Hello", EmptyFallbackConverter.Instance.Convert("Hello", typeof(string), "N/A", ci));
+    }
+
+    [Fact]
+    public async Task ConfirmDialogViewModel_Confirm_Cancel_Choice_And_Supersede()
+    {
+        var vm = new ConfirmDialogViewModel();
+
+        // Confirm
+        var t1 = vm.ShowAsync(new ConfirmRequest("Delete?", "Are you sure?", "Yes", "No", IsDanger: true));
+        Assert.True(vm.IsOpen);
+        Assert.False(vm.IsInfo);
+        vm.Confirm();
+        Assert.True(await t1);
+        Assert.False(vm.IsOpen);
+
+        // Superseding cancels prior pending task with false
+        var oldTask = vm.ShowAsync(new ConfirmRequest("Old", "Msg"));
+        var newTask = vm.ShowChoiceAsync(new ConfirmRequest(
+            "Pay", "Select mode", "Confirm", "Cancel", IsDanger: false,
+            ChoiceLabel: "Mode", ChoiceOptions: ["CASH", "UPI", "CARD"], DefaultChoice: "UPI"));
+        Assert.False(await oldTask);
+        Assert.True(vm.HasChoice);
+        Assert.True(vm.IsInfo);
+        Assert.Equal("UPI", vm.SelectedChoice);
+        vm.Confirm();
+        Assert.Equal("UPI", await newTask);
+
+        // Cancelling choice returns null
+        var cancelled = vm.ShowChoiceAsync(new ConfirmRequest(
+            "Pay", "Select mode", ChoiceOptions: ["CASH", "UPI"]));
+        Assert.Equal("CASH", vm.SelectedChoice);
+        vm.Cancel();
+        Assert.Null(await cancelled);
+    }
+
+    [Fact]
+    public async Task MedicineEntryDialogViewModel_Validates_And_Resets_External_Dispensed()
+    {
+        var vm = new MedicineEntryDialogViewModel();
+        var draft = new PrescriptionLineVm
+        {
+            SuppressAutoQty = true,
+            MedicineName = "Paracetamol",
+            Unit = "TABLET",
+            DispensingSource = "IN_CLINIC",
+            QuantityPrescribed = 0m,
+            QuantityDispensed = 0m
+        };
+
+        var task = vm.ShowAsync("Add Medicine", draft, isEditing: false);
+        Assert.True(vm.IsOpen);
+        Assert.True(vm.IsGivenNowEditable);
+
+        // QuantityPrescribed <= 0 blocked
+        vm.Save();
+        Assert.True(vm.IsOpen);
+        Assert.NotNull(vm.InlineError);
+
+        // Negative dispensed blocked
+        draft.QuantityPrescribed = 5m;
+        draft.QuantityDispensed = -1m;
+        vm.Save();
+        Assert.NotNull(vm.InlineError);
+
+        // Dispensed > prescribed blocked
+        draft.QuantityDispensed = 6m;
+        vm.Save();
+        Assert.NotNull(vm.InlineError);
+
+        // Switching to external resets QuantityDispensed to 0 and saves
+        draft.DispensingSource = "EXTERNAL_PHARMACY";
+        Assert.False(vm.IsGivenNowEditable);
+        vm.Save();
+        var saved = await task;
+        Assert.NotNull(saved);
+        Assert.Equal(0m, saved!.QuantityDispensed);
+        Assert.False(vm.IsOpen);
+
+        // Cancel returns null
+        var cancelTask = vm.ShowAsync("Edit", new PrescriptionLineVm { MedicineName = "X", QuantityPrescribed = 2m }, isEditing: true);
+        Assert.Equal("Save Changes", vm.SaveButtonLabel);
+        vm.Cancel();
+        Assert.Null(await cancelTask);
+    }
+
+    [Fact]
+    public async Task TreatmentsViewModel_Crud_Filter_And_ConfirmDelete()
+    {
+        using var fx = new TestFixture();
+        var vm = new TreatmentsViewModel(fx.Treatments, fx.Settings, new NoOpFileDialogService());
+        string? lastError = null;
+        vm.NotificationRaised += (msg, isErr) => { if (isErr) lastError = msg; };
+
+        await vm.LoadAsync();
+        Assert.Equal("0 treatments", vm.CountSummary);
+        Assert.False(vm.HasItems);
+
+        vm.NewTreatmentName = "ECG";
+        vm.NewTreatmentFee = 300m;
+        await vm.AddTreatmentAsync();
+        Assert.Equal("1 treatment", vm.CountSummary);
+        Assert.True(vm.HasItems);
+
+        // Duplicate rejected with error
+        vm.NewTreatmentName = "ecg";
+        vm.NewTreatmentFee = 100m;
+        await vm.AddTreatmentAsync();
+        Assert.NotNull(lastError);
+
+        vm.NewTreatmentName = "Dressing";
+        vm.NewTreatmentFee = 150m;
+        await vm.AddTreatmentAsync();
+        Assert.Equal("2 treatments", vm.CountSummary);
+
+        // Search filters list
+        vm.SearchQuery = "dress";
+        Assert.Single(vm.FilteredTreatments);
+        vm.SearchQuery = "";
+        Assert.Equal(2, vm.FilteredTreatments.Count);
+
+        // Edit flow
+        vm.StartEdit(vm.FilteredTreatments[0]);
+        Assert.True(vm.IsEditing);
+        vm.EditFee = 200m;
+        await vm.SaveEditAsync();
+        Assert.False(vm.IsEditing);
+        Assert.Contains(vm.FilteredTreatments, t => t.Fee == 200m);
+
+        // Delete cancelled keeps row; delete confirmed removes it
+        vm.ConfirmationHandler = _ => Task.FromResult(false);
+        await vm.RemoveTreatmentAsync(vm.FilteredTreatments[0]);
+        Assert.Equal(2, vm.FilteredTreatments.Count);
+
+        vm.ConfirmationHandler = _ => Task.FromResult(true);
+        await vm.RemoveTreatmentAsync(vm.FilteredTreatments[0]);
+        Assert.Single(vm.FilteredTreatments);
+    }
+
+    [Fact]
+    public async Task WalkInDialogViewModel_Validates_And_Creates_CheckedIn_WalkIn()
+    {
+        using var fx = new TestFixture();
+        var vm = new WalkInDialogViewModel(fx.Patients, fx.Appointments, fx.Settings);
+        Guid? openedApptId = null;
+        vm.OpenConsultationRequested += id => { openedApptId = id; return Task.CompletedTask; };
+
+        await vm.OpenAsync(startWithNewPatient: true);
+        Assert.True(vm.IsOpen);
+        Assert.Equal(0, vm.SelectedTabIndex);
+
+        // Validation checks
+        await vm.StartWalkInAsync();
+        Assert.Contains("name", vm.InlineError, StringComparison.OrdinalIgnoreCase);
+
+        vm.FullName = "Walkin User";
+        await vm.StartWalkInAsync();
+        Assert.Contains("phone", vm.InlineError, StringComparison.OrdinalIgnoreCase);
+
+        vm.PhoneE164 = "+919876500001";
+        vm.DobOrAgeInput = "invalid-dob";
+        await vm.StartWalkInAsync();
+        Assert.Contains("DOB", vm.InlineError, StringComparison.OrdinalIgnoreCase);
+
+        vm.DobOrAgeInput = "11/9/05";
+        vm.NormalizeDobInput();
+        Assert.Equal("11-09-2005", vm.DobOrAgeInput);
+
+        vm.ChiefComplaint = "Fever";
+        await vm.StartWalkInAsync();
+        Assert.False(vm.IsOpen);
+        Assert.NotNull(openedApptId);
+
+        // Existing patient match via unique search text
+        openedApptId = null;
+        await vm.OpenAsync(startWithNewPatient: false);
+        Assert.Equal(1, vm.SelectedTabIndex);
+        vm.PatientSearchText = "Walkin User";
+        await vm.StartWalkInAsync();
+        Assert.False(vm.IsOpen);
+        Assert.NotNull(openedApptId);
+    }
+
+    [Fact]
+    public async Task BookAppointmentDialogViewModel_Books_And_Reschedules()
+    {
+        using var fx = new TestFixture();
+        var p = (await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "Booker One", null, false, "MALE", null, "+919800050005",
+            null, null, null, null, null, null, null, null, "NONE", false))).Value!.Patient;
+        var vm = new BookAppointmentDialogViewModel(fx.Appointments, fx.Patients);
+        var savedCount = 0;
+        vm.Saved += _ => { savedCount++; return Task.CompletedTask; };
+
+        await vm.OpenForNewAsync(DateTime.Today);
+        vm.BookingDate = null;
+        await vm.SaveAsync();
+        Assert.Contains("date", vm.InlineError, StringComparison.OrdinalIgnoreCase);
+
+        vm.BookingDate = DateTime.Today;
+        vm.StartTime = null;
+        await vm.SaveAsync();
+        Assert.Contains("time", vm.InlineError, StringComparison.OrdinalIgnoreCase);
+
+        await vm.OpenForPatientAsync(p.Id, DateTime.Today);
+        vm.StartTime = new TimeSpan(10, 0, 0);
+        vm.DurationMinutes = 20;
+        vm.ChiefComplaint = "Checkup";
+        await vm.SaveAsync();
+        Assert.False(vm.IsOpen);
+        Assert.Equal(1, savedCount);
+
+        var booked = (await fx.Appointments.GetByPatientAsync(p.Id)).Single();
+        var row = new AppointmentRow(booked.Id, p.Id, "10:00–10:20", p.FullName, "SCHEDULED", "Checkup", false);
+        await vm.OpenForRescheduleAsync(row, DateTime.Today);
+        Assert.True(vm.IsRescheduling);
+        Assert.Equal(20, vm.DurationMinutes);
+        vm.StartTime = new TimeSpan(11, 30, 0);
+        await vm.SaveAsync();
+        Assert.False(vm.IsOpen);
+        Assert.Equal(2, savedCount);
+    }
+
+    [Fact]
+    public async Task DashboardViewModel_Loads_Counts_And_Handles_Queue_Actions()
+    {
+        using var fx = new TestFixture();
+        var p = (await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "Dash Patient", null, false, "FEMALE", null, "+919800060006",
+            null, null, null, null, null, null, null, null, "WHATSAPP", false))).Value!.Patient;
+
+        // Stock in each attention bucket
+        var mLow = (await fx.Inventory.CreateAsync(new MedicineUpsertCommand("D-LOW", "LowMed", null, null, null, null, 1m, 2m, "TABLET", null, null, 10m, 2m))).Value!;
+        var mCrit = (await fx.Inventory.CreateAsync(new MedicineUpsertCommand("D-CRIT", "CritMed", null, null, null, null, 1m, 2m, "TABLET", null, null, 10m, 2m))).Value!;
+        await fx.Inventory.CreateAsync(new MedicineUpsertCommand("D-OUT", "OutMed", null, null, null, null, 1m, 2m, "TABLET", null, null, 10m, 2m));
+        await fx.Inventory.RestockAsync(mLow.Id, new RestockCommand(5m, "TABLET", "B1", null, null));
+        await fx.Inventory.RestockAsync(mCrit.Id, new RestockCommand(2m, "TABLET", "B1", null, null));
+
+        var a1 = (await fx.Appointments.BookAsync(new BookAppointmentCommand(p.Id, DateTimeOffset.UtcNow, 15, "Headache", null, true, false))).Value!;
+        var a2 = (await fx.Appointments.BookAsync(new BookAppointmentCommand(p.Id, DateTimeOffset.UtcNow.AddMinutes(30), 15, "Fever", null, false, false))).Value!;
+
+        var vm = new DashboardViewModel(fx.Appointments, fx.Inventory, fx.Patients);
+        Guid? openedId = null;
+        vm.OpenConsultationRequested += id => { openedId = id; return Task.CompletedTask; };
+        var walkInTriggered = false;
+        vm.WalkInRequested += () => { walkInTriggered = true; return Task.CompletedTask; };
+
+        await vm.LoadAsync();
+        Assert.Equal(2, vm.TodaysApptCount);
+        Assert.Equal(0, vm.CheckedInCount);
+        Assert.Equal(2, vm.PendingRemindersCount);
+        Assert.Equal(1, vm.LowStockCount);
+        Assert.Equal(1, vm.CriticalCount);
+        Assert.Equal(1, vm.OutOfStockCount);
+        Assert.Equal(3, vm.StockAttention.Count);
+        Assert.Equal(2, vm.Queue.Count);
+
+        await vm.CheckInAsync(vm.Queue.Single(q => q.AppointmentId == a1.Id));
+        Assert.Equal(1, vm.CheckedInCount);
+
+        await vm.MarkNoShowAsync(vm.Queue.Single(q => q.AppointmentId == a2.Id));
+        Assert.Single(vm.Queue);
+
+        await vm.OpenConsultationAsync(vm.Queue[0]);
+        Assert.Equal(a1.Id, openedId);
+
+        await vm.StartWalkInAsync();
+        Assert.True(walkInTriggered);
+    }
+}

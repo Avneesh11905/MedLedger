@@ -42,7 +42,7 @@ public interface IConsultationService
     Task<Result<Consultation>> SaveDraftAsync(Guid id, SaveConsultationCommand cmd, CancellationToken ct = default);
     Task<Result> DiscardDraftAsync(Guid id, CancellationToken ct = default);
     Task<Result<FinalizeConsultationResult>> FinalizeAsync(Guid id, SaveConsultationCommand cmd, CancellationToken ct = default);
-    Task<Result<ConsultationAddendum>> AddAddendumAsync(Guid consultationId, string noteText, string? authorName = null, CancellationToken ct = default);
-    Task<Result<Consultation>> UpdatePaymentAsync(Guid consultationId, string paymentStatus, string? paymentMode = null, string? paidAtUtc = null, decimal? consultationFee = null, decimal? medicineCharge = null, decimal? discountAmount = null, CancellationToken ct = default, IReadOnlyList<ConsultationTreatmentDraft>? treatmentFees = null);
+    Task<Result<ConsultationAddendum>> AddAddendumAsync(Guid consultationId, string noteText, CancellationToken ct = default);
+    Task<Result<Consultation>> UpdatePaymentAsync(Guid consultationId, string paymentStatus, string? paymentMode = null, decimal? consultationFee = null, decimal? medicineCharge = null, decimal? discountAmount = null, CancellationToken ct = default, IReadOnlyList<ConsultationTreatmentDraft>? treatmentFees = null);
     Task<IReadOnlyList<string>> GetExternalMedicineNamesAsync(CancellationToken ct = default);
 }

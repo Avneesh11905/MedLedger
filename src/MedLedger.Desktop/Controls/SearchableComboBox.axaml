@@ -1,7 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="MedLedger.Desktop.Controls.SearchableComboBox"
-             x:Name="Root">
+             x:Class="MedLedger.Desktop.Controls.SearchableComboBox">
   <UserControl.Styles>
     <Style Selector="Button.scb-trigger">
       <Setter Property="Background" Value="#FFFFFF"/>
@@ -33,25 +32,9 @@
       <Setter Property="BorderBrush" Value="#CBD5E1"/>
       <Setter Property="Opacity" Value="0.7"/>
     </Style>
-    <Style Selector="ListBoxItem.scb-option">
-      <Setter Property="Padding" Value="10,7"/>
-      <Setter Property="Margin" Value="0,1"/>
-      <Setter Property="CornerRadius" Value="5"/>
-      <Setter Property="FontSize" Value="12.5"/>
-      <Setter Property="Foreground" Value="#0F172A"/>
-      <Setter Property="Cursor" Value="Hand"/>
-    </Style>
-    <Style Selector="ListBoxItem.scb-option:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#F1F5F9"/>
-    </Style>
-    <Style Selector="ListBoxItem.scb-option:selected /template/ ContentPresenter">
-      <Setter Property="Background" Value="#CCFBF1"/>
-      <Setter Property="Foreground" Value="#0F766E"/>
-      <Setter Property="FontWeight" Value="SemiBold"/>
-    </Style>
   </UserControl.Styles>
 
-  <Grid x:Name="RootGrid">
+  <Grid>
     <Button x:Name="TriggerButton"
             Classes="scb-trigger"
             Click="OnTriggerClick">

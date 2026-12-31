@@ -7,8 +7,11 @@
   <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="14">
     <!-- Header -->
     <DockPanel Grid.Row="0">
-      <Button DockPanel.Dock="Right" Classes="primary" Content="+ New Supplier" VerticalAlignment="Center"
-              Command="{Binding StartNewSupplierCommand}"/>
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <Button Classes="info" Content="Export CSV" Command="{Binding ExportSuppliersCsvCommand}"/>
+        <Button Classes="dark" Content="Import CSV" Command="{Binding ImportSuppliersCsvCommand}"/>
+        <Button Classes="primary" Content="+ New Supplier" Command="{Binding StartNewSupplierCommand}"/>
+      </StackPanel>
       <StackPanel Spacing="2">
         <TextBlock Classes="h1" Text="Suppliers"/>
         <TextBlock Classes="muted" Text="Distributors, contacts, GSTIN, purchase history, and unpaid payables"/>
@@ -56,18 +59,18 @@
         <Grid RowDefinitions="Auto,Auto,*">
           <DockPanel Grid.Row="0" Margin="12,10">
             <Border DockPanel.Dock="Right" Background="#F1F5F9" BorderBrush="#E2E8F0" BorderThickness="1"
-                    CornerRadius="999" Padding="9,2" VerticalAlignment="Center">
-              <TextBlock Text="{Binding CountSummary}" FontSize="11" FontWeight="SemiBold" Foreground="#475569"/>
+                    CornerRadius="999" Padding="10,3" VerticalAlignment="Center">
+              <TextBlock Text="{Binding CountSummary}" FontSize="12" FontWeight="SemiBold" Foreground="#475569"/>
             </Border>
-            <TextBlock Text="DIRECTORY" FontSize="10.5" FontWeight="Bold" Foreground="#0F766E" VerticalAlignment="Center"/>
+            <TextBlock Text="DIRECTORY" FontSize="12" FontWeight="Bold" Foreground="#0F766E" VerticalAlignment="Center"/>
           </DockPanel>
 
-          <Border Grid.Row="1" Background="#F1F5F9" BorderBrush="#E2E8F0" BorderThickness="0,1,0,1" Padding="12,9">
-            <Grid ColumnDefinitions="*,108,64,98" ColumnSpacing="10">
-              <TextBlock Grid.Column="0" Text="SUPPLIER" FontSize="10.5" FontWeight="Bold" Foreground="#475569"/>
-              <TextBlock Grid.Column="1" Text="PHONE" FontSize="10.5" FontWeight="Bold" Foreground="#475569"/>
-              <TextBlock Grid.Column="2" Text="ORDERS" FontSize="10.5" FontWeight="Bold" Foreground="#475569" HorizontalAlignment="Right"/>
-              <TextBlock Grid.Column="3" Text="STATUS" FontSize="10.5" FontWeight="Bold" Foreground="#475569" HorizontalAlignment="Right"/>
+          <Border Grid.Row="1" Background="#F1F5F9" BorderBrush="#E2E8F0" BorderThickness="0,1,0,1" Padding="12,10">
+            <Grid ColumnDefinitions="*,128,72,108" ColumnSpacing="10">
+              <TextBlock Grid.Column="0" Text="SUPPLIER" FontSize="11.5" FontWeight="Bold" Foreground="#475569"/>
+              <TextBlock Grid.Column="1" Text="PHONE" FontSize="11.5" FontWeight="Bold" Foreground="#475569"/>
+              <TextBlock Grid.Column="2" Text="ORDERS" FontSize="11.5" FontWeight="Bold" Foreground="#475569" HorizontalAlignment="Right"/>
+              <TextBlock Grid.Column="3" Text="STATUS" FontSize="11.5" FontWeight="Bold" Foreground="#475569" HorizontalAlignment="Right"/>
             </Grid>
           </Border>
 
@@ -75,16 +78,16 @@
                    ItemsSource="{Binding Suppliers}" SelectedItem="{Binding SelectedSupplier}">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:SupplierRow">
-                <Grid ColumnDefinitions="*,108,64,98" ColumnSpacing="10">
-                  <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" Foreground="#0F172A"
+                <Grid ColumnDefinitions="*,128,72,108" ColumnSpacing="10">
+                  <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="14.5" FontWeight="SemiBold" Foreground="#0F172A"
                              TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                  <TextBlock Grid.Column="1" Text="{Binding PhoneText}" FontSize="12" Foreground="#475569"
+                  <TextBlock Grid.Column="1" Text="{Binding PhoneText}" FontSize="13.5" Foreground="#475569"
                              TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                  <TextBlock Grid.Column="2" Text="{Binding RestockCount}" FontSize="12.5" FontWeight="Medium" Foreground="#334155"
+                  <TextBlock Grid.Column="2" Text="{Binding RestockCount}" FontSize="13.5" FontWeight="Medium" Foreground="#334155"
                              HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                  <Border Grid.Column="3" CornerRadius="999" Padding="8,2" HorizontalAlignment="Right" VerticalAlignment="Center"
+                  <Border Grid.Column="3" CornerRadius="999" Padding="9,3" HorizontalAlignment="Right" VerticalAlignment="Center"
                           Background="{Binding StatusBadgeBg}">
-                    <TextBlock Text="{Binding StatusBadgeText}" FontSize="10" FontWeight="Bold"
+                    <TextBlock Text="{Binding StatusBadgeText}" FontSize="11" FontWeight="Bold"
                                Foreground="{Binding StatusBadgeFg}"/>
                   </Border>
                 </Grid>
@@ -164,7 +167,8 @@
                   <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                       <Button Classes="warning" Content="Edit" Padding="10,4" FontSize="11.5" Command="{Binding StartEditSupplierCommand}"/>
-                      <Button Classes="danger" Content="Archive / Restore" Padding="10,4" FontSize="11.5" Command="{Binding ToggleArchiveCommand}"/>
+                      <Button Classes="secondary" Content="Archive / Restore" Padding="10,4" FontSize="11.5" Command="{Binding ToggleArchiveCommand}"/>
+                      <Button Classes="danger" Content="Delete" Padding="10,4" FontSize="11.5" Command="{Binding DeleteSupplierCommand}"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
                       <Border Width="42" Height="42" CornerRadius="21" Background="#CCFBF1" VerticalAlignment="Center">

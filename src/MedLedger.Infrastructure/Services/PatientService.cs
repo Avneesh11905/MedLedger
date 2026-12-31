@@ -183,27 +183,25 @@ public sealed class PatientService(MedLedgerDbContext db) : IPatientService
         foreach (var p in rows)
         {
             sb.AppendLine(string.Join(",",
-                CsvEscape(p.PatientCode),
-                CsvEscape(p.FullName),
-                CsvEscape(p.DateOfBirth),
+                CsvHelper.Escape(p.PatientCode),
+                CsvHelper.Escape(p.FullName),
+                CsvHelper.Escape(p.DateOfBirth),
                 p.IsDobEstimated ? "true" : "false",
-                CsvEscape(p.Sex),
-                CsvEscape(p.BloodGroup),
-                CsvEscape(p.PhoneE164),
-                CsvEscape(p.AlternatePhone),
-                CsvEscape(p.Email),
-                CsvEscape(p.Address),
-                CsvEscape(p.Allergies),
-                CsvEscape(p.ChronicConditions),
-                CsvEscape(p.MedicalNotes),
-                CsvEscape(p.PreferredChannel),
+                CsvHelper.Escape(p.Sex),
+                CsvHelper.Escape(p.BloodGroup),
+                CsvHelper.Escape(p.PhoneE164),
+                CsvHelper.Escape(p.AlternatePhone),
+                CsvHelper.Escape(p.Email),
+                CsvHelper.Escape(p.Address),
+                CsvHelper.Escape(p.Allergies),
+                CsvHelper.Escape(p.ChronicConditions),
+                CsvHelper.Escape(p.MedicalNotes),
+                CsvHelper.Escape(p.PreferredChannel),
                 p.EmailOptIn ? "true" : "false",
                 p.IsActive ? "true" : "false"));
         }
 
-        var dir = Path.GetDirectoryName(filePath);
-        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-        await File.WriteAllTextAsync(filePath, sb.ToString(), Encoding.UTF8, ct);
+        await CsvHelper.WriteFileAsync(filePath, sb.ToString(), ct);
         return Result<int>.Success(rows.Count);
     }
 
@@ -213,28 +211,16 @@ public sealed class PatientService(MedLedgerDbContext db) : IPatientService
             return Result<CsvImportResult>.Failure("NOT_FOUND", "CSV file not found.");
 
         var text = await File.ReadAllTextAsync(filePath, Encoding.UTF8, ct);
-        var records = ParseCsv(text);
+        var records = CsvHelper.Parse(text);
         if (records.Count <= 1)
             return Result<CsvImportResult>.Failure("EMPTY_CSV", "CSV file has no data rows.");
 
-        var headers = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        for (var i = 0; i < records[0].Count; i++)
-        {
-            var h = records[0][i].Trim().TrimStart('\uFEFF');
-            if (!string.IsNullOrWhiteSpace(h) && !headers.ContainsKey(h))
-                headers[h] = i;
-        }
-
+        var headers = CsvHelper.BuildHeaderMap(records[0]);
         if (!headers.ContainsKey("full_name") || !headers.ContainsKey("phone_e164") || !headers.ContainsKey("sex"))
             return Result<CsvImportResult>.Failure("VALIDATION", "CSV header must include at least: full_name, sex, phone_e164.");
 
-        string? Col(List<string> row, string name)
-            => headers.TryGetValue(name, out var idx) && idx < row.Count && !string.IsNullOrWhiteSpace(row[idx])
-                ? row[idx].Trim()
-                : null;
-
-        static bool ParseBool(string? raw, bool fallback = false)
-            => raw is null ? fallback : raw.Equals("true", StringComparison.OrdinalIgnoreCase) || raw == "1" || raw.Equals("yes", StringComparison.OrdinalIgnoreCase);
+        string? Col(List<string> row, string name) => CsvHelper.Col(row, headers, name);
+        static bool ParseBool(string? raw, bool fallback = false) => CsvHelper.ParseBool(raw, fallback);
 
         var existingKeys = (await db.Patients.AsNoTracking()
             .Select(p => new { p.FullName, p.PhoneE164 })
@@ -331,63 +317,29 @@ public sealed class PatientService(MedLedgerDbContext db) : IPatientService
         return Result<CsvImportResult>.Success(new CsvImportResult(imported, skipped, errors));
     }
 
-    private static string CsvEscape(string? value)
+    public async Task<Result> DeleteAsync(Guid id, CancellationToken ct = default)
     {
-        if (string.IsNullOrEmpty(value)) return "";
-        if (value.Contains(',') || value.Contains('"') || value.Contains('\n') || value.Contains('\r'))
-            return $"\"{value.Replace("\"", "\"\"")}\"";
-        return value;
-    }
+        await using var tx = await db.BeginImmediateAsync(ct);
+        var patient = await db.Patients.FirstOrDefaultAsync(p => p.Id == id, ct);
+        if (patient is null) return Result.Failure("NOT_FOUND", "Patient not found.");
 
-    private static List<List<string>> ParseCsv(string content)
-    {
-        var rows = new List<List<string>>();
-        var row = new List<string>();
-        var field = new StringBuilder();
-        var inQuotes = false;
+        var hasFinalized = await db.Consultations.AsNoTracking()
+            .AnyAsync(c => c.PatientId == id && c.Status == "FINALIZED", ct);
+        if (hasFinalized)
+            return Result.Failure("HAS_HISTORY", "This patient has finalized consultation history. Archive them instead.");
 
-        for (var i = 0; i < content.Length; i++)
-        {
-            var ch = content[i];
-            if (inQuotes)
-            {
-                if (ch == '"')
-                {
-                    if (i + 1 < content.Length && content[i + 1] == '"') { field.Append('"'); i++; }
-                    else inQuotes = false;
-                }
-                else field.Append(ch);
-            }
-            else if (ch == '"')
-            {
-                inQuotes = true;
-            }
-            else if (ch == ',')
-            {
-                row.Add(field.ToString());
-                field.Clear();
-            }
-            else if (ch == '\r' || ch == '\n')
-            {
-                if (ch == '\r' && i + 1 < content.Length && content[i + 1] == '\n') i++;
-                row.Add(field.ToString());
-                field.Clear();
-                rows.Add(row);
-                row = [];
-            }
-            else
-            {
-                field.Append(ch);
-            }
-        }
+        var drafts = await db.Consultations.Where(c => c.PatientId == id && c.Status == "DRAFT").ToListAsync(ct);
+        if (drafts.Count > 0)
+            db.Consultations.RemoveRange(drafts);
 
-        if (field.Length > 0 || row.Count > 0)
-        {
-            row.Add(field.ToString());
-            rows.Add(row);
-        }
+        var appts = await db.Appointments.Where(a => a.PatientId == id).ToListAsync(ct);
+        if (appts.Count > 0)
+            db.Appointments.RemoveRange(appts);
 
-        return rows;
+        db.Patients.Remove(patient);
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return Result.Success();
     }
 
     private static Result Validate(PatientUpsertCommand cmd)
