@@ -36,6 +36,10 @@ public partial class TreatmentsViewModel : ViewModelBase
 
     [ObservableProperty] private string _currencySymbolDisplay = "₹";
     [ObservableProperty] private string _countSummary = "0 treatments";
+    [ObservableProperty] private int _totalTreatments;
+    [ObservableProperty] private string _avgFeeText = "₹0.00";
+    [ObservableProperty] private string _minFeeText = "₹0.00";
+    [ObservableProperty] private string _maxFeeText = "₹0.00";
     [ObservableProperty] private bool _hasItems;
     [ObservableProperty] private bool _hasFilteredItems;
 
@@ -145,7 +149,20 @@ public partial class TreatmentsViewModel : ViewModelBase
 
         HasItems = _allItems.Count > 0;
         HasFilteredItems = FilteredTreatments.Count > 0;
+        TotalTreatments = _allItems.Count;
         CountSummary = _allItems.Count == 1 ? "1 treatment" : $"{_allItems.Count} treatments";
+        if (_allItems.Count > 0)
+        {
+            AvgFeeText = $"{_currencySymbol}{_allItems.Average(x => x.Fee):N2}";
+            MinFeeText = $"{_currencySymbol}{_allItems.Min(x => x.Fee):N2}";
+            MaxFeeText = $"{_currencySymbol}{_allItems.Max(x => x.Fee):N2}";
+        }
+        else
+        {
+            AvgFeeText = $"{_currencySymbol}0.00";
+            MinFeeText = $"{_currencySymbol}0.00";
+            MaxFeeText = $"{_currencySymbol}0.00";
+        }
     }
 
     [RelayCommand]

@@ -5,56 +5,50 @@
              x:Class="MedLedger.Desktop.Views.DashboardView"
              x:DataType="vm:DashboardViewModel">
   <ScrollViewer>
-    <StackPanel Spacing="18">
-      <DockPanel>
+    <StackPanel Spacing="14">
+      <DockPanel LastChildFill="True">
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <Button Classes="primary" Content="+ Walk-In" Command="{Binding StartWalkInCommand}"/>
           <Button Classes="secondary" Content="Refresh" Command="{Binding LoadCommand}"/>
+          <Button Classes="primary" Content="+ Walk-In" Command="{Binding StartWalkInCommand}"/>
         </StackPanel>
-        <StackPanel>
+        <StackPanel VerticalAlignment="Center" Spacing="2">
           <TextBlock Classes="h1" Text="Dashboard"/>
           <TextBlock Classes="muted" Text="{Binding TodayLabel}"/>
         </StackPanel>
       </DockPanel>
 
-      <!-- KPI Cards -->
-      <UniformGrid Columns="5" Margin="-6,0">
-        <Border Classes="kpi" Margin="6,0">
-          <StackPanel Spacing="4">
-            <TextBlock Classes="muted" Text="Today's Appts"/>
-            <TextBlock Text="{Binding TodaysApptCount}" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource MlForeground}"/>
+      <!-- Uniform 4-Card KPI Strip -->
+      <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="12">
+        <Border Grid.Column="0" Classes="kpi">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="muted" Text="Today's Appts" FontSize="11.5"/>
+            <TextBlock Classes="kpi-value" Text="{Binding TodaysApptCount}"/>
           </StackPanel>
         </Border>
-        <Border Classes="kpi" Margin="6,0">
-          <StackPanel Spacing="4">
-            <TextBlock Classes="muted" Text="Checked In"/>
-            <TextBlock Text="{Binding CheckedInCount}" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource MlStatusGreenFg}"/>
+        <Border Grid.Column="1" Classes="kpi">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="muted" Text="Checked In" FontSize="11.5"/>
+            <TextBlock Classes="kpi-value" Text="{Binding CheckedInCount}" Foreground="{DynamicResource MlStatusGreenFg}"/>
           </StackPanel>
         </Border>
-        <Border Classes="kpi" Margin="6,0">
-          <StackPanel Spacing="4">
-            <TextBlock Classes="muted" Text="Low Stock"/>
-            <TextBlock Text="{Binding LowStockCount}" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource MlStatusYellowFg}"/>
+        <Border Grid.Column="2" Classes="kpi">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="muted" Text="Low / Critical" FontSize="11.5"/>
+            <TextBlock Classes="kpi-value" Text="{Binding LowOrCriticalCount}" Foreground="{DynamicResource MlStatusOrangeFg}"/>
           </StackPanel>
         </Border>
-        <Border Classes="kpi" Margin="6,0">
-          <StackPanel Spacing="4">
-            <TextBlock Classes="muted" Text="Critical"/>
-            <TextBlock Text="{Binding CriticalCount}" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource MlStatusOrangeFg}"/>
+        <Border Grid.Column="3" Classes="kpi">
+          <StackPanel Spacing="2">
+            <TextBlock Classes="muted" Text="Out of Stock" FontSize="11.5"/>
+            <TextBlock Classes="kpi-value" Text="{Binding OutOfStockCount}" Foreground="{DynamicResource MlStatusRedFg}"/>
           </StackPanel>
         </Border>
-        <Border Classes="kpi" Margin="6,0">
-          <StackPanel Spacing="4">
-            <TextBlock Classes="muted" Text="Out of Stock"/>
-            <TextBlock Text="{Binding OutOfStockCount}" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource MlStatusRedFg}"/>
-          </StackPanel>
-        </Border>
-      </UniformGrid>
+      </Grid>
 
       <!-- Two Column Main Panels -->
-      <Grid ColumnDefinitions="3*,2*" Margin="-8,0">
+      <Grid ColumnDefinitions="55*,45*" ColumnSpacing="14">
         <!-- Today's Queue -->
-        <Border Grid.Column="0" Classes="card" Margin="8,0">
+        <Border Grid.Column="0" Classes="card">
           <StackPanel Spacing="12">
             <DockPanel>
               <TextBlock DockPanel.Dock="Right" Classes="muted" VerticalAlignment="Center"
@@ -62,7 +56,7 @@
               <TextBlock Classes="h2" Text="Today's Queue"/>
             </DockPanel>
 
-            <ItemsControl ItemsSource="{Binding Queue}">
+            <ItemsControl ItemsSource="{Binding Queue}" IsVisible="{Binding Queue.Count}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:DashboardQueueRow">
                   <Border BorderBrush="{DynamicResource MlBorder}" BorderThickness="0,0,0,1" Padding="0,10">
@@ -85,11 +79,11 @@
                         </Border>
                       </StackPanel>
                       <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                        <Button Classes="info" Content="Check In" Padding="10,4" FontSize="12"
+                        <Button Classes="secondary" Content="Check In" Padding="10,4" FontSize="12"
                                 IsVisible="{Binding CanCheckIn}"
                                 Command="{Binding $parent[UserControl].((vm:DashboardViewModel)DataContext).CheckInCommand}"
                                 CommandParameter="{Binding}"/>
-                        <Button Classes="warning" Content="No Show" Padding="10,4" FontSize="12"
+                        <Button Classes="secondary" Content="No Show" Padding="10,4" FontSize="12"
                                 IsVisible="{Binding CanNoShow}"
                                 Command="{Binding $parent[UserControl].((vm:DashboardViewModel)DataContext).MarkNoShowCommand}"
                                 CommandParameter="{Binding}"/>
@@ -104,20 +98,34 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <TextBlock IsVisible="{Binding !Queue.Count}" Classes="muted"
-                       Text="No pending appointments in today's queue." Margin="0,8"/>
+            <!-- Centered Empty State -->
+            <StackPanel IsVisible="{Binding !Queue.Count}"
+                        VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" MaxWidth="320" Margin="0,24">
+              <Border Width="52" Height="52" CornerRadius="26" Background="{DynamicResource MlPrimarySoftBg}" BorderBrush="{DynamicResource MlPrimarySoftBorder}" BorderThickness="1"
+                      HorizontalAlignment="Center">
+                <Canvas Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+                  <Rectangle Canvas.Left="4" Canvas.Top="5" Width="16" Height="15" RadiusX="2.5" RadiusY="2.5"
+                             Stroke="{DynamicResource MlLink}" StrokeThickness="1.7"/>
+                  <Path Data="M 4,9.5 H 20 M 8.5,3 V 6.5 M 15.5,3 V 6.5"
+                        Stroke="{DynamicResource MlLink}" StrokeThickness="1.7" StrokeLineCap="Round"/>
+                </Canvas>
+              </Border>
+              <TextBlock Text="All caught up" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}" HorizontalAlignment="Center"/>
+              <TextBlock Text="No pending appointments in today's queue. Use + Walk-In to start a visit right away."
+                         FontSize="12.5" Foreground="{DynamicResource MlMuted}" TextAlignment="Center" TextWrapping="Wrap"/>
+            </StackPanel>
           </StackPanel>
         </Border>
 
         <!-- Stock Attention -->
-        <Border Grid.Column="1" Classes="card" Margin="8,0">
+        <Border Grid.Column="1" Classes="card">
           <StackPanel Spacing="12">
             <StackPanel>
               <TextBlock Classes="h2" Text="Stock Badges"/>
               <TextBlock Classes="muted" Text="Items at or below reorder levels"/>
             </StackPanel>
 
-            <ItemsControl ItemsSource="{Binding StockAttention}">
+            <ItemsControl ItemsSource="{Binding StockAttention}" IsVisible="{Binding StockAttention.Count}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:DashboardStockRow">
                   <Border BorderBrush="{DynamicResource MlBorder}" BorderThickness="0,0,0,1" Padding="0,9">
@@ -135,8 +143,20 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <TextBlock IsVisible="{Binding !StockAttention.Count}" Classes="muted"
-                       Text="All active medicines are IN STOCK." Margin="0,8"/>
+            <!-- Centered Empty State -->
+            <StackPanel IsVisible="{Binding !StockAttention.Count}"
+                        VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" MaxWidth="280" Margin="0,24">
+              <Border Width="52" Height="52" CornerRadius="26" Background="{DynamicResource MlPrimarySoftBg}" BorderBrush="{DynamicResource MlPrimarySoftBorder}" BorderThickness="1"
+                      HorizontalAlignment="Center">
+                <Canvas Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+                  <Path Data="M 5,12.5 L 10,17.5 L 19,7.5"
+                        Stroke="{DynamicResource MlLink}" StrokeThickness="1.9" StrokeLineCap="Round" StrokeJoin="Round"/>
+                </Canvas>
+              </Border>
+              <TextBlock Text="Stock looks healthy" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}" HorizontalAlignment="Center"/>
+              <TextBlock Text="All active medicines are currently in stock."
+                         FontSize="12.5" Foreground="{DynamicResource MlMuted}" TextAlignment="Center" TextWrapping="Wrap"/>
+            </StackPanel>
           </StackPanel>
         </Border>
       </Grid>

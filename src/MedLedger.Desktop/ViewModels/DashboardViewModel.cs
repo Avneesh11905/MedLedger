@@ -28,6 +28,9 @@ public partial class DashboardViewModel : ViewModelBase
     [ObservableProperty] private int _lowStockCount;
     [ObservableProperty] private int _criticalCount;
     [ObservableProperty] private int _outOfStockCount;
+    public int LowOrCriticalCount => LowStockCount + CriticalCount;
+    partial void OnLowStockCountChanged(int value) => OnPropertyChanged(nameof(LowOrCriticalCount));
+    partial void OnCriticalCountChanged(int value) => OnPropertyChanged(nameof(LowOrCriticalCount));
     [ObservableProperty] private int _pendingRemindersCount;
     [ObservableProperty] private string _todayLabel = DateTime.Now.ToString("dddd, dd MMM yyyy");
 

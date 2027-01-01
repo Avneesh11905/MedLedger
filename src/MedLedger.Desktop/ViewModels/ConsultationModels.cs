@@ -46,6 +46,7 @@ public partial class PrescriptionLineVm : ObservableObject
     public bool CanReturnStock => StockDeducted && !HasReturnReversal;
     public bool IsInClinic => DispensingSource == "IN_CLINIC";
     public string SourceShortLabel => IsInClinic ? "In Clinic" : "Pharmacy";
+    public string SourceBadgeKey => IsInClinic ? "IN_CLINIC" : "EXTERNAL";
     public string SourceBadgeBg => IsInClinic ? ThemeManager.Pick("#F0FDFA", "#0A2929") : ThemeManager.Pick("#EFF6FF", "#0F2540");
     public string SourceBadgeFg => IsInClinic ? ThemeManager.Pick("#0F766E", "#5EEAD4") : ThemeManager.Pick("#1D4ED8", "#93C5FD");
     public string DoseRouteSummary => string.Join(" • ", new[]

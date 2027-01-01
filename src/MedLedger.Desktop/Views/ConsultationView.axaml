@@ -6,6 +6,26 @@
              xmlns:controls="using:MedLedger.Desktop.Controls"
              x:Class="MedLedger.Desktop.Views.ConsultationView"
              x:DataType="vm:ConsultationViewModel">
+  <UserControl.Styles>
+    <Style Selector="Border.visit-accent">
+      <Setter Property="Background" Value="{DynamicResource MlLink}"/>
+    </Style>
+    <Style Selector="Border.visit-accent.unpaid">
+      <Setter Property="Background" Value="{DynamicResource MlStatusOrangeFg}"/>
+    </Style>
+    <Style Selector="TextBlock.bill-label">
+      <Setter Property="Foreground" Value="{DynamicResource MlForegroundSecondary}"/>
+    </Style>
+    <Style Selector="TextBlock.bill-label.muted">
+      <Setter Property="Foreground" Value="{DynamicResource MlPlaceholder}"/>
+    </Style>
+    <Style Selector="TextBlock.bill-amount">
+      <Setter Property="Foreground" Value="{DynamicResource MlForeground}"/>
+    </Style>
+    <Style Selector="TextBlock.bill-amount.muted">
+      <Setter Property="Foreground" Value="{DynamicResource MlPlaceholder}"/>
+    </Style>
+  </UserControl.Styles>
   <Grid RowDefinitions="Auto,*" RowSpacing="12">
     <!-- Sticky Header -->
     <Border Grid.Row="0" Background="{DynamicResource MlBackground}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="0,0,0,1" Padding="0,0,0,12">
@@ -63,7 +83,7 @@
                 <DataTemplate x:DataType="vm:PatientConsultationDetailVm">
                   <Border BorderBrush="{DynamicResource MlBorderStrong}" BorderThickness="1" CornerRadius="10" Margin="0,0,0,12" Background="{DynamicResource MlCard}" ClipToBounds="True">
                     <Grid ColumnDefinitions="4,*">
-                      <Border Grid.Column="0" Background="{Binding AccentColor}"/>
+                      <Border Grid.Column="0" Classes="visit-accent" Classes.unpaid="{Binding IsUnpaid}"/>
                       <StackPanel Grid.Column="1" Spacing="0">
                         <!-- Header Band -->
                         <Border Background="{DynamicResource MlBackground}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="0,0,0,1" Padding="16,11">
@@ -118,8 +138,8 @@
                                       <StackPanel Spacing="3">
                                         <DockPanel LastChildFill="True">
                                           <Border DockPanel.Dock="Right" CornerRadius="999" Padding="9,3" VerticalAlignment="Center"
-                                                  Background="{Binding SourceBg}">
-                                            <TextBlock Text="{Binding SourceDisplayLabel}" FontSize="10.5" FontWeight="SemiBold" Foreground="{Binding SourceFg}"/>
+                                                  conv:StatusBadge.Bg="{Binding SourceBadgeKey}">
+                                            <TextBlock Text="{Binding SourceDisplayLabel}" FontSize="10.5" FontWeight="SemiBold" conv:StatusBadge.Fg="{Binding SourceBadgeKey}"/>
                                           </Border>
                                           <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding MedicineName}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}"/>
@@ -361,9 +381,9 @@
 
                           <Border Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Left"
                                   CornerRadius="999" Padding="8,2"
-                                  Background="{Binding SourceBadgeBg}">
+                                  conv:StatusBadge.Bg="{Binding SourceBadgeKey}">
                             <TextBlock Text="{Binding SourceShortLabel}" FontSize="10.5" FontWeight="Bold"
-                                       Foreground="{Binding SourceBadgeFg}"/>
+                                       conv:StatusBadge.Fg="{Binding SourceBadgeKey}"/>
                           </Border>
 
                           <TextBlock Grid.Column="2" Text="{Binding DoseRouteSummary}" FontSize="12" Foreground="{DynamicResource MlForegroundSecondary}"
@@ -392,7 +412,7 @@
                           </StackPanel>
 
                           <StackPanel Grid.Column="9" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" HorizontalAlignment="Right" MinWidth="128">
-                            <Button Classes="dark" Content="Edit" Padding="10,4" FontSize="11.5"
+                            <Button Classes="secondary" Content="Edit" Padding="10,4" FontSize="11.5"
                                     IsVisible="{Binding $parent[UserControl].((vm:ConsultationViewModel)DataContext).IsDraft}"
                                     Command="{Binding $parent[UserControl].((vm:ConsultationViewModel)DataContext).EditItemCommand}"
                                     CommandParameter="{Binding}"/>
@@ -650,8 +670,10 @@
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:BillLineVm">
                             <DockPanel>
-                              <TextBlock DockPanel.Dock="Right" Text="{Binding AmountText}" FontSize="13" FontWeight="SemiBold" Foreground="{Binding AmountColor}"/>
-                              <TextBlock Text="{Binding Label}" FontSize="13" Foreground="{Binding LabelColor}" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
+                              <TextBlock DockPanel.Dock="Right" Text="{Binding AmountText}" FontSize="13" FontWeight="SemiBold"
+                                         Classes="bill-amount" Classes.muted="{Binding IsMuted}"/>
+                              <TextBlock Text="{Binding Label}" FontSize="13"
+                                         Classes="bill-label" Classes.muted="{Binding IsMuted}" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
                             </DockPanel>
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -665,8 +687,10 @@
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:BillLineVm">
                             <DockPanel>
-                              <TextBlock DockPanel.Dock="Right" Text="{Binding AmountText}" FontSize="13" FontWeight="SemiBold" Foreground="{Binding AmountColor}"/>
-                              <TextBlock Text="{Binding Label}" FontSize="13" Foreground="{Binding LabelColor}" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
+                              <TextBlock DockPanel.Dock="Right" Text="{Binding AmountText}" FontSize="13" FontWeight="SemiBold"
+                                         Classes="bill-amount" Classes.muted="{Binding IsMuted}"/>
+                              <TextBlock Text="{Binding Label}" FontSize="13"
+                                         Classes="bill-label" Classes.muted="{Binding IsMuted}" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
                             </DockPanel>
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -724,7 +748,7 @@
                       <WrapPanel Orientation="Horizontal">
                         <Button Classes="primary" Content="Preview Report" Height="34" Padding="14,0" Margin="0,0,8,4"
                                 VerticalContentAlignment="Center" Command="{Binding PreviewReportCommand}"/>
-                        <Button Classes="dark" Content="Open / Print" Height="34" Padding="14,0" Margin="0,0,8,4"
+                        <Button Classes="secondary" Content="Open / Print" Height="34" Padding="14,0" Margin="0,0,8,4"
                                 VerticalContentAlignment="Center" Command="{Binding GenerateAndOpenPdfCommand}"/>
                         <Button Classes="secondary" Content="Save As..." Height="34" Padding="14,0" Margin="0,0,0,4"
                                 VerticalContentAlignment="Center" Command="{Binding SavePdfCopyAsCommand}"/>
@@ -742,7 +766,7 @@
                       <WrapPanel Orientation="Horizontal">
                         <Button Classes="primary" Content="Preview Invoice" Height="34" Padding="14,0" Margin="0,0,8,4"
                                 VerticalContentAlignment="Center" Command="{Binding PreviewInvoiceCommand}"/>
-                        <Button Classes="dark" Content="Print Invoice" Height="34" Padding="14,0" Margin="0,0,8,4"
+                        <Button Classes="secondary" Content="Print Invoice" Height="34" Padding="14,0" Margin="0,0,8,4"
                                 VerticalContentAlignment="Center" Command="{Binding GenerateAndOpenInvoicePdfCommand}"/>
                         <Button Classes="secondary" Content="Save As..." Height="34" Padding="14,0" Margin="0,0,0,4"
                                 VerticalContentAlignment="Center" Command="{Binding SaveInvoicePdfAsCommand}"/>
@@ -759,7 +783,7 @@
                   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                     <TextBox Grid.Column="0" Height="34" VerticalContentAlignment="Center"
                              Watermark="patient@email.com" Text="{Binding EmailRecipient}"/>
-                    <Button Grid.Column="1" Classes="info" Content="Email PDF" Height="34" Padding="16,0"
+                    <Button Grid.Column="1" Classes="secondary" Content="Email PDF" Height="34" Padding="16,0"
                             VerticalContentAlignment="Center" Command="{Binding EmailLatestPdfCommand}"/>
                   </Grid>
                 </StackPanel>

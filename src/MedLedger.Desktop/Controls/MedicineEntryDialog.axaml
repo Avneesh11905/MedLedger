@@ -62,11 +62,11 @@
                           CornerRadius="999"
                           Padding="7,2"
                           VerticalAlignment="Center"
-                          Background="{Binding BadgeBg}">
+                          conv:StatusBadge.Bg="{Binding BadgeKey}">
                     <TextBlock Text="{Binding BadgeText}"
                                FontSize="10"
                                FontWeight="Bold"
-                               Foreground="{Binding BadgeFg}"/>
+                               conv:StatusBadge.Fg="{Binding BadgeKey}"/>
                   </Border>
                   <Button Grid.Column="2"
                           IsVisible="{Binding CanRemove}"

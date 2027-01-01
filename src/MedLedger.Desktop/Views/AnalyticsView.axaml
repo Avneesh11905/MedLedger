@@ -28,18 +28,18 @@
 
       <!-- Quick Date Presets -->
       <WrapPanel Orientation="Horizontal">
-        <Button Classes="info" Content="This Month" Padding="12,6" FontSize="11" Margin="0,0,6,6" Command="{Binding ApplyPresetCommand}" CommandParameter="THIS_MONTH"/>
-        <Button Classes="info" Content="Last Month" Padding="12,6" FontSize="11" Margin="0,0,6,6" Command="{Binding ApplyPresetCommand}" CommandParameter="LAST_MONTH"/>
-        <Button Classes="info" Content="Last 30 Days" Padding="12,6" FontSize="11" Margin="0,0,6,6" Command="{Binding ApplyPresetCommand}" CommandParameter="LAST_30"/>
-        <Button Classes="info" Content="This Year" Padding="12,6" FontSize="11" Margin="0,0,6,6" Command="{Binding ApplyPresetCommand}" CommandParameter="THIS_YEAR"/>
+        <Button Classes="secondary" Content="This Month" Padding="12,6" FontSize="11" Margin="0,0,6,6" Command="{Binding ApplyPresetCommand}" CommandParameter="THIS_MONTH"/>
+        <Button Classes="secondary" Content="Last Month" Padding="12,6" FontSize="11" Margin="0,0,6,6" Command="{Binding ApplyPresetCommand}" CommandParameter="LAST_MONTH"/>
+        <Button Classes="secondary" Content="Last 30 Days" Padding="12,6" FontSize="11" Margin="0,0,6,6" Command="{Binding ApplyPresetCommand}" CommandParameter="LAST_30"/>
+        <Button Classes="secondary" Content="This Year" Padding="12,6" FontSize="11" Margin="0,0,6,6" Command="{Binding ApplyPresetCommand}" CommandParameter="THIS_YEAR"/>
       </WrapPanel>
 
       <!-- Export Toolbar -->
       <Border Classes="card" Padding="12,10">
         <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-          <Button Classes="info" Content="Export CSV" Height="34" Padding="14,0" Margin="0,0,8,0"
+          <Button Classes="secondary" Content="Export CSV" Height="34" Padding="14,0" Margin="0,0,8,0"
                   VerticalContentAlignment="Center" Command="{Binding ExportCsvCommand}"/>
-          <Button Classes="dark" Content="Export PDF" Height="34" Padding="14,0" Margin="0,0,8,0"
+          <Button Classes="secondary" Content="Export PDF" Height="34" Padding="14,0" Margin="0,0,8,0"
                   VerticalContentAlignment="Center" Command="{Binding ExportPdfCommand}"/>
           <TextBox Width="240" Height="34" Margin="0,0,8,0" Watermark="Recipient email for summary..."
                    IsVisible="{Binding IsEmailConfigured}"
@@ -68,19 +68,19 @@
         <!-- TAB 1: EARNINGS / REVENUE -->
         <TabItem Header="Earnings / Revenue">
           <StackPanel Spacing="14" Margin="0,12,0,0">
-            <UniformGrid Columns="5" Margin="-6,0">
-              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Total Revenue (Net)"/><TextBlock Text="{Binding TotalRevenueText}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource MlStatusGreenFg}"/></StackPanel></Border>
-              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Consult Fees"/><TextBlock Text="{Binding ConsultFeesText}" FontSize="20" FontWeight="Bold"/></StackPanel></Border>
-              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Medicine Charges"/><TextBlock Text="{Binding MedChargesText}" FontSize="20" FontWeight="Bold"/></StackPanel></Border>
-              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Pending (Unpaid)"/><TextBlock Text="{Binding PendingUnpaidText}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource MlStatusOrangeFg}"/></StackPanel></Border>
-              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Avg Revenue / Visit"/><TextBlock Text="{Binding AvgPerVisitText}" FontSize="20" FontWeight="Bold"/></StackPanel></Border>
-            </UniformGrid>
+            <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="12">
+              <Border Grid.Column="0" Classes="kpi"><StackPanel><TextBlock Classes="muted" Text="Total Revenue (Net)"/><TextBlock Classes="kpi-value" Text="{Binding TotalRevenueText}" Foreground="{DynamicResource MlStatusGreenFg}"/></StackPanel></Border>
+              <Border Grid.Column="1" Classes="kpi"><StackPanel><TextBlock Classes="muted" Text="Consult Fees"/><TextBlock Classes="kpi-value" Text="{Binding ConsultFeesText}"/></StackPanel></Border>
+              <Border Grid.Column="2" Classes="kpi"><StackPanel><TextBlock Classes="muted" Text="Medicine Charges"/><TextBlock Classes="kpi-value" Text="{Binding MedChargesText}"/></StackPanel></Border>
+              <Border Grid.Column="3" Classes="kpi"><StackPanel><TextBlock Classes="muted" Text="Pending (Unpaid)"/><TextBlock Classes="kpi-value" Text="{Binding PendingUnpaidText}" Foreground="{DynamicResource MlStatusOrangeFg}"/></StackPanel></Border>
+            </Grid>
 
-            <UniformGrid Columns="3" Margin="-6,0">
-              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Stock Spend (Paid)"/><TextBlock Text="{Binding StockSpendPaidText}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource MlStatusRedFg}"/></StackPanel></Border>
-              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Stock Payable (Unpaid)"/><TextBlock Text="{Binding StockPayableUnpaidText}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource MlStatusOrangeFg}"/></StackPanel></Border>
-              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Net Cash Flow (Revenue − Stock Paid)"/><TextBlock Text="{Binding NetCashFlowText}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/></StackPanel></Border>
-            </UniformGrid>
+            <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="12">
+              <Border Grid.Column="0" Classes="kpi"><StackPanel><TextBlock Classes="muted" Text="Avg Revenue / Visit"/><TextBlock Classes="kpi-value" Text="{Binding AvgPerVisitText}"/></StackPanel></Border>
+              <Border Grid.Column="1" Classes="kpi"><StackPanel><TextBlock Classes="muted" Text="Stock Spend (Paid)"/><TextBlock Classes="kpi-value" Text="{Binding StockSpendPaidText}" Foreground="{DynamicResource MlStatusRedFg}"/></StackPanel></Border>
+              <Border Grid.Column="2" Classes="kpi"><StackPanel><TextBlock Classes="muted" Text="Stock Payable (Unpaid)"/><TextBlock Classes="kpi-value" Text="{Binding StockPayableUnpaidText}" Foreground="{DynamicResource MlStatusOrangeFg}"/></StackPanel></Border>
+              <Border Grid.Column="3" Classes="kpi"><StackPanel><TextBlock Classes="muted" Text="Net Cash Flow (Rev − Stock)"/><TextBlock Classes="kpi-value" Text="{Binding NetCashFlowText}" Foreground="{DynamicResource MlLink}"/></StackPanel></Border>
+            </Grid>
 
             <!-- Daily & Monthly Charts -->
             <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
@@ -130,12 +130,12 @@
         <!-- TAB 2: PATIENTS & APPOINTMENTS -->
         <TabItem Header="Patients &amp; Appointments">
           <StackPanel Spacing="14" Margin="0,12,0,0">
-            <UniformGrid Columns="4" Margin="-6,0">
-              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Total Visits (Finalized)"/><TextBlock Text="{Binding TotalVisits}" FontSize="22" FontWeight="Bold"/></StackPanel></Border>
-              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="New Patients"/><TextBlock Text="{Binding NewPatients}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/></StackPanel></Border>
-              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Returning Patients"/><TextBlock Text="{Binding ReturningPatients}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource MlStatusBlueFg}"/></StackPanel></Border>
-              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Cancel / No-Show Rate"/><TextBlock Text="{Binding CancelNoShowRate}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource MlStatusOrangeFg}"/></StackPanel></Border>
-            </UniformGrid>
+            <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="12">
+              <Border Grid.Column="0" Classes="kpi"><StackPanel><TextBlock Classes="muted" Text="Total Visits (Finalized)"/><TextBlock Classes="kpi-value" Text="{Binding TotalVisits}"/></StackPanel></Border>
+              <Border Grid.Column="1" Classes="kpi"><StackPanel><TextBlock Classes="muted" Text="New Patients"/><TextBlock Classes="kpi-value" Text="{Binding NewPatients}" Foreground="{DynamicResource MlLink}"/></StackPanel></Border>
+              <Border Grid.Column="2" Classes="kpi"><StackPanel><TextBlock Classes="muted" Text="Returning Patients"/><TextBlock Classes="kpi-value" Text="{Binding ReturningPatients}" Foreground="{DynamicResource MlStatusBlueFg}"/></StackPanel></Border>
+              <Border Grid.Column="3" Classes="kpi"><StackPanel><TextBlock Classes="muted" Text="Cancel / No-Show Rate"/><TextBlock Classes="kpi-value" Text="{Binding CancelNoShowRate}" Foreground="{DynamicResource MlStatusOrangeFg}"/></StackPanel></Border>
+            </Grid>
 
             <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
               <Border Grid.Column="0" Classes="card">
@@ -177,13 +177,12 @@
         <!-- TAB 3: STOCK -->
         <TabItem Header="Stock">
           <StackPanel Spacing="14" Margin="0,12,0,0">
-            <UniformGrid Columns="5" Margin="-6,0">
-              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Active Meds"/><TextBlock Text="{Binding ActiveMeds}" FontSize="22" FontWeight="Bold"/></StackPanel></Border>
-              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Dispense Tx"/><TextBlock Text="{Binding DispenseTx}" FontSize="22" FontWeight="Bold"/></StackPanel></Border>
-              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Restock Tx"/><TextBlock Text="{Binding RestockTx}" FontSize="22" FontWeight="Bold"/></StackPanel></Border>
-              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Low/Crit/Out"/><TextBlock Text="{Binding LowCritOutCount}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource MlStatusOrangeFg}"/></StackPanel></Border>
-              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Dormant"/><TextBlock Text="{Binding DormantCount}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource MlMuted}"/></StackPanel></Border>
-            </UniformGrid>
+            <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="12">
+              <Border Grid.Column="0" Classes="kpi"><StackPanel><TextBlock Classes="muted" Text="Active Meds"/><TextBlock Classes="kpi-value" Text="{Binding ActiveMeds}"/></StackPanel></Border>
+              <Border Grid.Column="1" Classes="kpi"><StackPanel><TextBlock Classes="muted" Text="Dispense Tx"/><TextBlock Classes="kpi-value" Text="{Binding DispenseTx}"/></StackPanel></Border>
+              <Border Grid.Column="2" Classes="kpi"><StackPanel><TextBlock Classes="muted" Text="Restock Tx"/><TextBlock Classes="kpi-value" Text="{Binding RestockTx}"/></StackPanel></Border>
+              <Border Grid.Column="3" Classes="kpi"><StackPanel><TextBlock Classes="muted" Text="Low / Crit / Out (Dormant)"/><TextBlock Classes="kpi-value" Foreground="{DynamicResource MlStatusOrangeFg}"><Run Text="{Binding LowCritOutCount}"/><Run Text=" (" Foreground="{DynamicResource MlMuted}" FontSize="14"/><Run Text="{Binding DormantCount}" Foreground="{DynamicResource MlMuted}" FontSize="14"/><Run Text=")" Foreground="{DynamicResource MlMuted}" FontSize="14"/></TextBlock></StackPanel></Border>
+            </Grid>
 
             <Border Classes="card">
               <StackPanel Spacing="10">

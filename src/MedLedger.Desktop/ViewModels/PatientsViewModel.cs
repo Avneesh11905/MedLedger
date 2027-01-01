@@ -16,6 +16,7 @@ public sealed record PatientPrescriptionSummary(string MedicineName, string Dosa
 {
     public bool IsExternal => string.Equals(SourceBadge, "EXTERNAL", StringComparison.OrdinalIgnoreCase);
     public string SourceDisplayLabel => IsExternal ? "Buy outside" : "Given at clinic";
+    public string SourceBadgeKey => IsExternal ? "EXTERNAL" : "IN_CLINIC";
     public string SourceBg => IsExternal ? ThemeManager.Pick("#EFF6FF", "#0F2540") : ThemeManager.Pick("#CCFBF1", "#134E4A");
     public string SourceFg => IsExternal ? ThemeManager.Pick("#1D4ED8", "#93C5FD") : ThemeManager.Pick("#0F766E", "#CCFBF1");
     public string DetailsLine => string.Join("  •  ", new[]

@@ -29,6 +29,7 @@ public sealed record SupplierRow(
         }
     }
     public string StatusBadgeText => !IsActive ? "ARCHIVED" : (HasUnpaid ? $"DUE {UnpaidText}" : (RestockCount > 0 ? "SETTLED" : "NEW"));
+    public string StatusBadgeKey => !IsActive ? "ARCHIVED" : (HasUnpaid ? "UNPAID" : (RestockCount > 0 ? "SETTLED" : "NEW"));
     public string StatusBadgeBg => !IsActive
         ? ThemeManager.Pick("#F1F5F9", "#1E293B")
         : (HasUnpaid ? ThemeManager.Pick("#FFEDD5", "#431407")

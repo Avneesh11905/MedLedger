@@ -54,11 +54,12 @@ public static class ThemeManager
 
     public static (string BgKey, string FgKey) ResolveStatusResourceKeys(object? value) => (value?.ToString()?.ToUpperInvariant() ?? "") switch
     {
-        "IN_STOCK" or "IN STOCK" or "PAID" or "SENT" or "SENT_MANUAL" or "CHECKED_IN" or "MOCK_SENT" => ("MlStatusGreenBg", "MlStatusGreenFg"),
+        "IN_STOCK" or "IN STOCK" or "PAID" or "SETTLED" or "SENT" or "SENT_MANUAL" or "CHECKED_IN" or "MOCK_SENT" => ("MlStatusGreenBg", "MlStatusGreenFg"),
         "LOW_STOCK" or "LOW STOCK" or "SCHEDULED" or "LINK_READY" or "PENDING" or "DRAFT" => ("MlStatusYellowBg", "MlStatusYellowFg"),
         "CRITICAL" or "UNPAID" or "FAILED" => ("MlStatusOrangeBg", "MlStatusOrangeFg"),
         "OUT_OF_STOCK" or "OUT OF STOCK" or "CANCELLED" or "DEAD_LETTER" => ("MlStatusRedBg", "MlStatusRedFg"),
-        "CONFIRMED" or "FINALIZED" or "MOST" => ("MlStatusBlueBg", "MlStatusBlueFg"),
+        "CONFIRMED" or "FINALIZED" or "MOST" or "NEW" or "EXTERNAL" or "OUTSIDE" => ("MlStatusBlueBg", "MlStatusBlueFg"),
+        "IN_CLINIC" or "CLINIC" => ("MlPrimaryTintBg", "MlPrimaryTintFg"),
         "MODERATE" => ("MlStatusPurpleBg", "MlStatusPurpleFg"),
         _ => ("MlStatusNeutralBg", "MlStatusNeutralFg")
     };

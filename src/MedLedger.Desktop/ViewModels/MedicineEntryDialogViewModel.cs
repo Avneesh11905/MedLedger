@@ -13,6 +13,7 @@ public sealed class MedicineChoiceItem
     public bool IsCatalog { get; }
     public MedicinePickerOption? CatalogOption { get; }
     public string BadgeText { get; }
+    public string BadgeKey { get; }
     public string BadgeBg { get; }
     public string BadgeFg { get; }
     public bool CanRemove { get; }
@@ -26,13 +27,15 @@ public sealed class MedicineChoiceItem
         string badgeBg,
         string badgeFg,
         bool canRemove,
-        Action<MedicineChoiceItem> onRemove)
+        Action<MedicineChoiceItem> onRemove,
+        string badgeKey = "UNKNOWN")
     {
         Name = name;
         Display = display;
         IsCatalog = catalogOption is not null;
         CatalogOption = catalogOption;
         BadgeText = badgeText;
+        BadgeKey = badgeKey;
         BadgeBg = badgeBg;
         BadgeFg = badgeFg;
         CanRemove = canRemove;
@@ -122,7 +125,8 @@ public sealed partial class MedicineEntryDialogViewModel : ObservableObject
                     bg,
                     fg,
                     canRemove: false,
-                    RemoveExternalChoice));
+                    RemoveExternalChoice,
+                    badgeKey: m.StockStatus));
             }
         }
 
@@ -194,7 +198,7 @@ public sealed partial class MedicineEntryDialogViewModel : ObservableObject
     }
 
     private MedicineChoiceItem CreateExternalChoice(string name)
-        => new(name, name, catalogOption: null, "Outside", ThemeManager.Pick("#EFF6FF", "#0F2540"), ThemeManager.Pick("#1D4ED8", "#93C5FD"), canRemove: true, RemoveExternalChoice);
+        => new(name, name, catalogOption: null, "Outside", ThemeManager.Pick("#EFF6FF", "#0F2540"), ThemeManager.Pick("#1D4ED8", "#93C5FD"), canRemove: true, RemoveExternalChoice, badgeKey: "EXTERNAL");
 
     private void RemoveExternalChoice(MedicineChoiceItem item)
     {

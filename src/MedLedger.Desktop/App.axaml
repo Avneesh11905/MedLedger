@@ -210,10 +210,10 @@
           <SolidColorBrush x:Key="MlBtnWarningFg" Color="#FCD34D"/>
           <SolidColorBrush x:Key="MlBtnWarningBorder" Color="#92400E"/>
           <SolidColorBrush x:Key="MlBtnWarningHoverBg" Color="#422B0A"/>
-          <SolidColorBrush x:Key="MlBtnDangerBg" Color="#3B1219"/>
+          <SolidColorBrush x:Key="MlBtnDangerBg" Color="#25131A"/>
           <SolidColorBrush x:Key="MlBtnDangerFg" Color="#FCA5A5"/>
-          <SolidColorBrush x:Key="MlBtnDangerBorder" Color="#7F1D1D"/>
-          <SolidColorBrush x:Key="MlBtnDangerHoverBg" Color="#4E1822"/>
+          <SolidColorBrush x:Key="MlBtnDangerBorder" Color="#6E232E"/>
+          <SolidColorBrush x:Key="MlBtnDangerHoverBg" Color="#3A1923"/>
           <SolidColorBrush x:Key="MlBtnDangerHoverFg" Color="#FECACA"/>
 
           <!-- Tabs & Calendar -->
@@ -329,6 +329,11 @@
     <Style Selector="TextBlock.h2">
       <Setter Property="FontSize" Value="16"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlForeground}"/>
+    </Style>
+    <Style Selector="TextBlock.kpi-value">
+      <Setter Property="FontSize" Value="22"/>
+      <Setter Property="FontWeight" Value="Bold"/>
       <Setter Property="Foreground" Value="{DynamicResource MlForeground}"/>
     </Style>
     <Style Selector="TextBlock.muted">
@@ -1201,6 +1206,36 @@
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="Padding" Value="0"/>
+    </Style>
+
+    <!-- Shared MenuFlyout styling (for Excel ▾ and More ▾ menus) -->
+    <Style Selector="MenuFlyoutPresenter">
+      <Setter Property="Background" Value="{DynamicResource MlCard}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorderStrong}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="4"/>
+      <Setter Property="MinWidth" Value="170"/>
+    </Style>
+    <Style Selector="MenuItem">
+      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlForeground}"/>
+      <Setter Property="Padding" Value="10,7"/>
+      <Setter Property="CornerRadius" Value="5"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="MenuItem:pointerover /template/ Border#PART_LayoutRoot">
+      <Setter Property="Background" Value="{DynamicResource MlSurfaceAlt}"/>
+    </Style>
+    <Style Selector="MenuItem.danger">
+      <Setter Property="Foreground" Value="{DynamicResource MlBtnDangerFg}"/>
+    </Style>
+    <Style Selector="MenuItem.danger:pointerover /template/ Border#PART_LayoutRoot">
+      <Setter Property="Background" Value="{DynamicResource MlBtnDangerBg}"/>
+    </Style>
+    <Style Selector="MenuFlyoutPresenter Separator">
+      <Setter Property="Background" Value="{DynamicResource MlBorder}"/>
+      <Setter Property="Margin" Value="6,4"/>
     </Style>
 
     <!-- Popup Calendar Day Styling -->

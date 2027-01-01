@@ -130,7 +130,7 @@
 
           <!-- Optional free-text action (e.g., new supplier name) -->
           <Button x:Name="UseCustomButton"
-                  Classes="info"
+                  Classes="secondary"
                   IsVisible="False"
                   HorizontalAlignment="Stretch"
                   HorizontalContentAlignment="Left"
