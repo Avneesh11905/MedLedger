@@ -58,6 +58,8 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty] private string _currencyCode = "INR";
     [ObservableProperty] private string _defaultDuration = "15";
     [ObservableProperty] private decimal _defaultConsultationFee;
+    [ObservableProperty] private decimal _followUpConsultationFee;
+    [ObservableProperty] private int _followUpWindowDays = 7;
 
     public bool HasClinicLogo => ClinicLogoPreview != null;
 
@@ -215,6 +217,7 @@ public partial class SettingsViewModel : ViewModelBase
         ClinicName, ClinicAddress, ClinicPhone, ClinicRegNo, ClinicLogoBadge,
         DoctorName, DoctorQualification, DoctorRegNo, DoctorPhone,
         CurrencyCode, DefaultDuration, DefaultConsultationFee.ToString("0.00"),
+        FollowUpConsultationFee.ToString("0.00"), FollowUpWindowDays.ToString(),
         EmailProviderMode, SmtpHost, SmtpPort, SmtpSecure, SmtpUsername, SmtpPassword,
         SmtpFromName, SmtpFromAddress, SmtpReplyTo,
         WaProviderMode, WaPhoneNumberId, WaAccessToken, WaApiVersion,
@@ -270,6 +273,9 @@ public partial class SettingsViewModel : ViewModelBase
         CurrencyCode = Get(SettingsKeys.CurrencyCode, "INR");
         DefaultDuration = Get(SettingsKeys.DefaultAppointmentDuration, "15");
         DefaultConsultationFee = decimal.TryParse(Get(SettingsKeys.DefaultConsultationFee, "0"), out var dcf) ? dcf : 0m;
+        var rawFuFee = Get(SettingsKeys.FollowUpConsultationFee, "");
+        FollowUpConsultationFee = decimal.TryParse(rawFuFee, out var fuf) ? fuf : DefaultConsultationFee;
+        FollowUpWindowDays = int.TryParse(Get(SettingsKeys.FollowUpWindowDays, "7"), out var fuw) ? Math.Max(0, fuw) : 7;
 
         EmailProviderMode = Get(SettingsKeys.EmailProviderMode, "MOCK_LOG");
         SmtpHost = Get(SettingsKeys.SmtpHost, "smtp.resend.com");
@@ -451,6 +457,8 @@ public partial class SettingsViewModel : ViewModelBase
             [SettingsKeys.CurrencyCode] = string.IsNullOrWhiteSpace(CurrencyCode) ? "INR" : CurrencyCode.Trim().ToUpperInvariant(),
             [SettingsKeys.DefaultAppointmentDuration] = string.IsNullOrWhiteSpace(DefaultDuration) ? "15" : DefaultDuration.Trim(),
             [SettingsKeys.DefaultConsultationFee] = DefaultConsultationFee.ToString("0.00"),
+            [SettingsKeys.FollowUpConsultationFee] = FollowUpConsultationFee.ToString("0.00"),
+            [SettingsKeys.FollowUpWindowDays] = Math.Max(0, FollowUpWindowDays).ToString(),
 
             [SettingsKeys.EmailProviderMode] = EmailProviderMode,
             [SettingsKeys.SmtpHost] = SmtpHost.Trim(),

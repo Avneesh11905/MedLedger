@@ -10,14 +10,18 @@ public sealed record BookAppointmentCommand(
     string? ChiefComplaint,
     string? InternalNotes,
     bool IsWalkIn,
-    bool AllowOverlapOverride);
+    bool AllowOverlapOverride,
+    string? VisitType = null,
+    Guid? FollowUpOfConsultationId = null);
 
 public sealed record UpdateAppointmentCommand(
     DateTimeOffset ScheduledStartUtc,
     int DurationMinutes,
     string? ChiefComplaint,
     string? InternalNotes,
-    bool AllowOverlapOverride = false);
+    bool AllowOverlapOverride = false,
+    string? VisitType = null,
+    Guid? FollowUpOfConsultationId = null);
 
 public interface IAppointmentService
 {

@@ -7,17 +7,42 @@ using MedLedger.SharedKernel;
 
 namespace MedLedger.Desktop.ViewModels;
 
-public sealed record AppointmentRow(
-    Guid Id,
-    Guid PatientId,
-    string TimeRange,
-    string PatientName,
-    string Status,
-    string ChiefComplaint,
-    bool IsFinalized,
-    string? OverdueLabel = null,
-    string? InternalNotes = null)
+public sealed partial class AppointmentRow(
+    Guid id,
+    Guid patientId,
+    string timeRange,
+    string patientName,
+    string status,
+    string chiefComplaint,
+    bool isFinalized,
+    string? overdueLabel = null,
+    string? internalNotes = null,
+    string visitType = "FIRST_VISIT",
+    Guid? followUpOfConsultationId = null) : ObservableObject
 {
+    public Guid Id { get; } = id;
+    public Guid PatientId { get; } = patientId;
+    public string TimeRange { get; } = timeRange;
+    public string PatientName { get; } = patientName;
+    public string Status { get; } = status;
+    public string ChiefComplaint { get; } = chiefComplaint;
+    public bool IsFinalized { get; } = isFinalized;
+    public string? OverdueLabel { get; } = overdueLabel;
+    public string? InternalNotes { get; } = internalNotes;
+    public string VisitType { get; } = visitType;
+    public Guid? FollowUpOfConsultationId { get; } = followUpOfConsultationId;
+    public bool IsFollowUp => string.Equals(VisitType, "FOLLOW_UP", StringComparison.OrdinalIgnoreCase);
+
+    [ObservableProperty] private bool _isExpanded;
+    public bool ShowExpandedActions => IsExpanded && HasLeftActions;
+    public string ChevronGlyph => IsExpanded ? "▴" : "▾";
+
+    partial void OnIsExpandedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowExpandedActions));
+        OnPropertyChanged(nameof(ChevronGlyph));
+    }
+
     public bool IsOverdue => !string.IsNullOrEmpty(OverdueLabel);
     public bool CanConfirm => Status == "SCHEDULED";
     public bool CanCheckIn => Status is "SCHEDULED" or "CONFIRMED";
@@ -61,6 +86,17 @@ public partial class AppointmentsViewModel : ViewModelBase
     partial void OnSelectedDateChanged(DateTime? value) => _ = LoadAsync();
 
     [RelayCommand]
+    public void ToggleExpand(AppointmentRow row)
+    {
+        if (!row.HasLeftActions) return;
+        var next = !row.IsExpanded;
+        foreach (var item in Schedule)
+            if (!ReferenceEquals(item, row) && item.IsExpanded)
+                item.IsExpanded = false;
+        row.IsExpanded = next;
+    }
+
+    [RelayCommand]
     public async Task LoadAsync()
     {
         try
@@ -87,7 +123,9 @@ public partial class AppointmentsViewModel : ViewModelBase
                     string.IsNullOrWhiteSpace(a.ChiefComplaint) ? "—" : a.ChiefComplaint,
                     a.Consultation?.Status == "FINALIZED",
                     AppointmentTiming.GetOverdueLabel(a.Status, a.ScheduledEndUtc, nowUtc),
-                    a.InternalNotes));
+                    a.InternalNotes,
+                    a.Consultation?.VisitType ?? a.VisitType,
+                    a.Consultation?.FollowUpOfConsultationId ?? a.FollowUpOfConsultationId));
             }
 
             var rems = await _appointments.GetTodaysRemindersAsync();

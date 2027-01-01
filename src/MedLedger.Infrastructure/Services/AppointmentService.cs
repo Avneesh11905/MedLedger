@@ -46,6 +46,18 @@ public sealed class AppointmentService(
             return Result<Appointment>.Failure("APPOINTMENT_OVERLAP", "Another active appointment overlaps this time slot.");
 
         var now = UtcTime.NowUtc();
+        string visitType;
+        Guid? followUpOfId;
+        if (cmd.VisitType is not null)
+        {
+            visitType = FollowUpRules.NormalizeVisitType(cmd.VisitType);
+            followUpOfId = visitType == "FOLLOW_UP" ? cmd.FollowUpOfConsultationId : null;
+        }
+        else
+        {
+            (visitType, followUpOfId) = await DetectInitialVisitTypeAsync(cmd.PatientId, ct);
+        }
+
         var appt = new Appointment
         {
             Id = Guid.NewGuid(),
@@ -57,6 +69,8 @@ public sealed class AppointmentService(
             ChiefComplaint = cmd.ChiefComplaint?.Trim(),
             InternalNotes = cmd.InternalNotes?.Trim(),
             IsWalkIn = cmd.IsWalkIn,
+            VisitType = visitType,
+            FollowUpOfConsultationId = followUpOfId,
             CreatedAt = now,
             UpdatedAt = now
         };
@@ -134,6 +148,19 @@ public sealed class AppointmentService(
 
         appt.ChiefComplaint = string.IsNullOrWhiteSpace(cmd.ChiefComplaint) ? null : cmd.ChiefComplaint.Trim();
         appt.InternalNotes = string.IsNullOrWhiteSpace(cmd.InternalNotes) ? null : cmd.InternalNotes.Trim();
+        if (cmd.VisitType is not null)
+        {
+            var vt = FollowUpRules.NormalizeVisitType(cmd.VisitType);
+            var rootId = vt == "FOLLOW_UP" ? cmd.FollowUpOfConsultationId : null;
+            appt.VisitType = vt;
+            appt.FollowUpOfConsultationId = rootId;
+            if (appt.Consultation is { Status: "DRAFT" } draft)
+            {
+                draft.VisitType = vt;
+                draft.FollowUpOfConsultationId = rootId != draft.Id ? rootId : null;
+                draft.UpdatedAt = UtcTime.NowUtc();
+            }
+        }
         appt.Version += 1;
         appt.UpdatedAt = UtcTime.NowUtc();
 
@@ -228,6 +255,23 @@ public sealed class AppointmentService(
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return Result.Success();
+    }
+
+    private async Task<(string VisitType, Guid? FollowUpOfId)> DetectInitialVisitTypeAsync(Guid patientId, CancellationToken ct)
+    {
+        var windowDays = FollowUpRules.ParseWindowDays(await settings.GetAsync(SettingsKeys.FollowUpWindowDays, "7", ct));
+        if (windowDays <= 0)
+            return ("FIRST_VISIT", null);
+
+        var last = await db.Consultations.AsNoTracking()
+            .Where(c => c.PatientId == patientId && c.Status == "FINALIZED" && c.FinalizedAt != null)
+            .OrderByDescending(c => c.FinalizedAt)
+            .FirstOrDefaultAsync(ct);
+
+        if (last is null || !FollowUpRules.IsWithinFollowUpWindow(last.FinalizedAt, last.FollowUpDate, windowDays))
+            return ("FIRST_VISIT", null);
+
+        return ("FOLLOW_UP", last.FollowUpOfConsultationId ?? last.Id);
     }
 
     private Task<bool> HasOverlapAsync(Guid? excludeId, string startUtc, string endUtc, CancellationToken ct)

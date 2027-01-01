@@ -27,12 +27,16 @@ public sealed class ConsultationService(
             return Result<Consultation>.Failure("INVALID_STATUS", "Appointment must be CHECKED_IN before starting a consultation.");
 
         var now = UtcTime.NowUtc();
+        var visitType = FollowUpRules.NormalizeVisitType(appt.VisitType);
+        var rootId = visitType == "FOLLOW_UP" ? appt.FollowUpOfConsultationId : null;
         var draft = new Consultation
         {
             Id = Guid.NewGuid(),
             AppointmentId = appointmentId,
             PatientId = appt.PatientId,
             Status = "DRAFT",
+            VisitType = visitType,
+            FollowUpOfConsultationId = rootId,
             ChiefComplaint = appt.ChiefComplaint,
             PaymentStatus = "UNPAID",
             CreatedAt = now,
@@ -351,6 +355,14 @@ public sealed class ConsultationService(
         // Legacy column kept for upgrade backfill; new writes live in consultation_treatments.
         c.TreatmentsJson = cmd.Treatments is null ? cmd.TreatmentsJson : null;
         c.FollowUpDate = cmd.FollowUpDate;
+        if (cmd.VisitType is not null)
+        {
+            var vt = string.Equals(cmd.VisitType, "FOLLOW_UP", StringComparison.OrdinalIgnoreCase) ? "FOLLOW_UP" : "FIRST_VISIT";
+            c.VisitType = vt;
+            c.FollowUpOfConsultationId = vt == "FOLLOW_UP" && cmd.FollowUpOfConsultationId != c.Id
+                ? cmd.FollowUpOfConsultationId
+                : null;
+        }
         c.ConsultationFeeMinor = cmd.ConsultationFee.HasValue ? ScaledMath.ToMinorUnits(cmd.ConsultationFee.Value) : null;
         c.MedicineChargeMinor = cmd.MedicineCharge.HasValue ? ScaledMath.ToMinorUnits(cmd.MedicineCharge.Value) : null;
         c.DiscountAmountMinor = ScaledMath.ToMinorUnits(Math.Max(0, cmd.DiscountAmount));

@@ -7,8 +7,9 @@ using MedLedger.SharedKernel;
 
 namespace MedLedger.Desktop.ViewModels;
 
-public sealed record DashboardQueueRow(Guid AppointmentId, string TimeLabel, string PatientName, string Status, string ChiefComplaint, string? OverdueLabel = null)
+public sealed record DashboardQueueRow(Guid AppointmentId, string TimeLabel, string PatientName, string Status, string ChiefComplaint, string? OverdueLabel = null, string VisitType = "FIRST_VISIT")
 {
+    public bool IsFollowUp => string.Equals(VisitType, "FOLLOW_UP", StringComparison.OrdinalIgnoreCase);
     public bool IsOverdue => !string.IsNullOrEmpty(OverdueLabel);
     public bool CanCheckIn => Status is "SCHEDULED" or "CONFIRMED";
     public bool CanNoShow => Status is "SCHEDULED" or "CONFIRMED";
@@ -82,7 +83,8 @@ public partial class DashboardViewModel : ViewModelBase
                     p?.FullName ?? "Unknown",
                     a.Status,
                     string.IsNullOrWhiteSpace(a.ChiefComplaint) ? "General visit" : a.ChiefComplaint,
-                    AppointmentTiming.GetOverdueLabel(a.Status, a.ScheduledEndUtc, nowUtc)));
+                    AppointmentTiming.GetOverdueLabel(a.Status, a.ScheduledEndUtc, nowUtc),
+                    a.Consultation?.VisitType ?? a.VisitType));
             }
 
             LowStockCount = 0;

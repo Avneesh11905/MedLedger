@@ -64,12 +64,22 @@
                 <StackPanel Grid.Column="1"><TextBlock Classes="label" Text="Doctor Phone"/><TextBox Text="{Binding DoctorPhone}"/></StackPanel>
               </Grid>
               <Separator Margin="0,6"/>
-              <TextBlock Classes="h2" Text="Default Consultation Fee"/>
-              <TextBlock Classes="muted" Text="Set your standard consultation fee. Manage fixed-price clinic treatments and therapies from the Treatments tab in the sidebar." TextWrapping="Wrap"/>
-              <StackPanel Width="240" HorizontalAlignment="Left">
-                <TextBlock Classes="label" Text="Default Consultation Fee"/>
-                <NumericUpDown Value="{Binding DefaultConsultationFee, Converter={x:Static conv:SafeDecimalConverter.Instance}}" Minimum="0" FormatString="N2"/>
-              </StackPanel>
+              <TextBlock Classes="h2" Text="Consultation Fees &amp; Follow-Up"/>
+              <TextBlock Classes="muted" Text="Set your standard First Visit fee, Follow-Up fee (use 0 for free follow-ups), and auto-detect window. Set window to 0 to always choose manually." TextWrapping="Wrap"/>
+              <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
+                <StackPanel Grid.Column="0">
+                  <TextBlock Classes="label" Text="First Visit Fee"/>
+                  <NumericUpDown Value="{Binding DefaultConsultationFee, Converter={x:Static conv:SafeDecimalConverter.Instance}}" Minimum="0" FormatString="N2"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1">
+                  <TextBlock Classes="label" Text="Follow-Up Fee"/>
+                  <NumericUpDown Value="{Binding FollowUpConsultationFee, Converter={x:Static conv:SafeDecimalConverter.Instance}}" Minimum="0" FormatString="N2"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                  <TextBlock Classes="label" Text="Follow-Up Window (days)"/>
+                  <NumericUpDown Value="{Binding FollowUpWindowDays, Converter={x:Static conv:SafeIntConverter.Instance}, ConverterParameter=7}" Minimum="0" Maximum="365" FormatString="0"/>
+                </StackPanel>
+              </Grid>
             </StackPanel>
           </Border>
         </TabItem>

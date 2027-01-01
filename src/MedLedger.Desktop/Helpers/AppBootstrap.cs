@@ -17,7 +17,11 @@ public static class AppBootstrap
         await using var db = await dbFactory.CreateDbContextAsync();
         var backupDir = Path.Combine(paths.RootDirectory, "backups");
         await db.MigrateWithBackupAsync(paths.DatabasePath, backupDir);
+    }
 
+    public static async Task RunDeferredMaintenanceAsync(ServiceProvider serviceProvider)
+    {
+        using var scope = serviceProvider.CreateScope();
         var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("Startup");
         try
         {

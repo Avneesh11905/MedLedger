@@ -48,7 +48,8 @@ public partial class ConsultationViewModel : ViewModelBase
         nameof(ChiefComplaint), nameof(DiagnosisSummary), nameof(ClinicalNotes),
         nameof(FollowUpMode), nameof(FollowUpAmount), nameof(FollowUpDateValue),
         nameof(ConsultationFee), nameof(TreatmentChargeOverride), nameof(MedicineCharge), nameof(DiscountAmount), nameof(DiscountPercent),
-        nameof(WaiveConsultationFee), nameof(WaiveTreatmentCharge), nameof(WaiveMedicineCharge)
+        nameof(WaiveConsultationFee), nameof(WaiveTreatmentCharge), nameof(WaiveMedicineCharge),
+        nameof(VisitType), nameof(FollowUpOfConsultationId)
     };
 
     private static readonly HashSet<string> AutoSavePaymentProperties = new(StringComparer.Ordinal)
@@ -101,6 +102,28 @@ public partial class ConsultationViewModel : ViewModelBase
 
     // Treatments catalog & selection
     [ObservableProperty] private decimal _defaultConsultationFee;
+    [ObservableProperty] private decimal _followUpConsultationFee;
+    [ObservableProperty] private string _visitType = "FIRST_VISIT";
+    [ObservableProperty] private Guid? _followUpOfConsultationId;
+    [ObservableProperty] private PatientConsultationDetailVm? _episodeFirstVisit;
+    [ObservableProperty] private EpisodeRootOption? _selectedEpisodeRootOption;
+    private readonly List<Consultation> _patientRawHistory = [];
+    public ObservableCollection<PatientConsultationDetailVm> EpisodeFollowUps { get; } = [];
+    public ObservableCollection<EpisodeRootOption> EpisodeRootOptions { get; } = [];
+    public bool IsFollowUp => string.Equals(VisitType, "FOLLOW_UP", StringComparison.OrdinalIgnoreCase);
+    public bool IsFirstVisit => !IsFollowUp;
+    public string VisitTypeLabel => IsFollowUp ? "Follow-Up" : "First Visit";
+    public string VisitTypeBadgeKey => IsFollowUp ? "CONFIRMED" : "IN_CLINIC";
+    public bool HasEpisodeFirstVisit => EpisodeFirstVisit is not null;
+    public bool HasEpisodeFollowUps => EpisodeFollowUps.Count > 0;
+    public bool ShowEpisodeCard => HasEpisodeFirstVisit || HasEpisodeFollowUps;
+    public bool ShowEpisodeRootPicker => IsDraft && IsFollowUp && EpisodeRootOptions.Count > 1;
+    public string EpisodeCardTitle => IsFollowUp
+        ? "Visit History (First Visit & Follow-Ups)"
+        : "Follow-Ups Linked to This Visit";
+    public string EpisodeFollowUpsHeading => EpisodeFollowUps.Count == 1
+        ? "1 Follow-Up Visit"
+        : $"{EpisodeFollowUps.Count} Follow-Up Visits";
     [ObservableProperty] private ClinicTreatmentItem? _selectedCatalogTreatment;
     public ObservableCollection<ClinicTreatmentItem> CatalogTreatments { get; } = [];
     public ObservableCollection<ClinicTreatmentItem> SelectedTreatments { get; } = [];
@@ -133,7 +156,9 @@ public partial class ConsultationViewModel : ViewModelBase
     public bool IsTreatmentChargeEditable => HasSelectedTreatments && !WaiveTreatmentCharge;
     public bool IsMedicineChargeEditable => HasClinicMedicines && !WaiveMedicineCharge;
     public string ConsultationFeeText => $"{ScaledMath.CurrencySymbol(CurrencyCode)}{EffectiveConsultationFee:N2}";
-    public string ConsultationFeeBillLabel => WaiveConsultationFee ? "Consultation Fee (waived)" : "Consultation Fee";
+    public string ConsultationFeeBillLabel => WaiveConsultationFee
+        ? (IsFollowUp ? "Follow-Up Fee (waived)" : "First Visit Fee (waived)")
+        : (IsFollowUp ? "Follow-Up Fee" : "First Visit Fee");
     public string ConsultationFeeLabelColor => WaiveConsultationFee ? ThemeManager.Pick("#94A3B8", "#667B7E") : ThemeManager.Pick("#475569", "#8CA1A4");
     public string ConsultationFeeAmountColor => WaiveConsultationFee ? ThemeManager.Pick("#94A3B8", "#667B7E") : ThemeManager.Pick("#0F172A", "#DCE7E8");
     public string ConsultationFeeHintText => WaiveConsultationFee
@@ -807,6 +832,13 @@ public partial class ConsultationViewModel : ViewModelBase
 
         await LoadPatientHistoryAsync(c.PatientId, c.Id, patient);
 
+        VisitType = string.Equals(c.VisitType, "FOLLOW_UP", StringComparison.OrdinalIgnoreCase) ? "FOLLOW_UP" : "FIRST_VISIT";
+        FollowUpOfConsultationId = VisitType == "FOLLOW_UP" ? c.FollowUpOfConsultationId : null;
+        if (VisitType == "FOLLOW_UP" && FollowUpOfConsultationId is null && EpisodeRootOptions.Count > 0)
+            FollowUpOfConsultationId = EpisodeRootOptions[0].ConsultationId;
+        RefreshEpisodeView();
+        NotifyVisitTypeState();
+
         ParseVitals(c.VitalsJson);
         ChiefComplaint = c.ChiefComplaint ?? "";
         DiagnosisSummary = c.DiagnosisSummary ?? "";
@@ -827,7 +859,6 @@ public partial class ConsultationViewModel : ViewModelBase
         SelectedTreatments.Clear();
         WaiveTreatmentCharge = false;
         WaiveConsultationFee = false;
-        WaiveTreatmentCharge = false;
         TreatmentChargeOverride = 0m;
         if (c.Treatments.Count > 0)
         {
@@ -863,8 +894,12 @@ public partial class ConsultationViewModel : ViewModelBase
         var combinedConsultMinor = c.ConsultationFeeMinor ?? 0;
         var combinedConsult = ScaledMath.FromMinorUnits(combinedConsultMinor);
         ConsultationFee = Math.Max(0m, combinedConsult - EffectiveTreatmentsTotal);
-        if (IsDraft && combinedConsult == 0m && DefaultConsultationFee > 0m)
-            ConsultationFee = DefaultConsultationFee;
+        if (IsDraft && !c.ConsultationFeeMinor.HasValue)
+        {
+            var suggestedFee = IsFollowUp ? FollowUpConsultationFee : DefaultConsultationFee;
+            ConsultationFee = suggestedFee;
+            WaiveConsultationFee = IsFollowUp && suggestedFee == 0m && DefaultConsultationFee > 0m;
+        }
         NotifyBillingTotals();
         WaiveMedicineCharge = c.MedicineChargeMinor.HasValue && c.MedicineChargeMinor.Value == 0L;
         MedicineCharge = c.MedicineChargeMinor.HasValue ? ScaledMath.FromMinorUnits(c.MedicineChargeMinor.Value) : 0m;
@@ -938,43 +973,224 @@ public partial class ConsultationViewModel : ViewModelBase
         }
     }
 
+    private Patient? _loadedPatient;
+
+    partial void OnVisitTypeChanged(string value)
+    {
+        NotifyVisitTypeState();
+        RefreshEpisodeView();
+    }
+
+    partial void OnFollowUpOfConsultationIdChanged(Guid? value)
+    {
+        var match = EpisodeRootOptions.FirstOrDefault(x => x.ConsultationId == value);
+        if (!ReferenceEquals(SelectedEpisodeRootOption, match))
+            SelectedEpisodeRootOption = match;
+        RefreshEpisodeView();
+    }
+
+    partial void OnSelectedEpisodeRootOptionChanged(EpisodeRootOption? value)
+    {
+        if (_suppressAutoSave) return;
+        if (value is not null && FollowUpOfConsultationId != value.ConsultationId)
+            FollowUpOfConsultationId = value.ConsultationId;
+    }
+
+    private void NotifyVisitTypeState()
+    {
+        OnPropertyChanged(nameof(IsFollowUp));
+        OnPropertyChanged(nameof(IsFirstVisit));
+        OnPropertyChanged(nameof(VisitTypeLabel));
+        OnPropertyChanged(nameof(VisitTypeBadgeKey));
+        OnPropertyChanged(nameof(ConsultationFeeBillLabel));
+        OnPropertyChanged(nameof(EpisodeCardTitle));
+        OnPropertyChanged(nameof(ShowEpisodeRootPicker));
+    }
+
+    [RelayCommand]
+    public void SetVisitType(string mode)
+    {
+        if (IsFinalized) return;
+        var next = string.Equals(mode, "FOLLOW_UP", StringComparison.OrdinalIgnoreCase) ? "FOLLOW_UP" : "FIRST_VISIT";
+        if (VisitType == next) return;
+
+        VisitType = next;
+        if (next == "FOLLOW_UP")
+        {
+            if (FollowUpOfConsultationId is null && EpisodeRootOptions.Count > 0)
+                FollowUpOfConsultationId = EpisodeRootOptions[0].ConsultationId;
+            WaiveConsultationFee = FollowUpConsultationFee == 0m && DefaultConsultationFee > 0m;
+            ConsultationFee = FollowUpConsultationFee;
+        }
+        else
+        {
+            FollowUpOfConsultationId = null;
+            WaiveConsultationFee = false;
+            ConsultationFee = DefaultConsultationFee;
+        }
+        NotifyBillingTotals();
+        RefreshEpisodeView();
+    }
+
+    [RelayCommand]
+    public void ViewAllHistory() => SelectedTabIndex = 0;
+
+    [RelayCommand]
+    public void CopyMedicinesFromVisit(PatientConsultationDetailVm? visit)
+    {
+        if (IsFinalized || visit is null || visit.Prescriptions.Count == 0) return;
+
+        var rawSource = visit.ConsultationId.HasValue
+            ? _patientRawHistory.FirstOrDefault(x => x.Id == visit.ConsultationId.Value)
+            : null;
+        if (rawSource is null || rawSource.PrescriptionItems.Count == 0) return;
+
+        var added = 0;
+        foreach (var src in rawSource.PrescriptionItems)
+        {
+            if (Items.Any(i => string.Equals(i.MedicineName, src.MedicineNameSnapshot, StringComparison.OrdinalIgnoreCase)))
+                continue;
+
+            var catalogMatch = src.MedicineId.HasValue
+                ? CatalogMedicines.FirstOrDefault(m => m.Id == src.MedicineId.Value)
+                : CatalogMedicines.FirstOrDefault(m => string.Equals(m.GenericName, src.MedicineNameSnapshot, StringComparison.OrdinalIgnoreCase));
+
+            var isClinic = src.DispensingSource != "EXTERNAL_PHARMACY" && catalogMatch is not null;
+            var vm = new PrescriptionLineVm
+            {
+                SuppressAutoQty = true,
+                MedicineId = isClinic ? catalogMatch!.Id : null,
+                MedicineName = isClinic ? catalogMatch!.GenericName : src.MedicineNameSnapshot,
+                Unit = isClinic ? catalogMatch!.BaseUnit : src.UnitSnapshot,
+                DispensingSource = isClinic ? "IN_CLINIC" : "EXTERNAL_PHARMACY",
+                Dosage = src.Dosage ?? "",
+                Frequency = src.Frequency ?? "",
+                Route = src.Route ?? "",
+                Duration = src.Duration ?? "",
+                Instructions = src.Instructions ?? "",
+                QuantityPrescribed = ScaledMath.FromMilliUnits(src.QuantityPrescribedMilli),
+                QuantityDispensed = isClinic ? ScaledMath.FromMilliUnits(src.QuantityDispensedMilli) : 0m,
+                UnitPrice = isClinic ? catalogMatch!.UnitPrice : 0m,
+                CurrencySymbol = ScaledMath.CurrencySymbol(CurrencyCode),
+                StockBadge = isClinic ? "In Stock" : "Pharmacy"
+            };
+            vm.SuppressAutoQty = false;
+            Items.Add(vm);
+            added++;
+        }
+
+        if (added > 0)
+        {
+            SetInfo($"Copied {added} medicine{(added == 1 ? "" : "s")} from {visit.VisitDateLocal}.");
+            SelectedTabIndex = 2; // Jump to Medicines tab
+        }
+        else
+        {
+            SetInfo("All medicines from that visit are already added.");
+        }
+    }
+
+    private PatientConsultationDetailVm BuildHistoryDetailVm(Consultation prev, Patient? patient, string? episodeRoleLabel = null)
+    {
+        var cur = prev.CurrencyCode ?? "INR";
+        var netMinor = (prev.ConsultationFeeMinor ?? 0) + (prev.MedicineChargeMinor ?? 0) - prev.DiscountAmountMinor;
+        var billing = $"{ScaledMath.FormatMoney(netMinor, cur)} ({prev.PaymentStatus}{(string.IsNullOrWhiteSpace(prev.PaymentMode) ? "" : " • " + prev.PaymentMode)})";
+
+        var rxList = prev.PrescriptionItems.Select(i => new PatientPrescriptionSummary(
+            i.MedicineNameSnapshot,
+            string.Join(" • ", new[] { i.Dosage, i.Frequency, i.Route, i.Duration }.Where(s => !string.IsNullOrWhiteSpace(s))),
+            i.DispensingSource == "EXTERNAL_PHARMACY" ? "EXTERNAL" : "IN CLINIC",
+            ScaledMath.FormatQuantity(i.QuantityPrescribedMilli, i.UnitSnapshot),
+            string.IsNullOrWhiteSpace(i.Instructions) ? "—" : i.Instructions)).ToList();
+
+        var addList = prev.Addendums.OrderBy(a => a.CreatedAt).Select(a => new PatientAddendumSummary(
+            a.AuthorName,
+            TimeZoneInfo.ConvertTime(UtcTime.ParseUtc(a.CreatedAt), TimeZoneInfo.Local).ToString("dd MMM yyyy, hh:mm tt"),
+            a.NoteText)).ToList();
+
+        return new PatientConsultationDetailVm(
+            PatientsViewModel.FormatVisitDateWithAge(prev.FinalizedAt, patient?.DateOfBirth, patient?.IsDobEstimated ?? false),
+            string.IsNullOrWhiteSpace(prev.DiagnosisSummary) ? "—" : prev.DiagnosisSummary,
+            string.IsNullOrWhiteSpace(prev.ChiefComplaint) ? "—" : prev.ChiefComplaint,
+            PatientsViewModel.FormatVitals(prev.VitalsJson),
+            string.IsNullOrWhiteSpace(prev.ClinicalNotes) ? "—" : prev.ClinicalNotes,
+            string.IsNullOrWhiteSpace(prev.FollowUpDate) ? "—" : prev.FollowUpDate,
+            billing,
+            prev.PaymentStatus,
+            rxList,
+            addList,
+            prev.AppointmentId,
+            prev.Id,
+            PatientsViewModel.FormatTreatmentsSummary(prev, cur),
+            prev.VisitType,
+            prev.FollowUpOfConsultationId,
+            episodeRoleLabel);
+    }
+
+    private void RefreshEpisodeView()
+    {
+        EpisodeFirstVisit = null;
+        EpisodeFollowUps.Clear();
+
+        Guid? rootId = IsFollowUp ? FollowUpOfConsultationId : (ConsultationId != Guid.Empty ? ConsultationId : null);
+        if (rootId.HasValue)
+        {
+            if (IsFollowUp)
+            {
+                var root = _patientRawHistory.FirstOrDefault(x => x.Id == rootId.Value);
+                if (root is not null)
+                    EpisodeFirstVisit = BuildHistoryDetailVm(root, _loadedPatient, "First Visit");
+            }
+
+            var linkedFollowUps = _patientRawHistory
+                .Where(x => x.FollowUpOfConsultationId == rootId.Value && x.Id != ConsultationId)
+                .OrderBy(x => x.FinalizedAt ?? x.CreatedAt)
+                .ToList();
+
+            for (var i = 0; i < linkedFollowUps.Count; i++)
+                EpisodeFollowUps.Add(BuildHistoryDetailVm(linkedFollowUps[i], _loadedPatient, $"Follow-Up #{i + 1}"));
+        }
+
+        OnPropertyChanged(nameof(HasEpisodeFirstVisit));
+        OnPropertyChanged(nameof(HasEpisodeFollowUps));
+        OnPropertyChanged(nameof(ShowEpisodeCard));
+        OnPropertyChanged(nameof(ShowEpisodeRootPicker));
+        OnPropertyChanged(nameof(EpisodeCardTitle));
+        OnPropertyChanged(nameof(EpisodeFollowUpsHeading));
+    }
+
     private async Task LoadPatientHistoryAsync(Guid patientId, Guid currentConsultationId, Patient? patient)
     {
+        _loadedPatient = patient;
+        _patientRawHistory.Clear();
         PatientHistory.Clear();
+        EpisodeRootOptions.Clear();
+
         var histRes = await _patients.GetHistoryAsync(patientId);
         if (!histRes.IsSuccess) return;
 
         foreach (var prev in histRes.Value!)
         {
             if (prev.Id == currentConsultationId) continue;
-            var cur = prev.CurrencyCode ?? "INR";
-            var netMinor = (prev.ConsultationFeeMinor ?? 0) + (prev.MedicineChargeMinor ?? 0) - prev.DiscountAmountMinor;
-            var billing = $"{ScaledMath.FormatMoney(netMinor, cur)} ({prev.PaymentStatus}{(string.IsNullOrWhiteSpace(prev.PaymentMode) ? "" : " • " + prev.PaymentMode)})";
+            _patientRawHistory.Add(prev);
+            PatientHistory.Add(BuildHistoryDetailVm(prev, patient));
+        }
 
-            var rxList = prev.PrescriptionItems.Select(i => new PatientPrescriptionSummary(
-                i.MedicineNameSnapshot,
-                string.Join(" • ", new[] { i.Dosage, i.Frequency, i.Route, i.Duration }.Where(s => !string.IsNullOrWhiteSpace(s))),
-                i.DispensingSource == "EXTERNAL_PHARMACY" ? "EXTERNAL" : "IN CLINIC",
-                ScaledMath.FormatQuantity(i.QuantityPrescribedMilli, i.UnitSnapshot),
-                string.IsNullOrWhiteSpace(i.Instructions) ? "—" : i.Instructions)).ToList();
+        // Populate root First Visit options (newest first), falling back to any prior visit if legacy rows aren't tagged.
+        var rootCandidates = _patientRawHistory
+            .Where(x => !string.Equals(x.VisitType, "FOLLOW_UP", StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(x => x.FinalizedAt ?? x.CreatedAt)
+            .ToList();
+        if (rootCandidates.Count == 0)
+            rootCandidates = _patientRawHistory.OrderByDescending(x => x.FinalizedAt ?? x.CreatedAt).ToList();
 
-            var addList = prev.Addendums.OrderBy(a => a.CreatedAt).Select(a => new PatientAddendumSummary(
-                a.AuthorName,
-                TimeZoneInfo.ConvertTime(UtcTime.ParseUtc(a.CreatedAt), TimeZoneInfo.Local).ToString("dd MMM yyyy, hh:mm tt"),
-                a.NoteText)).ToList();
-
-            PatientHistory.Add(new PatientConsultationDetailVm(
-                PatientsViewModel.FormatVisitDateWithAge(prev.FinalizedAt, patient?.DateOfBirth, patient?.IsDobEstimated ?? false),
-                string.IsNullOrWhiteSpace(prev.DiagnosisSummary) ? "—" : prev.DiagnosisSummary,
-                string.IsNullOrWhiteSpace(prev.ChiefComplaint) ? "—" : prev.ChiefComplaint,
-                PatientsViewModel.FormatVitals(prev.VitalsJson),
-                string.IsNullOrWhiteSpace(prev.ClinicalNotes) ? "—" : prev.ClinicalNotes,
-                string.IsNullOrWhiteSpace(prev.FollowUpDate) ? "—" : prev.FollowUpDate,
-                billing,
-                prev.PaymentStatus,
-                rxList,
-                addList,
-                TreatmentsSummary: PatientsViewModel.FormatTreatmentsSummary(prev, cur)));
+        foreach (var r in rootCandidates)
+        {
+            var dateStr = r.FinalizedAt is not null
+                ? TimeZoneInfo.ConvertTime(UtcTime.ParseUtc(r.FinalizedAt), TimeZoneInfo.Local).ToString("dd MMM yyyy")
+                : "Visit";
+            var diag = string.IsNullOrWhiteSpace(r.DiagnosisSummary) ? "General Visit" : r.DiagnosisSummary;
+            EpisodeRootOptions.Add(new EpisodeRootOption(r.Id, $"{dateStr} — {diag}"));
         }
     }
 
@@ -999,7 +1215,9 @@ public partial class ConsultationViewModel : ViewModelBase
             i.QuantityPrescribed,
             i.DispensingSource == "EXTERNAL_PHARMACY" ? 0 : i.QuantityDispensed)).ToList(),
         TreatmentsJson: null,
-        Treatments: BuildEffectiveTreatmentDrafts());
+        Treatments: BuildEffectiveTreatmentDrafts(),
+        VisitType: VisitType,
+        FollowUpOfConsultationId: IsFollowUp ? FollowUpOfConsultationId : null);
 
     private List<ConsultationTreatmentDraft> BuildEffectiveTreatmentDrafts()
     {

@@ -32,6 +32,7 @@ public static class DependencyInjection
         {
             logging.ClearProviders();
             logging.SetMinimumLevel(LogLevel.Information);
+            logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Warning);
             logging.AddProvider(new RollingFileLoggerProvider(appPaths.LogsDirectory));
         });
 

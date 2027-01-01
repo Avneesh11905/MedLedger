@@ -308,6 +308,11 @@
                                     <DockPanel LastChildFill="True">
                                       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="10,0,0,0">
                                         <Border CornerRadius="999" Padding="9,3" VerticalAlignment="Center"
+                                                conv:StatusBadge.Bg="{Binding VisitTypeBadgeKey}">
+                                          <TextBlock Text="{Binding VisitTypeLabel}" FontSize="11.5" FontWeight="Bold"
+                                                     conv:StatusBadge.Fg="{Binding VisitTypeBadgeKey}"/>
+                                        </Border>
+                                        <Border CornerRadius="999" Padding="9,3" VerticalAlignment="Center"
                                                 conv:StatusBadge.Bg="{Binding PaymentStatus}">
                                           <TextBlock Text="{Binding BillingSummary}" FontSize="11.5" FontWeight="Bold"
                                                      conv:StatusBadge.Fg="{Binding PaymentStatus}"/>

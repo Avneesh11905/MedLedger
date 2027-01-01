@@ -25,7 +25,96 @@
     <Style Selector="TextBlock.bill-amount.muted">
       <Setter Property="Foreground" Value="{DynamicResource MlPlaceholder}"/>
     </Style>
+    <Style Selector="Button.visit-toggle">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlForegroundSecondary}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="10,4"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.visit-toggle:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource MlBorder}"/>
+    </Style>
+    <Style Selector="Button.visit-toggle.active">
+      <Setter Property="Background" Value="{DynamicResource MlPrimaryTintBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlPrimaryTintFg}"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+    </Style>
+    <Style Selector="Button.visit-toggle.active:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource MlPrimaryTintBg}"/>
+    </Style>
   </UserControl.Styles>
+  <UserControl.Resources>
+    <DataTemplate x:Key="EpisodeVisitCardTemplate" x:DataType="vm:PatientConsultationDetailVm">
+      <Border Background="{DynamicResource MlBackground}" BorderBrush="{DynamicResource MlBorderStrong}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,8">
+        <StackPanel Spacing="6">
+          <DockPanel LastChildFill="True">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="8,0,0,0">
+              <Border CornerRadius="999" Padding="8,2" VerticalAlignment="Center"
+                      conv:StatusBadge.Bg="{Binding PaymentStatus}">
+                <TextBlock Text="{Binding PaymentStatus, Converter={x:Static conv:DisplayLabelConverter.Instance}}" FontSize="11.5" FontWeight="SemiBold"
+                           conv:StatusBadge.Fg="{Binding PaymentStatus}"/>
+              </Border>
+              <Border IsVisible="{Binding $parent[UserControl].((vm:ConsultationViewModel)DataContext).IsDraft}">
+                <Button Classes="secondary" Content="Copy Medicines →" Padding="8,3" FontSize="11.5"
+                        IsVisible="{Binding HasPrescriptions}"
+                        Command="{Binding $parent[UserControl].((vm:ConsultationViewModel)DataContext).CopyMedicinesFromVisitCommand}"
+                        CommandParameter="{Binding}"/>
+              </Border>
+            </StackPanel>
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <Border CornerRadius="999" Padding="8,2" Margin="0,0,8,2" VerticalAlignment="Center"
+                      conv:StatusBadge.Bg="{Binding VisitTypeBadgeKey}">
+                <TextBlock Text="{Binding VisitTypeLabel}" FontSize="11.5" FontWeight="Bold"
+                           conv:StatusBadge.Fg="{Binding VisitTypeBadgeKey}"/>
+              </Border>
+              <TextBlock Text="{Binding VisitDateLocal}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}" Margin="0,0,10,2" VerticalAlignment="Center"/>
+              <TextBlock Text="{Binding DisplayTitle}" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource MlForeground}" Margin="0,0,8,2" VerticalAlignment="Center"/>
+            </WrapPanel>
+          </DockPanel>
+          <WrapPanel Orientation="Horizontal" IsVisible="{Binding HasAnyMetadata}">
+            <TextBlock IsVisible="{Binding HasVitals}" FontSize="12" Foreground="{DynamicResource MlForegroundSecondary}" Margin="0,0,18,2">
+              <Run Text="Vitals: " FontWeight="SemiBold" Foreground="{DynamicResource MlMuted}"/>
+              <Run Text="{Binding VitalsText}"/>
+            </TextBlock>
+            <TextBlock IsVisible="{Binding HasChiefComplaint}" FontSize="12" Foreground="{DynamicResource MlForegroundSecondary}" Margin="0,0,18,2">
+              <Run Text="Reason: " FontWeight="SemiBold" Foreground="{DynamicResource MlMuted}"/>
+              <Run Text="{Binding ChiefComplaint}"/>
+            </TextBlock>
+            <TextBlock IsVisible="{Binding HasClinicalNotes}" FontSize="12" Foreground="{DynamicResource MlForegroundSecondary}" Margin="0,0,18,2" TextWrapping="Wrap">
+              <Run Text="Notes: " FontWeight="SemiBold" Foreground="{DynamicResource MlMuted}"/>
+              <Run Text="{Binding ClinicalNotes}"/>
+            </TextBlock>
+          </WrapPanel>
+          <StackPanel IsVisible="{Binding HasTreatments}" Orientation="Horizontal" Spacing="6">
+            <TextBlock Text="Treatments:" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MlLink}"/>
+            <TextBlock Text="{Binding TreatmentsSummary}" FontSize="12" Foreground="{DynamicResource MlForeground}" TextWrapping="Wrap"/>
+          </StackPanel>
+          <StackPanel IsVisible="{Binding HasPrescriptions}" Spacing="3">
+            <TextBlock Text="Medicines" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource MlLink}"/>
+            <ItemsControl ItemsSource="{Binding Prescriptions}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:PatientPrescriptionSummary">
+                  <TextBlock FontSize="12" Foreground="{DynamicResource MlForegroundSecondary}" TextWrapping="Wrap" Margin="0,1">
+                    <Run Text="• "/>
+                    <Run Text="{Binding MedicineName}" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}"/>
+                    <Run Text=" ("/>
+                    <Run Text="{Binding QuantityText}"/>
+                    <Run Text=")"/>
+                    <Run Text=" — "/>
+                    <Run Text="{Binding DetailsLine}"/>
+                  </TextBlock>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
   <Grid RowDefinitions="Auto,*" RowSpacing="12">
     <!-- Sticky Header -->
     <Border Grid.Row="0" Background="{DynamicResource MlBackground}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="0,0,0,1" Padding="0,0,0,12">
@@ -33,6 +122,21 @@
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
           <TextBlock Text="{Binding AutoSaveStatus}" IsVisible="{Binding IsDraft}"
                      FontSize="12" Foreground="{DynamicResource MlMuted}" VerticalAlignment="Center" Margin="4,0"/>
+          <Border CornerRadius="999" Padding="10,4" VerticalAlignment="Center"
+                  IsVisible="{Binding IsFinalized}"
+                  conv:StatusBadge.Bg="{Binding VisitTypeBadgeKey}">
+            <TextBlock Text="{Binding VisitTypeLabel}" FontSize="11.5" FontWeight="Bold"
+                       conv:StatusBadge.Fg="{Binding VisitTypeBadgeKey}"/>
+          </Border>
+          <Border Background="{DynamicResource MlSurfaceAlt}" BorderBrush="{DynamicResource MlBorderStrong}" BorderThickness="1"
+                  CornerRadius="8" Padding="2" VerticalAlignment="Center" IsVisible="{Binding IsDraft}">
+            <StackPanel Orientation="Horizontal" Spacing="2">
+              <Button Classes="visit-toggle" Classes.active="{Binding IsFirstVisit}" Content="First Visit"
+                      Command="{Binding SetVisitTypeCommand}" CommandParameter="FIRST_VISIT"/>
+              <Button Classes="visit-toggle" Classes.active="{Binding IsFollowUp}" Content="Follow-Up"
+                      Command="{Binding SetVisitTypeCommand}" CommandParameter="FOLLOW_UP"/>
+            </StackPanel>
+          </Border>
           <Border CornerRadius="999" Padding="10,4" VerticalAlignment="Center"
                   conv:StatusBadge.Bg="{Binding ConsultationStatus}">
             <TextBlock Text="{Binding ConsultationStatus, Converter={x:Static conv:DisplayLabelConverter.Instance}}" FontSize="11.5" FontWeight="Bold"
@@ -88,11 +192,18 @@
                         <!-- Header Band -->
                         <Border Background="{DynamicResource MlBackground}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="0,0,0,1" Padding="16,11">
                           <DockPanel LastChildFill="True">
-                            <Border DockPanel.Dock="Right" CornerRadius="999" Padding="10,4" VerticalAlignment="Center" Margin="10,0,0,0"
-                                    conv:StatusBadge.Bg="{Binding PaymentStatus}">
-                              <TextBlock Text="{Binding BillingSummary}" FontSize="11.5" FontWeight="Bold"
-                                         conv:StatusBadge.Fg="{Binding PaymentStatus}"/>
-                            </Border>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="10,0,0,0">
+                              <Border CornerRadius="999" Padding="9,4" VerticalAlignment="Center"
+                                      conv:StatusBadge.Bg="{Binding VisitTypeBadgeKey}">
+                                <TextBlock Text="{Binding VisitTypeLabel}" FontSize="11.5" FontWeight="Bold"
+                                           conv:StatusBadge.Fg="{Binding VisitTypeBadgeKey}"/>
+                              </Border>
+                              <Border CornerRadius="999" Padding="10,4" VerticalAlignment="Center"
+                                      conv:StatusBadge.Bg="{Binding PaymentStatus}">
+                                <TextBlock Text="{Binding BillingSummary}" FontSize="11.5" FontWeight="Bold"
+                                           conv:StatusBadge.Fg="{Binding PaymentStatus}"/>
+                              </Border>
+                            </StackPanel>
                             <StackPanel Spacing="2" VerticalAlignment="Center">
                               <TextBlock Text="{Binding DisplayTitle}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource MlForeground}" TextTrimming="CharacterEllipsis"/>
                               <TextBlock Text="{Binding VisitDateLocal}" FontSize="12.5" Foreground="{DynamicResource MlMuted}"/>
@@ -199,6 +310,42 @@
           <!-- Full-width clinical assessment & addendums -->
           <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" AllowAutoHide="False">
             <StackPanel Spacing="14" Margin="0,0,14,24">
+                <!-- Episode Summary Card (First Visit + All Follow-Ups) -->
+                <Border Classes="card" IsVisible="{Binding ShowEpisodeCard}"
+                        BorderBrush="{DynamicResource MlPrimarySoftBorder}" BorderThickness="1">
+                  <StackPanel Spacing="10">
+                    <DockPanel LastChildFill="True">
+                      <Button DockPanel.Dock="Right" Classes="secondary" Content="See All History →"
+                              Padding="10,4" FontSize="12" VerticalAlignment="Center"
+                              Command="{Binding ViewAllHistoryCommand}"/>
+                      <TextBlock Classes="h2" Text="{Binding EpisodeCardTitle}" VerticalAlignment="Center"/>
+                    </DockPanel>
+
+                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ShowEpisodeRootPicker}" VerticalAlignment="Center">
+                      <TextBlock Classes="label" Text="Linked First Visit" VerticalAlignment="Center" Margin="0"/>
+                      <ComboBox MinWidth="260" Height="34" VerticalContentAlignment="Center"
+                                ItemsSource="{Binding EpisodeRootOptions}"
+                                SelectedItem="{Binding SelectedEpisodeRootOption}">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="vm:EpisodeRootOption">
+                            <TextBlock Text="{Binding Display}"/>
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                    </StackPanel>
+
+                    <ContentControl Content="{Binding EpisodeFirstVisit}"
+                                    ContentTemplate="{StaticResource EpisodeVisitCardTemplate}"
+                                    IsVisible="{Binding HasEpisodeFirstVisit}"/>
+
+                    <StackPanel Spacing="6" IsVisible="{Binding HasEpisodeFollowUps}">
+                      <TextBlock Classes="label" Text="{Binding EpisodeFollowUpsHeading}" Margin="0,2,0,0"/>
+                      <ItemsControl ItemsSource="{Binding EpisodeFollowUps}"
+                                    ItemTemplate="{StaticResource EpisodeVisitCardTemplate}"/>
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+
                 <!-- Clinical Assessment -->
                 <Border Classes="card">
                   <StackPanel Spacing="12">

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MedLedger.Core.Contracts;
+using MedLedger.Desktop.Helpers;
 using MedLedger.SharedKernel;
 
 namespace MedLedger.Desktop.ViewModels;
@@ -23,7 +24,18 @@ public sealed partial class WalkInDialogViewModel : ViewModelBase
     [ObservableProperty] private string _chiefComplaint = "";
     [ObservableProperty] private PatientOption? _selectedPatient;
     [ObservableProperty] private string _patientSearchText = "";
+    [ObservableProperty] private string _visitType = "FIRST_VISIT";
+    [ObservableProperty] private Guid? _followUpOfConsultationId;
+    [ObservableProperty] private EpisodeRootOption? _selectedEpisodeRootOption;
+    [ObservableProperty] private string? _visitTypeHint;
     [ObservableProperty] private string? _inlineError;
+    private int _visitContextVersion;
+
+    public bool IsFollowUp => string.Equals(VisitType, "FOLLOW_UP", StringComparison.OrdinalIgnoreCase);
+    public bool IsFirstVisit => !IsFollowUp;
+    public bool HasPriorVisits => EpisodeRootOptions.Count > 0;
+    public bool ShowEpisodeRootPicker => IsFollowUp && EpisodeRootOptions.Count > 1;
+    public bool ShowVisitTypeHint => !string.IsNullOrWhiteSpace(VisitTypeHint);
 
     public int SelectedTabIndex
     {
@@ -38,6 +50,7 @@ public sealed partial class WalkInDialogViewModel : ViewModelBase
     public string PrimaryButtonLabel => IsNewPatient ? "Create & Start Consult" : "Start Consult";
     public string[] SexOptions { get; } = DomainConstants.ValidSexValues;
     public ObservableCollection<PatientOption> PatientOptions { get; } = [];
+    public ObservableCollection<EpisodeRootOption> EpisodeRootOptions { get; } = [];
 
     public event Func<Guid, Task>? OpenConsultationRequested;
 
@@ -55,6 +68,79 @@ public sealed partial class WalkInDialogViewModel : ViewModelBase
         OnPropertyChanged(nameof(PrimaryButtonLabel));
     }
 
+    partial void OnVisitTypeChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsFollowUp));
+        OnPropertyChanged(nameof(IsFirstVisit));
+        OnPropertyChanged(nameof(ShowEpisodeRootPicker));
+    }
+
+    partial void OnVisitTypeHintChanged(string? value) => OnPropertyChanged(nameof(ShowVisitTypeHint));
+
+    partial void OnFollowUpOfConsultationIdChanged(Guid? value)
+    {
+        var match = EpisodeRootOptions.FirstOrDefault(x => x.ConsultationId == value);
+        if (!ReferenceEquals(SelectedEpisodeRootOption, match))
+            SelectedEpisodeRootOption = match;
+    }
+
+    partial void OnSelectedEpisodeRootOptionChanged(EpisodeRootOption? value)
+    {
+        if (value is not null && FollowUpOfConsultationId != value.ConsultationId)
+            FollowUpOfConsultationId = value.ConsultationId;
+    }
+
+    partial void OnSelectedPatientChanged(PatientOption? value)
+    {
+        if (value is null)
+        {
+            EpisodeRootOptions.Clear();
+            VisitType = "FIRST_VISIT";
+            FollowUpOfConsultationId = null;
+            VisitTypeHint = null;
+            OnPropertyChanged(nameof(HasPriorVisits));
+            OnPropertyChanged(nameof(ShowEpisodeRootPicker));
+            return;
+        }
+        _ = LoadVisitContextAsync(value.Id);
+    }
+
+    [RelayCommand]
+    public void SetVisitType(string mode)
+    {
+        var next = FollowUpRules.NormalizeVisitType(mode);
+        if (next == "FOLLOW_UP" && !HasPriorVisits) return;
+        VisitType = next;
+        if (next == "FOLLOW_UP")
+        {
+            if (FollowUpOfConsultationId is null && EpisodeRootOptions.Count > 0)
+                FollowUpOfConsultationId = EpisodeRootOptions[0].ConsultationId;
+        }
+        else
+        {
+            FollowUpOfConsultationId = null;
+        }
+        VisitTypeHint = null;
+    }
+
+    private async Task LoadVisitContextAsync(Guid patientId)
+    {
+        var version = ++_visitContextVersion;
+        var ctx = await FollowUpVisitHelper.LoadContextAsync(_patients, _settings, patientId);
+        if (version != _visitContextVersion) return;
+
+        EpisodeRootOptions.Clear();
+        foreach (var opt in ctx.RootOptions)
+            EpisodeRootOptions.Add(opt);
+
+        VisitType = ctx.SuggestedVisitType;
+        FollowUpOfConsultationId = ctx.SuggestedRootId;
+        VisitTypeHint = ctx.HintText;
+
+        OnPropertyChanged(nameof(HasPriorVisits));
+        OnPropertyChanged(nameof(ShowEpisodeRootPicker));
+    }
+
     public async Task OpenAsync(bool startWithNewPatient = true)
     {
         InlineError = null;
@@ -68,6 +154,12 @@ public sealed partial class WalkInDialogViewModel : ViewModelBase
         ChiefComplaint = "";
         SelectedPatient = null;
         PatientSearchText = "";
+        VisitType = "FIRST_VISIT";
+        FollowUpOfConsultationId = null;
+        VisitTypeHint = null;
+        EpisodeRootOptions.Clear();
+        OnPropertyChanged(nameof(HasPriorVisits));
+        OnPropertyChanged(nameof(ShowEpisodeRootPicker));
 
         var page = await _patients.SearchAsync(null, 1, 500, false);
         PatientOptions.Clear();
@@ -159,7 +251,9 @@ public sealed partial class WalkInDialogViewModel : ViewModelBase
                 string.IsNullOrWhiteSpace(ChiefComplaint) ? null : ChiefComplaint.Trim(),
                 null,
                 IsWalkIn: true,
-                AllowOverlapOverride: true));
+                AllowOverlapOverride: true,
+                VisitType: IsNewPatient ? "FIRST_VISIT" : VisitType,
+                FollowUpOfConsultationId: !IsNewPatient && IsFollowUp ? FollowUpOfConsultationId : null));
             if (!booked.IsSuccess) { InlineError = booked.Error!.Message; return; }
 
             var checkedIn = await _appointments.UpdateStatusAsync(booked.Value!.Id, "CHECKED_IN");

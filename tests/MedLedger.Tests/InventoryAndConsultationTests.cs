@@ -563,4 +563,142 @@ public class InventoryAndConsultationTests
         Assert.Empty(await fx.Appointments.GetByPatientAsync(junkP.Id));
         Assert.NotEqual(Guid.Empty, junkAppt2.Id);
     }
+
+    [Fact]
+    public async Task Consultation_FollowUp_AutoDetection_Links_Root_Episode_And_Respects_Window()
+    {
+        using var fx = new TestFixture();
+        var p = (await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "Episode Patient", "1990-05-10", false, "FEMALE", null, "+919800007777",
+            null, null, null, null, null, null, null, null, "NONE", false))).Value!.Patient;
+
+        // Visit 1: no prior history -> FIRST_VISIT with null root
+        var a1 = (await fx.Appointments.BookAsync(new BookAppointmentCommand(
+            p.Id, DateTimeOffset.UtcNow, 15, "Fever", null, true, false))).Value!;
+        await fx.Appointments.UpdateStatusAsync(a1.Id, "CHECKED_IN");
+        var d1 = (await fx.Consultations.GetOrCreateDraftAsync(a1.Id)).Value!;
+        Assert.Equal("FIRST_VISIT", d1.VisitType);
+        Assert.Null(d1.FollowUpOfConsultationId);
+
+        var fin1 = await fx.Consultations.FinalizeAsync(d1.Id, new SaveConsultationCommand(
+            null, "Fever", "Viral Fever", "Rest", null, 500m, 0m, 0m, "PAID", "CASH", [], VisitType: "FIRST_VISIT"));
+        Assert.True(fin1.IsSuccess);
+        var rootId = fin1.Value!.Consultation.Id;
+
+        // Visit 2 (within default 7-day window): auto-detects FOLLOW_UP linked to rootId
+        var a2 = (await fx.Appointments.BookAsync(new BookAppointmentCommand(
+            p.Id, DateTimeOffset.UtcNow.AddMinutes(30), 15, "Recheck", null, true, true))).Value!;
+        await fx.Appointments.UpdateStatusAsync(a2.Id, "CHECKED_IN");
+        var d2 = (await fx.Consultations.GetOrCreateDraftAsync(a2.Id)).Value!;
+        Assert.Equal("FOLLOW_UP", d2.VisitType);
+        Assert.Equal(rootId, d2.FollowUpOfConsultationId);
+
+        var fin2 = await fx.Consultations.FinalizeAsync(d2.Id, new SaveConsultationCommand(
+            null, "Recheck", "Improving", "Continue rest", null, 0m, 0m, 0m, "WAIVED", null, [],
+            VisitType: "FOLLOW_UP", FollowUpOfConsultationId: rootId));
+        Assert.True(fin2.IsSuccess);
+        Assert.Equal("FOLLOW_UP", fin2.Value!.Consultation.VisitType);
+        Assert.Equal(rootId, fin2.Value.Consultation.FollowUpOfConsultationId);
+
+        // Visit 3 (after Follow-Up #1): must still point to original rootId, NOT d2
+        var a3 = (await fx.Appointments.BookAsync(new BookAppointmentCommand(
+            p.Id, DateTimeOffset.UtcNow.AddMinutes(60), 15, "Second recheck", null, true, true))).Value!;
+        await fx.Appointments.UpdateStatusAsync(a3.Id, "CHECKED_IN");
+        var d3 = (await fx.Consultations.GetOrCreateDraftAsync(a3.Id)).Value!;
+        Assert.Equal("FOLLOW_UP", d3.VisitType);
+        Assert.Equal(rootId, d3.FollowUpOfConsultationId);
+
+        // Window = 0 disables auto-detection (manual only)
+        await fx.Settings.SaveAsync(new Dictionary<string, string> { [MedLedger.SharedKernel.SettingsKeys.FollowUpWindowDays] = "0" });
+        var a4 = (await fx.Appointments.BookAsync(new BookAppointmentCommand(
+            p.Id, DateTimeOffset.UtcNow.AddMinutes(90), 15, "Manual check", null, true, false))).Value!;
+        await fx.Appointments.UpdateStatusAsync(a4.Id, "CHECKED_IN");
+        var d4 = (await fx.Consultations.GetOrCreateDraftAsync(a4.Id)).Value!;
+        Assert.Equal("FIRST_VISIT", d4.VisitType);
+        Assert.Null(d4.FollowUpOfConsultationId);
+
+        // Manual override persists via SaveDraftAsync
+        var saved = await fx.Consultations.SaveDraftAsync(d4.Id, new SaveConsultationCommand(
+            null, "Manual check", "Still linked", null, null, 200m, null, 0m, "UNPAID", null, [],
+            VisitType: "FOLLOW_UP", FollowUpOfConsultationId: rootId));
+        Assert.True(saved.IsSuccess);
+        Assert.Equal("FOLLOW_UP", saved.Value!.VisitType);
+        Assert.Equal(rootId, saved.Value.FollowUpOfConsultationId);
+
+        // Backdated finalized visits outside 7-day window -> FIRST_VISIT; future scheduled FollowUpDate -> FOLLOW_UP
+        await fx.Settings.SaveAsync(new Dictionary<string, string> { [MedLedger.SharedKernel.SettingsKeys.FollowUpWindowDays] = "7" });
+        var rootRow = await fx.Db.Consultations.FindAsync(rootId);
+        rootRow!.FinalizedAt = DateTimeOffset.UtcNow.AddDays(-25).ToString("yyyy-MM-ddTHH:mm:ssZ");
+        rootRow.FollowUpDate = null;
+        var lastRow = await fx.Db.Consultations.FindAsync(fin2.Value.Consultation.Id);
+        lastRow!.FinalizedAt = DateTimeOffset.UtcNow.AddDays(-20).ToString("yyyy-MM-ddTHH:mm:ssZ");
+        lastRow.FollowUpDate = null;
+        await fx.Db.SaveChangesAsync();
+
+        var a5 = (await fx.Appointments.BookAsync(new BookAppointmentCommand(
+            p.Id, DateTimeOffset.UtcNow.AddMinutes(120), 15, "New illness", null, true, false))).Value!;
+        await fx.Appointments.UpdateStatusAsync(a5.Id, "CHECKED_IN");
+        var d5 = (await fx.Consultations.GetOrCreateDraftAsync(a5.Id)).Value!;
+        Assert.Equal("FIRST_VISIT", d5.VisitType);
+        Assert.Null(d5.FollowUpOfConsultationId);
+
+        // Scheduled follow-up date today or future keeps it a FOLLOW_UP even outside window
+        lastRow.FollowUpDate = DateOnly.FromDateTime(DateTime.Now.AddDays(2)).ToString("yyyy-MM-dd");
+        await fx.Db.SaveChangesAsync();
+
+        var a6 = (await fx.Appointments.BookAsync(new BookAppointmentCommand(
+            p.Id, DateTimeOffset.UtcNow.AddMinutes(150), 15, "Scheduled review", null, true, true))).Value!;
+        await fx.Appointments.UpdateStatusAsync(a6.Id, "CHECKED_IN");
+        var d6 = (await fx.Consultations.GetOrCreateDraftAsync(a6.Id)).Value!;
+        Assert.Equal("FOLLOW_UP", d6.VisitType);
+        Assert.Equal(rootId, d6.FollowUpOfConsultationId);
+    }
+
+    [Fact]
+    public async Task Appointment_VisitType_Explicit_Choice_Inherited_By_Consultation_And_Update_Syncs_Draft()
+    {
+        using var fx = new TestFixture();
+        var p = (await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "Booking Choice Patient", "1992-01-01", false, "MALE", null, "+919800008888",
+            null, null, null, null, null, null, null, null, "NONE", false))).Value!.Patient;
+
+        // First finalized visit today
+        var a1 = (await fx.Appointments.BookAsync(new BookAppointmentCommand(
+            p.Id, DateTimeOffset.UtcNow, 15, "Fever", null, true, false, "FIRST_VISIT"))).Value!;
+        await fx.Appointments.UpdateStatusAsync(a1.Id, "CHECKED_IN");
+        var d1 = (await fx.Consultations.GetOrCreateDraftAsync(a1.Id)).Value!;
+        var fin1 = (await fx.Consultations.FinalizeAsync(d1.Id, new SaveConsultationCommand(
+            null, "Fever", "Viral Fever", null, null, 500m, 0m, 0m, "PAID", "CASH", [], VisitType: "FIRST_VISIT"))).Value!;
+        var rootId = fin1.Consultation.Id;
+
+        // Explicitly book a NEW FIRST_VISIT inside the 7-day window -> must NOT be overridden to FOLLOW_UP
+        var a2Start = DateTimeOffset.UtcNow.AddMinutes(30);
+        var a2 = (await fx.Appointments.BookAsync(new BookAppointmentCommand(
+            p.Id, a2Start, 15, "Skin rash", null, false, false, "FIRST_VISIT"))).Value!;
+        Assert.Equal("FIRST_VISIT", a2.VisitType);
+        Assert.Null(a2.FollowUpOfConsultationId);
+        await fx.Appointments.UpdateStatusAsync(a2.Id, "CHECKED_IN");
+        var d2 = (await fx.Consultations.GetOrCreateDraftAsync(a2.Id)).Value!;
+        Assert.Equal("FIRST_VISIT", d2.VisitType);
+        Assert.Null(d2.FollowUpOfConsultationId);
+
+        // Edit that checked-in appointment to FOLLOW_UP linked to rootId -> syncs to its DRAFT consultation
+        var upd = await fx.Appointments.UpdateAsync(a2.Id, new UpdateAppointmentCommand(
+            a2Start, 15, "Actually fever follow-up", null, false, "FOLLOW_UP", rootId));
+        Assert.True(upd.IsSuccess);
+        Assert.Equal("FOLLOW_UP", upd.Value!.VisitType);
+        Assert.Equal(rootId, upd.Value.FollowUpOfConsultationId);
+
+        var syncedDraft = (await fx.Consultations.GetByIdAsync(d2.Id)).Value!;
+        Assert.Equal("FOLLOW_UP", syncedDraft.VisitType);
+        Assert.Equal(rootId, syncedDraft.FollowUpOfConsultationId);
+
+        // Explicitly book a FOLLOW_UP walk-in -> Consultation draft inherits it directly
+        var a3 = (await fx.Appointments.BookAsync(new BookAppointmentCommand(
+            p.Id, DateTimeOffset.UtcNow.AddMinutes(60), 15, "Follow-up", null, true, true, "FOLLOW_UP", rootId))).Value!;
+        await fx.Appointments.UpdateStatusAsync(a3.Id, "CHECKED_IN");
+        var d3 = (await fx.Consultations.GetOrCreateDraftAsync(a3.Id)).Value!;
+        Assert.Equal("FOLLOW_UP", d3.VisitType);
+        Assert.Equal(rootId, d3.FollowUpOfConsultationId);
+    }
 }

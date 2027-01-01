@@ -6,6 +6,8 @@ public sealed class Consultation
     public Guid AppointmentId { get; set; }
     public Guid PatientId { get; set; }
     public string Status { get; set; } = "DRAFT";
+    public string VisitType { get; set; } = "FIRST_VISIT";
+    public Guid? FollowUpOfConsultationId { get; set; }
     public string? VitalsJson { get; set; }
     public string? ChiefComplaint { get; set; }
     public string? DiagnosisSummary { get; set; }
@@ -25,6 +27,7 @@ public sealed class Consultation
 
     public Appointment? Appointment { get; set; }
     public Patient? Patient { get; set; }
+    public Consultation? FollowUpOfConsultation { get; set; }
     public ICollection<ConsultationAddendum> Addendums { get; set; } = new List<ConsultationAddendum>();
     public ICollection<PrescriptionItem> PrescriptionItems { get; set; } = new List<PrescriptionItem>();
     public ICollection<ConsultationTreatment> Treatments { get; set; } = new List<ConsultationTreatment>();

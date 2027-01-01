@@ -16,6 +16,27 @@
       <Setter Property="Padding" Value="24"/>
       <Setter Property="BoxShadow" Value="0 20 40 -10 #400F172A, 0 4 12 -2 #200F172A"/>
     </Style>
+    <Style Selector="Button.visit-toggle">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlForegroundSecondary}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="12,5"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.visit-toggle:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource MlBorder}"/>
+    </Style>
+    <Style Selector="Button.visit-toggle.active">
+      <Setter Property="Background" Value="{DynamicResource MlPrimaryTintBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlPrimaryTintFg}"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+    </Style>
+    <Style Selector="Button.visit-toggle.active:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource MlPrimaryTintBg}"/>
+    </Style>
   </UserControl.Styles>
 
   <Panel Background="{DynamicResource MlBackdrop}" PointerPressed="OnBackdropPointerPressed">
@@ -37,6 +58,38 @@
                                        IsEnabled="{Binding IsBookingNew}"
                                        Watermark="Select patient..."
                                        SearchWatermark="Search patient name or code..."/>
+        </StackPanel>
+
+        <StackPanel Spacing="6">
+          <TextBlock Classes="label" Text="Visit Type" Margin="0"/>
+          <WrapPanel Orientation="Horizontal">
+            <Border Background="{DynamicResource MlSurfaceAlt}" BorderBrush="{DynamicResource MlBorderStrong}" BorderThickness="1"
+                    CornerRadius="8" Padding="2" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="2">
+                <Button Classes="visit-toggle" Classes.active="{Binding IsFirstVisit}" Content="First Visit"
+                        Command="{Binding SetVisitTypeCommand}" CommandParameter="FIRST_VISIT"/>
+                <Button Classes="visit-toggle" Classes.active="{Binding IsFollowUp}" Content="Follow-Up"
+                        IsEnabled="{Binding HasPriorVisits}"
+                        Command="{Binding SetVisitTypeCommand}" CommandParameter="FOLLOW_UP"/>
+              </StackPanel>
+            </Border>
+            <TextBlock Text="No previous finalized visits yet" FontSize="11.5" Foreground="{DynamicResource MlMuted}"
+                       IsVisible="{Binding !HasPriorVisits}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+          </WrapPanel>
+          <TextBlock Text="{Binding VisitTypeHint}" IsVisible="{Binding ShowVisitTypeHint}"
+                     FontSize="11.5" Foreground="{DynamicResource MlLink}" TextWrapping="Wrap"/>
+          <StackPanel IsVisible="{Binding ShowEpisodeRootPicker}" Spacing="4" Margin="0,2,0,0">
+            <TextBlock Classes="label" Text="Linked First Visit" Margin="0"/>
+            <ComboBox HorizontalAlignment="Stretch" Height="34" VerticalContentAlignment="Center"
+                      ItemsSource="{Binding EpisodeRootOptions}"
+                      SelectedItem="{Binding SelectedEpisodeRootOption}">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:EpisodeRootOption">
+                  <TextBlock Text="{Binding Display}"/>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+          </StackPanel>
         </StackPanel>
 
         <Grid ColumnDefinitions="156,*,132" ColumnSpacing="12">

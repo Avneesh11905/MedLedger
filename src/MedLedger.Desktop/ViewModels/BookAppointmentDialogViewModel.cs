@@ -2,6 +2,8 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MedLedger.Core.Contracts;
+using MedLedger.Desktop.Helpers;
+using MedLedger.SharedKernel;
 
 namespace MedLedger.Desktop.ViewModels;
 
@@ -9,8 +11,11 @@ public partial class BookAppointmentDialogViewModel : ViewModelBase
 {
     private readonly IAppointmentService _appointments;
     private readonly IPatientService _patients;
+    private readonly ISettingsService _settings;
     private Guid? _reschedulingId;
     private bool _editingIsCheckedIn;
+    private bool _suppressPatientContextLoad;
+    private int _visitContextVersion;
     private DateTimeOffset _originalStartUtc;
     private int _originalDurationMinutes;
 
@@ -24,9 +29,20 @@ public partial class BookAppointmentDialogViewModel : ViewModelBase
     [ObservableProperty] private string _chiefComplaint = "";
     [ObservableProperty] private string _internalNotes = "";
     [ObservableProperty] private bool _allowOverlapOverride;
+    [ObservableProperty] private string _visitType = "FIRST_VISIT";
+    [ObservableProperty] private Guid? _followUpOfConsultationId;
+    [ObservableProperty] private EpisodeRootOption? _selectedEpisodeRootOption;
+    [ObservableProperty] private string? _visitTypeHint;
     [ObservableProperty] private string? _inlineError;
 
     public ObservableCollection<PatientOption> PatientOptions { get; } = [];
+    public ObservableCollection<EpisodeRootOption> EpisodeRootOptions { get; } = [];
+
+    public bool IsFollowUp => string.Equals(VisitType, "FOLLOW_UP", StringComparison.OrdinalIgnoreCase);
+    public bool IsFirstVisit => !IsFollowUp;
+    public bool HasPriorVisits => EpisodeRootOptions.Count > 0;
+    public bool ShowEpisodeRootPicker => IsFollowUp && EpisodeRootOptions.Count > 1;
+    public bool ShowVisitTypeHint => !string.IsNullOrWhiteSpace(VisitTypeHint);
 
     public bool IsBookingNew => !IsRescheduling;
     public bool CanEditTimeSlot => IsBookingNew || !_editingIsCheckedIn;
@@ -40,10 +56,96 @@ public partial class BookAppointmentDialogViewModel : ViewModelBase
 
     public event Func<DateTime, Task>? Saved;
 
-    public BookAppointmentDialogViewModel(IAppointmentService appointments, IPatientService patients)
+    public BookAppointmentDialogViewModel(IAppointmentService appointments, IPatientService patients, ISettingsService settings)
     {
         _appointments = appointments;
         _patients = patients;
+        _settings = settings;
+    }
+
+    partial void OnVisitTypeChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsFollowUp));
+        OnPropertyChanged(nameof(IsFirstVisit));
+        OnPropertyChanged(nameof(ShowEpisodeRootPicker));
+    }
+
+    partial void OnVisitTypeHintChanged(string? value) => OnPropertyChanged(nameof(ShowVisitTypeHint));
+
+    partial void OnFollowUpOfConsultationIdChanged(Guid? value)
+    {
+        var match = EpisodeRootOptions.FirstOrDefault(x => x.ConsultationId == value);
+        if (!ReferenceEquals(SelectedEpisodeRootOption, match))
+            SelectedEpisodeRootOption = match;
+    }
+
+    partial void OnSelectedEpisodeRootOptionChanged(EpisodeRootOption? value)
+    {
+        if (value is not null && FollowUpOfConsultationId != value.ConsultationId)
+            FollowUpOfConsultationId = value.ConsultationId;
+    }
+
+    partial void OnSelectedPatientOptionChanged(PatientOption? value)
+    {
+        if (_suppressPatientContextLoad) return;
+        if (value is null)
+        {
+            EpisodeRootOptions.Clear();
+            VisitType = "FIRST_VISIT";
+            FollowUpOfConsultationId = null;
+            VisitTypeHint = null;
+            OnPropertyChanged(nameof(HasPriorVisits));
+            OnPropertyChanged(nameof(ShowEpisodeRootPicker));
+            return;
+        }
+        _ = LoadVisitContextAsync(value.Id, preserveExisting: false);
+    }
+
+    [RelayCommand]
+    public void SetVisitType(string mode)
+    {
+        var next = FollowUpRules.NormalizeVisitType(mode);
+        if (next == "FOLLOW_UP" && !HasPriorVisits) return;
+        VisitType = next;
+        if (next == "FOLLOW_UP")
+        {
+            if (FollowUpOfConsultationId is null && EpisodeRootOptions.Count > 0)
+                FollowUpOfConsultationId = EpisodeRootOptions[0].ConsultationId;
+        }
+        else
+        {
+            FollowUpOfConsultationId = null;
+        }
+        VisitTypeHint = null;
+    }
+
+    private async Task LoadVisitContextAsync(Guid patientId, bool preserveExisting)
+    {
+        var version = ++_visitContextVersion;
+        var ctx = await FollowUpVisitHelper.LoadContextAsync(_patients, _settings, patientId);
+        if (version != _visitContextVersion) return;
+
+        EpisodeRootOptions.Clear();
+        foreach (var opt in ctx.RootOptions)
+            EpisodeRootOptions.Add(opt);
+
+        if (preserveExisting)
+        {
+            if (IsFollowUp && FollowUpOfConsultationId is null && EpisodeRootOptions.Count > 0)
+                FollowUpOfConsultationId = EpisodeRootOptions[0].ConsultationId;
+            else
+                SelectedEpisodeRootOption = EpisodeRootOptions.FirstOrDefault(x => x.ConsultationId == FollowUpOfConsultationId);
+            VisitTypeHint = null;
+        }
+        else
+        {
+            VisitType = ctx.SuggestedVisitType;
+            FollowUpOfConsultationId = ctx.SuggestedRootId;
+            VisitTypeHint = ctx.HintText;
+        }
+
+        OnPropertyChanged(nameof(HasPriorVisits));
+        OnPropertyChanged(nameof(ShowEpisodeRootPicker));
     }
 
     partial void OnIsReschedulingChanged(bool value)
@@ -62,14 +164,27 @@ public partial class BookAppointmentDialogViewModel : ViewModelBase
         _editingIsCheckedIn = false;
         _reschedulingId = null;
         BookingDate = defaultDate ?? DateTime.Today;
+        _suppressPatientContextLoad = true;
         SelectedPatientOption = PatientOptions.FirstOrDefault();
         PatientSearchText = SelectedPatientOption?.Display ?? "";
+        _suppressPatientContextLoad = false;
         StartTime = new TimeSpan(DateTime.Now.Hour, (DateTime.Now.Minute / 5) * 5, 0);
         DurationMinutes = 15;
         ChiefComplaint = "";
         InternalNotes = "";
         AllowOverlapOverride = false;
+        VisitType = "FIRST_VISIT";
+        FollowUpOfConsultationId = null;
+        VisitTypeHint = null;
         InlineError = null;
+        if (SelectedPatientOption is not null)
+            await LoadVisitContextAsync(SelectedPatientOption.Id, preserveExisting: false);
+        else
+        {
+            EpisodeRootOptions.Clear();
+            OnPropertyChanged(nameof(HasPriorVisits));
+            OnPropertyChanged(nameof(ShowEpisodeRootPicker));
+        }
         OnPropertyChanged(nameof(CanEditTimeSlot));
         IsOpen = true;
     }
@@ -82,14 +197,27 @@ public partial class BookAppointmentDialogViewModel : ViewModelBase
         _reschedulingId = null;
         BookingDate = defaultDate ?? DateTime.Today;
         var match = PatientOptions.FirstOrDefault(x => x.Id == patientId);
+        _suppressPatientContextLoad = true;
         SelectedPatientOption = match;
         PatientSearchText = match?.Display ?? "";
+        _suppressPatientContextLoad = false;
         StartTime = new TimeSpan(DateTime.Now.Hour, (DateTime.Now.Minute / 5) * 5, 0);
         DurationMinutes = 15;
         ChiefComplaint = "";
         InternalNotes = "";
         AllowOverlapOverride = false;
+        VisitType = "FIRST_VISIT";
+        FollowUpOfConsultationId = null;
+        VisitTypeHint = null;
         InlineError = null;
+        if (match is not null)
+            await LoadVisitContextAsync(match.Id, preserveExisting: false);
+        else
+        {
+            EpisodeRootOptions.Clear();
+            OnPropertyChanged(nameof(HasPriorVisits));
+            OnPropertyChanged(nameof(ShowEpisodeRootPicker));
+        }
         OnPropertyChanged(nameof(CanEditTimeSlot));
         IsOpen = true;
     }
@@ -102,12 +230,18 @@ public partial class BookAppointmentDialogViewModel : ViewModelBase
         _reschedulingId = row.Id;
         BookingDate = currentDate;
         var match = PatientOptions.FirstOrDefault(x => x.Id == row.PatientId);
+        _suppressPatientContextLoad = true;
         SelectedPatientOption = match;
         PatientSearchText = match?.Display ?? row.PatientName;
+        _suppressPatientContextLoad = false;
         ChiefComplaint = row.ChiefComplaint == "—" ? "" : row.ChiefComplaint;
         InternalNotes = row.InternalNotes ?? "";
         AllowOverlapOverride = false;
+        VisitType = FollowUpRules.NormalizeVisitType(row.VisitType);
+        FollowUpOfConsultationId = VisitType == "FOLLOW_UP" ? row.FollowUpOfConsultationId : null;
+        VisitTypeHint = null;
         InlineError = null;
+        await LoadVisitContextAsync(row.PatientId, preserveExisting: true);
 
         var parts = row.TimeRange.Split('–');
         if (parts.Length == 2
@@ -181,7 +315,9 @@ public partial class BookAppointmentDialogViewModel : ViewModelBase
                 effectiveDuration,
                 string.IsNullOrWhiteSpace(ChiefComplaint) ? null : ChiefComplaint.Trim(),
                 string.IsNullOrWhiteSpace(InternalNotes) ? null : InternalNotes.Trim(),
-                AllowOverlapOverride));
+                AllowOverlapOverride,
+                VisitType,
+                IsFollowUp ? FollowUpOfConsultationId : null));
             if (!rRes.IsSuccess) { InlineError = rRes.Error!.Message; return; }
             IsOpen = false;
             SetInfo(timeChanged
@@ -201,7 +337,9 @@ public partial class BookAppointmentDialogViewModel : ViewModelBase
             string.IsNullOrWhiteSpace(ChiefComplaint) ? null : ChiefComplaint.Trim(),
             string.IsNullOrWhiteSpace(InternalNotes) ? null : InternalNotes.Trim(),
             IsWalkIn: false,
-            AllowOverlapOverride));
+            AllowOverlapOverride,
+            VisitType,
+            IsFollowUp ? FollowUpOfConsultationId : null));
 
         if (!res.IsSuccess) { InlineError = res.Error!.Message; return; }
         IsOpen = false;

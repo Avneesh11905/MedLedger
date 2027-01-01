@@ -14,6 +14,7 @@ public static class DomainConstants
     public static readonly string[] ValidPaymentStatuses = ["PAID", "UNPAID", "WAIVED"];
     public static readonly string[] ValidPaymentModes = ["CASH", "UPI", "CARD", "OTHER"];
     public static readonly string[] ValidPaperSizes = ["A4", "A5"];
+    public static readonly string[] ValidVisitTypes = ["FIRST_VISIT", "FOLLOW_UP"];
 
     public static readonly string[] ValidUnits =
     [
@@ -64,6 +65,8 @@ public static class SettingsKeys
     public const string CurrencyCode = "currency_code";
     public const string DefaultAppointmentDuration = "default_appointment_duration";
     public const string DefaultConsultationFee = "default_consultation_fee";
+    public const string FollowUpConsultationFee = "followup_consultation_fee";
+    public const string FollowUpWindowDays = "followup_window_days";
     public const string TreatmentsCatalogJson = "treatments_catalog_json";
     public const string LastBackupAt = "last_backup_at";
     public const string AutoBackupFolder = "auto_backup_folder";
@@ -92,6 +95,7 @@ public static class SettingsKeys
     public const string UpdateGitHubToken = "update_github_token";
     public const string OnboardingCompleted = "onboarding_completed";
     public const string HiddenExternalMedicines = "hidden_external_medicines";
+    public const string StartupDataRepairsVersion = "startup_data_repairs_version";
 
     public static readonly HashSet<string> EncryptedKeys = new(StringComparer.Ordinal)
     {

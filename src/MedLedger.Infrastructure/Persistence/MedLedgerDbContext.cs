@@ -90,6 +90,7 @@ public sealed class MedLedgerDbContext(DbContextOptions<MedLedgerDbContext> opti
             e.ToTable("appointments", t =>
             {
                 t.HasCheckConstraint("chk_appt_status", "status IN ('SCHEDULED', 'CONFIRMED', 'CHECKED_IN', 'CANCELLED', 'NO_SHOW')");
+                t.HasCheckConstraint("chk_appt_visit_type", "visit_type IN ('FIRST_VISIT', 'FOLLOW_UP')");
                 t.HasCheckConstraint("chk_appt_time_order", "scheduled_end_utc > scheduled_start_utc");
             });
             e.HasKey(x => x.Id);
@@ -102,11 +103,15 @@ public sealed class MedLedgerDbContext(DbContextOptions<MedLedgerDbContext> opti
             e.Property(x => x.ChiefComplaint).HasColumnName("chief_complaint");
             e.Property(x => x.InternalNotes).HasColumnName("internal_notes");
             e.Property(x => x.IsWalkIn).HasColumnName("is_walk_in");
+            e.Property(x => x.VisitType).HasColumnName("visit_type").HasDefaultValue("FIRST_VISIT").IsRequired();
+            e.Property(x => x.FollowUpOfConsultationId).HasColumnName("follow_up_of_consultation_id");
             e.Property(x => x.CreatedAt).HasColumnName("created_at").IsRequired();
             e.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
             e.HasIndex(x => x.ScheduledStartUtc).HasDatabaseName("ix_appointments_date");
             e.HasIndex(x => x.PatientId).HasDatabaseName("ix_appointments_patient_id");
+            e.HasIndex(x => x.FollowUpOfConsultationId).HasDatabaseName("ix_appointments_follow_up_of");
             e.HasOne(x => x.Patient).WithMany(p => p.Appointments).HasForeignKey(x => x.PatientId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.FollowUpOfConsultation).WithMany().HasForeignKey(x => x.FollowUpOfConsultationId).OnDelete(DeleteBehavior.SetNull);
         });
 
         b.Entity<Consultation>(e =>
@@ -114,6 +119,7 @@ public sealed class MedLedgerDbContext(DbContextOptions<MedLedgerDbContext> opti
             e.ToTable("consultations", t =>
             {
                 t.HasCheckConstraint("chk_consult_status", "status IN ('DRAFT', 'FINALIZED')");
+                t.HasCheckConstraint("chk_consult_visit_type", "visit_type IN ('FIRST_VISIT', 'FOLLOW_UP')");
                 t.HasCheckConstraint("chk_consult_draft_unpaid", "status != 'DRAFT' OR (payment_status = 'UNPAID' AND paid_at IS NULL AND payment_mode IS NULL)");
                 t.HasCheckConstraint("chk_consult_finalized", "status != 'FINALIZED' OR (finalized_at IS NOT NULL AND currency_code IS NOT NULL)");
                 t.HasCheckConstraint("chk_consult_fee_nonneg", "consultation_fee IS NULL OR consultation_fee >= 0");
@@ -131,6 +137,8 @@ public sealed class MedLedgerDbContext(DbContextOptions<MedLedgerDbContext> opti
             e.HasIndex(x => x.AppointmentId).IsUnique();
             e.Property(x => x.PatientId).HasColumnName("patient_id");
             e.Property(x => x.Status).HasColumnName("status").IsRequired();
+            e.Property(x => x.VisitType).HasColumnName("visit_type").HasDefaultValue("FIRST_VISIT").IsRequired();
+            e.Property(x => x.FollowUpOfConsultationId).HasColumnName("follow_up_of_consultation_id");
             e.Property(x => x.VitalsJson).HasColumnName("vitals_json");
             e.Property(x => x.ChiefComplaint).HasColumnName("chief_complaint");
             e.Property(x => x.DiagnosisSummary).HasColumnName("diagnosis_summary");
@@ -149,8 +157,10 @@ public sealed class MedLedgerDbContext(DbContextOptions<MedLedgerDbContext> opti
             e.Property(x => x.UpdatedAt).HasColumnName("updated_at").IsRequired();
             e.HasIndex(x => new { x.PatientId, x.FinalizedAt }).HasDatabaseName("ix_consultations_patient_date");
             e.HasIndex(x => x.FinalizedAt).HasDatabaseName("ix_consultations_finalized_at");
+            e.HasIndex(x => x.FollowUpOfConsultationId).HasDatabaseName("ix_consultations_follow_up_of");
             e.HasOne(x => x.Appointment).WithOne(a => a.Consultation).HasForeignKey<Consultation>(x => x.AppointmentId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Patient).WithMany(p => p.Consultations).HasForeignKey(x => x.PatientId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.FollowUpOfConsultation).WithMany().HasForeignKey(x => x.FollowUpOfConsultationId).OnDelete(DeleteBehavior.SetNull);
         });
 
         b.Entity<ConsultationAddendum>(e =>
@@ -396,7 +406,10 @@ public sealed class MedLedgerDbContext(DbContextOptions<MedLedgerDbContext> opti
     private const string StockPurchasePaymentsMigrationId = "20261227214752_AddStockPurchasePayments";
     private const string SuppliersTableMigrationId = "20261227224044_AddSuppliersTable";
     private const string TreatmentsTablesMigrationId = "20261228004952_AddTreatmentsTables";
+    private const string ConsultationVisitTypeMigrationId = "20270102020500_AddConsultationVisitType";
+    private const string AppointmentVisitTypeMigrationId = "20270102021500_AddAppointmentVisitType";
     private const string EfProductVersion = "10.0.16";
+    private const string CurrentDataRepairsVersion = "1";
     private const int MaxPreMigrationBackups = 5;
 
     public async Task MigrateWithBackupAsync(string dbPath, string backupDir, CancellationToken ct = default)
@@ -438,6 +451,20 @@ public sealed class MedLedgerDbContext(DbContextOptions<MedLedgerDbContext> opti
                         $"INSERT OR IGNORE INTO \"__EFMigrationsHistory\" (\"MigrationId\", \"ProductVersion\") VALUES ({TreatmentsTablesMigrationId}, {EfProductVersion});",
                         ct);
                 }
+                if (await ColumnExistsAsync("consultations", "visit_type", ct)
+                    && await ColumnExistsAsync("consultations", "follow_up_of_consultation_id", ct))
+                {
+                    await Database.ExecuteSqlInterpolatedAsync(
+                        $"INSERT OR IGNORE INTO \"__EFMigrationsHistory\" (\"MigrationId\", \"ProductVersion\") VALUES ({ConsultationVisitTypeMigrationId}, {EfProductVersion});",
+                        ct);
+                }
+                if (await ColumnExistsAsync("appointments", "visit_type", ct)
+                    && await ColumnExistsAsync("appointments", "follow_up_of_consultation_id", ct))
+                {
+                    await Database.ExecuteSqlInterpolatedAsync(
+                        $"INSERT OR IGNORE INTO \"__EFMigrationsHistory\" (\"MigrationId\", \"ProductVersion\") VALUES ({AppointmentVisitTypeMigrationId}, {EfProductVersion});",
+                        ct);
+                }
             }
         }
 
@@ -451,9 +478,37 @@ public sealed class MedLedgerDbContext(DbContextOptions<MedLedgerDbContext> opti
         }
 
         await InitializeSqlitePragmasAsync(ct);
-        await RepairLocalizedUtcTimestampsAsync(ct);
-        await BackfillSuppliersFromTransactionsAsync(ct);
-        await BackfillTreatmentsFromJsonAsync(ct);
+
+        var appliedRepairsVersion = await ClinicSettings.AsNoTracking()
+            .Where(s => s.Key == SettingsKeys.StartupDataRepairsVersion)
+            .Select(s => s.ValueText)
+            .FirstOrDefaultAsync(ct);
+
+        if (pending.Count > 0 || !string.Equals(appliedRepairsVersion, CurrentDataRepairsVersion, StringComparison.Ordinal))
+        {
+            await RepairLocalizedUtcTimestampsAsync(ct);
+            await BackfillSuppliersFromTransactionsAsync(ct);
+            await BackfillTreatmentsFromJsonAsync(ct);
+
+            var marker = await ClinicSettings.FirstOrDefaultAsync(s => s.Key == SettingsKeys.StartupDataRepairsVersion, ct);
+            var now = UtcTime.NowUtc();
+            if (marker is null)
+            {
+                ClinicSettings.Add(new ClinicSetting
+                {
+                    Key = SettingsKeys.StartupDataRepairsVersion,
+                    ValueText = CurrentDataRepairsVersion,
+                    IsEncrypted = false,
+                    UpdatedAt = now
+                });
+            }
+            else
+            {
+                marker.ValueText = CurrentDataRepairsVersion;
+                marker.UpdatedAt = now;
+            }
+            await SaveChangesAsync(ct);
+        }
     }
 
     private sealed record LegacyTreatmentJson(string Name, decimal Fee);

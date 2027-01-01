@@ -15,6 +15,8 @@ public static class ClinicIconHelper
 {
     private const string DefaultIconUri = "avares://MedLedger.Desktop/Assets/medledger.ico";
     private const string IconFilePrefix = "clinic-logo-";
+    private const string IconMetaFileName = "clinic-logo.icon-meta";
+    private const int MaxStoredLogoDimension = 512;
     private static readonly int[] IcoSizes = [16, 32, 48, 256];
 
     public static readonly string[] BadgeOptions = ["TRANSPARENT", "NAVY", "WHITE"];
@@ -77,6 +79,20 @@ public static class ClinicIconHelper
         }
     }
 
+    public static WindowIcon? LoadWindowIconFromIco(string icoPath)
+    {
+        try
+        {
+            if (!File.Exists(icoPath)) return null;
+            using var stream = File.OpenRead(icoPath);
+            return new WindowIcon(stream);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     public static WindowIcon? CreateWindowIcon(string imagePath, string? badge = null)
     {
         try
@@ -92,8 +108,8 @@ public static class ClinicIconHelper
     }
 
     /// <summary>
-    /// Copies the selected logo into the clinic assets folder, removes stale clinic-logo* files,
-    /// and generates a multi-size hashed clinic-logo-{hash}.ico with the chosen badge background.
+    /// Copies (and resizes down to max 512px) the selected logo into the clinic assets folder,
+    /// removes stale clinic-logo* files, and generates a multi-size hashed clinic-logo-{hash}.ico.
     /// </summary>
     public static string SaveClinicLogo(string sourceFilePath, IAppPaths paths, string? badge = null)
     {
@@ -102,7 +118,8 @@ public static class ClinicIconHelper
 
         Directory.CreateDirectory(paths.AssetsDirectory);
 
-        var fileName = $"clinic-logo{ext}";
+        var resizedBytes = TryResizeLogoToPng(sourceFilePath, MaxStoredLogoDimension);
+        var fileName = resizedBytes is not null ? "clinic-logo.png" : $"clinic-logo{ext}";
         var destAbs = Path.Combine(paths.AssetsDirectory, fileName);
 
         foreach (var existing in Directory.GetFiles(paths.AssetsDirectory, "clinic-logo*"))
@@ -113,13 +130,45 @@ public static class ClinicIconHelper
             }
         }
 
-        if (!string.Equals(Path.GetFullPath(sourceFilePath), Path.GetFullPath(destAbs), StringComparison.OrdinalIgnoreCase))
+        if (resizedBytes is not null)
+        {
+            File.WriteAllBytes(destAbs, resizedBytes);
+        }
+        else if (!string.Equals(Path.GetFullPath(sourceFilePath), Path.GetFullPath(destAbs), StringComparison.OrdinalIgnoreCase))
+        {
             File.Copy(sourceFilePath, destAbs, overwrite: true);
+        }
 
         var icoPath = GetCustomIconPath(paths, destAbs, badge);
         TryGenerateIconFile(destAbs, icoPath, badge);
+        WriteIconMeta(paths, destAbs, badge, icoPath);
 
         return $"assets/{fileName}";
+    }
+
+    private static byte[]? TryResizeLogoToPng(string sourceFilePath, int maxDim)
+    {
+        try
+        {
+            using var decoded = SKBitmap.Decode(sourceFilePath);
+            if (decoded is null || (decoded.Width <= maxDim && decoded.Height <= maxDim))
+                return null;
+
+            var scale = Math.Min((float)maxDim / decoded.Width, (float)maxDim / decoded.Height);
+            var targetW = Math.Max(1, (int)Math.Round(decoded.Width * scale));
+            var targetH = Math.Max(1, (int)Math.Round(decoded.Height * scale));
+            var info = new SKImageInfo(targetW, targetH, SKColorType.Bgra8888, SKAlphaType.Premul);
+            using var resized = decoded.Resize(info, SKFilterQuality.High);
+            if (resized is null) return null;
+
+            using var img = SKImage.FromBitmap(resized);
+            using var data = img.Encode(SKEncodedImageFormat.Png, 92);
+            return data.ToArray();
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     public static void RemoveClinicLogo(IAppPaths paths)
@@ -133,15 +182,59 @@ public static class ClinicIconHelper
         }
     }
 
-    public static string EnsureVersionedIcon(IAppPaths paths, string imagePath, string? badge = null)
+    /// <summary>
+    /// Returns the cached .ico path using file size/timestamp/badge metadata (avoiding SHA-256 reads
+    /// and PNG pixel scans on normal launches). Regenerates only when inputs change or .ico is missing.
+    /// </summary>
+    public static (string IcoPath, bool Regenerated) EnsureVersionedIcon(IAppPaths paths, string imagePath, string? badge = null)
     {
-        var icoPath = GetCustomIconPath(paths, imagePath, badge);
+        var normalized = NormalizeBadge(badge);
+        var info = new FileInfo(imagePath);
+        if (!info.Exists)
+            return ("", false);
+
+        var metaPath = Path.Combine(paths.AssetsDirectory, IconMetaFileName);
+        var keyPrefix = $"{info.Length}|{info.LastWriteTimeUtc.Ticks}|{normalized}|";
+
+        if (File.Exists(metaPath))
+        {
+            try
+            {
+                var content = File.ReadAllText(metaPath).Trim();
+                if (content.StartsWith(keyPrefix, StringComparison.Ordinal))
+                {
+                    var icoName = content[keyPrefix.Length..];
+                    var cachedIco = Path.Combine(paths.AssetsDirectory, icoName);
+                    if (!string.IsNullOrWhiteSpace(icoName) && File.Exists(cachedIco))
+                        return (cachedIco, false);
+                }
+            }
+            catch { }
+        }
+
+        var icoPath = GetCustomIconPath(paths, imagePath, normalized);
+        var regenerated = false;
         if (!File.Exists(icoPath))
         {
             DeleteOldIconFiles(paths, icoPath);
-            TryGenerateIconFile(imagePath, icoPath, badge);
+            TryGenerateIconFile(imagePath, icoPath, normalized);
+            regenerated = true;
         }
-        return icoPath;
+
+        WriteIconMeta(paths, imagePath, normalized, icoPath);
+        return (icoPath, regenerated);
+    }
+
+    private static void WriteIconMeta(IAppPaths paths, string imagePath, string? badge, string icoPath)
+    {
+        try
+        {
+            var info = new FileInfo(imagePath);
+            if (!info.Exists || !File.Exists(icoPath)) return;
+            var metaPath = Path.Combine(paths.AssetsDirectory, IconMetaFileName);
+            File.WriteAllText(metaPath, $"{info.Length}|{info.LastWriteTimeUtc.Ticks}|{NormalizeBadge(badge)}|{Path.GetFileName(icoPath)}");
+        }
+        catch { }
     }
 
     private static void TryGenerateIconFile(string imagePath, string outputIcoPath, string? badge)
@@ -233,11 +326,11 @@ public static class ClinicIconHelper
 
     private static SKRect FindContentBounds(SKBitmap bmp)
     {
+        var step = Math.Max(1, Math.Max(bmp.Width, bmp.Height) / 256);
         var minX = bmp.Width;
         var minY = bmp.Height;
         var maxX = -1;
         var maxY = -1;
-        var step = bmp.Width > 512 ? 2 : 1;
 
         for (var y = 0; y < bmp.Height; y += step)
         {
@@ -308,6 +401,13 @@ public static class ClinicIconHelper
     [SupportedOSPlatform("windows")]
     private static bool UpdateShortcutsCore(string? customIcoPath)
     {
+#if DEBUG
+        // Never rewrite installed production shortcuts from a debug build.
+        return false;
+#else
+        var currentExe = Environment.ProcessPath;
+        if (string.IsNullOrWhiteSpace(currentExe)) return false;
+
         var shellType = Type.GetTypeFromProgID("WScript.Shell");
         if (shellType is null) return false;
 
@@ -327,8 +427,19 @@ public static class ClinicIconHelper
 
             dynamic shortcut = shell.CreateShortcut(lnkPath);
             string targetPath = shortcut.TargetPath ?? string.Empty;
-            if (!targetPath.EndsWith("MedLedger.Desktop.exe", StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(targetPath))
                 continue;
+
+            // Only update shortcuts that point to this exact running executable.
+            try
+            {
+                if (!string.Equals(Path.GetFullPath(targetPath), Path.GetFullPath(currentExe), StringComparison.OrdinalIgnoreCase))
+                    continue;
+            }
+            catch
+            {
+                continue;
+            }
 
             var desiredIcon = customIcoPath is not null
                 ? $"{customIcoPath},0"
@@ -344,6 +455,7 @@ public static class ClinicIconHelper
         }
 
         return anyChanged;
+#endif
     }
 
     private const int ShcneAssocChanged = 0x08000000;

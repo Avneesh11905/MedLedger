@@ -335,7 +335,7 @@ public class DesktopViewModelsAndConvertersTests
         var p = (await fx.Patients.CreateAsync(new PatientUpsertCommand(
             "Booker One", null, false, "MALE", null, "+919800050005",
             null, null, null, null, null, null, null, null, "NONE", false))).Value!.Patient;
-        var vm = new BookAppointmentDialogViewModel(fx.Appointments, fx.Patients);
+        var vm = new BookAppointmentDialogViewModel(fx.Appointments, fx.Patients, fx.Settings);
         var savedCount = 0;
         vm.Saved += _ => { savedCount++; return Task.CompletedTask; };
 

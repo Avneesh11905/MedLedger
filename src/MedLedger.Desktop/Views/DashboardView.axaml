@@ -82,6 +82,11 @@
                       </StackPanel>
                       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="8,0" VerticalAlignment="Center">
                         <Border CornerRadius="999" Padding="8,3"
+                                IsVisible="{Binding IsFollowUp}"
+                                conv:StatusBadge.Bg="CONFIRMED">
+                          <TextBlock Text="Follow-Up" FontSize="11.5" FontWeight="Bold" conv:StatusBadge.Fg="CONFIRMED"/>
+                        </Border>
+                        <Border CornerRadius="999" Padding="8,3"
                                 IsVisible="{Binding IsOverdue}"
                                 Background="{DynamicResource MlStatusOrangeBg}" BorderBrush="{DynamicResource MlStatusOrangeBorder}" BorderThickness="1">
                           <TextBlock Text="{Binding OverdueLabel}" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlStatusOrangeFg}"/>

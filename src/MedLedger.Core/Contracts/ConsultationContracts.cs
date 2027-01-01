@@ -30,7 +30,9 @@ public sealed record SaveConsultationCommand(
     string? PaymentMode,
     IReadOnlyList<PrescriptionItemDraft> Items,
     string? TreatmentsJson = null,
-    IReadOnlyList<ConsultationTreatmentDraft>? Treatments = null);
+    IReadOnlyList<ConsultationTreatmentDraft>? Treatments = null,
+    string? VisitType = null,
+    Guid? FollowUpOfConsultationId = null);
 
 public sealed record StockDelta(Guid MedicineId, string MedicineName, decimal Deducted, decimal NewBalance, string StockStatus);
 public sealed record FinalizeConsultationResult(Consultation Consultation, IReadOnlyList<StockDelta> StockDeltas);

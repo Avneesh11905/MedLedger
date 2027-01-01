@@ -33,6 +33,10 @@ namespace MedLedger.Infrastructure.Persistence.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("created_at");
 
+                    b.Property<Guid?>("FollowUpOfConsultationId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("follow_up_of_consultation_id");
+
                     b.Property<string>("InternalNotes")
                         .HasColumnType("TEXT")
                         .HasColumnName("internal_notes");
@@ -69,7 +73,17 @@ namespace MedLedger.Infrastructure.Persistence.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("version");
 
+                    b.Property<string>("VisitType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("FIRST_VISIT")
+                        .HasColumnName("visit_type");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("FollowUpOfConsultationId")
+                        .HasDatabaseName("ix_appointments_follow_up_of");
 
                     b.HasIndex("PatientId")
                         .HasDatabaseName("ix_appointments_patient_id");
@@ -82,6 +96,8 @@ namespace MedLedger.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("chk_appt_status", "status IN ('SCHEDULED', 'CONFIRMED', 'CHECKED_IN', 'CANCELLED', 'NO_SHOW')");
 
                             t.HasCheckConstraint("chk_appt_time_order", "scheduled_end_utc > scheduled_start_utc");
+
+                            t.HasCheckConstraint("chk_appt_visit_type", "visit_type IN ('FIRST_VISIT', 'FOLLOW_UP')");
                         });
                 });
 
@@ -259,6 +275,10 @@ namespace MedLedger.Infrastructure.Persistence.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("follow_up_date");
 
+                    b.Property<Guid?>("FollowUpOfConsultationId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("follow_up_of_consultation_id");
+
                     b.Property<long?>("MedicineChargeMinor")
                         .HasColumnType("INTEGER")
                         .HasColumnName("medicine_charge");
@@ -296,6 +316,13 @@ namespace MedLedger.Infrastructure.Persistence.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("updated_at");
 
+                    b.Property<string>("VisitType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("FIRST_VISIT")
+                        .HasColumnName("visit_type");
+
                     b.Property<string>("VitalsJson")
                         .HasColumnType("TEXT")
                         .HasColumnName("vitals_json");
@@ -307,6 +334,9 @@ namespace MedLedger.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("FinalizedAt")
                         .HasDatabaseName("ix_consultations_finalized_at");
+
+                    b.HasIndex("FollowUpOfConsultationId")
+                        .HasDatabaseName("ix_consultations_follow_up_of");
 
                     b.HasIndex("PatientId", "FinalizedAt")
                         .HasDatabaseName("ix_consultations_patient_date");
@@ -330,6 +360,8 @@ namespace MedLedger.Infrastructure.Persistence.Migrations
                             t.HasCheckConstraint("chk_consult_pay_status", "payment_status IN ('PAID', 'UNPAID', 'WAIVED')");
 
                             t.HasCheckConstraint("chk_consult_status", "status IN ('DRAFT', 'FINALIZED')");
+
+                            t.HasCheckConstraint("chk_consult_visit_type", "visit_type IN ('FIRST_VISIT', 'FOLLOW_UP')");
 
                             t.HasCheckConstraint("chk_consult_unpaid", "payment_status != 'UNPAID' OR (paid_at IS NULL AND payment_mode IS NULL)");
 
@@ -1078,11 +1110,18 @@ namespace MedLedger.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("MedLedger.Core.Entities.Appointment", b =>
                 {
+                    b.HasOne("MedLedger.Core.Entities.Consultation", "FollowUpOfConsultation")
+                        .WithMany()
+                        .HasForeignKey("FollowUpOfConsultationId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("MedLedger.Core.Entities.Patient", "Patient")
                         .WithMany("Appointments")
                         .HasForeignKey("PatientId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("FollowUpOfConsultation");
 
                     b.Navigation("Patient");
                 });
@@ -1112,7 +1151,14 @@ namespace MedLedger.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("MedLedger.Core.Entities.Consultation", "FollowUpOfConsultation")
+                        .WithMany()
+                        .HasForeignKey("FollowUpOfConsultationId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("Appointment");
+
+                    b.Navigation("FollowUpOfConsultation");
 
                     b.Navigation("Patient");
                 });

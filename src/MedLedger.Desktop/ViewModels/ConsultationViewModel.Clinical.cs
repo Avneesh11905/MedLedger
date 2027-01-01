@@ -48,6 +48,8 @@ public partial class ConsultationViewModel
     {
         var rawFee = await _settings.GetAsync(SettingsKeys.DefaultConsultationFee, "0");
         DefaultConsultationFee = decimal.TryParse(rawFee, out var f) ? f : 0m;
+        var rawFuFee = await _settings.GetAsync(SettingsKeys.FollowUpConsultationFee, "");
+        FollowUpConsultationFee = decimal.TryParse(rawFuFee, out var fuf) ? fuf : DefaultConsultationFee;
 
         CatalogTreatments.Clear();
         var noneOption = new ClinicTreatmentItem("None", 0m);

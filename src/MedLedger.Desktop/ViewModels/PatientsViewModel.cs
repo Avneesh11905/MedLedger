@@ -39,10 +39,16 @@ public sealed record PatientConsultationDetailVm(
     IReadOnlyList<PatientAddendumSummary> Addendums,
     Guid? AppointmentId = null,
     Guid? ConsultationId = null,
-    string? TreatmentsSummary = null)
+    string? TreatmentsSummary = null,
+    string VisitType = "FIRST_VISIT",
+    Guid? FollowUpOfConsultationId = null,
+    string? EpisodeRoleLabel = null)
 {
     private static bool HasValue(string? s) => !string.IsNullOrWhiteSpace(s) && s.Trim() != "—";
 
+    public bool IsFollowUp => string.Equals(VisitType, "FOLLOW_UP", StringComparison.OrdinalIgnoreCase);
+    public string VisitTypeLabel => !string.IsNullOrWhiteSpace(EpisodeRoleLabel) ? EpisodeRoleLabel : (IsFollowUp ? "Follow-Up" : "First Visit");
+    public string VisitTypeBadgeKey => IsFollowUp ? "CONFIRMED" : "IN_CLINIC";
     public string DisplayTitle => HasValue(Diagnosis) ? Diagnosis : "General Visit";
     public bool HasChiefComplaint => HasValue(ChiefComplaint);
     public bool HasVitals => HasValue(VitalsText);
@@ -312,7 +318,9 @@ public partial class PatientsViewModel : ViewModelBase
                     addList,
                     c.AppointmentId,
                     c.Id,
-                    FormatTreatmentsSummary(c, cur)));
+                    FormatTreatmentsSummary(c, cur),
+                    c.VisitType,
+                    c.FollowUpOfConsultationId));
             }
         }
 

@@ -104,7 +104,7 @@ public partial class MainWindowViewModel : ViewModelBase
         Treatments = treatments;
         Analytics = analytics;
         Settings = settingsVm;
-        BookAppointmentDialog = new BookAppointmentDialogViewModel(appointments, patients);
+        BookAppointmentDialog = new BookAppointmentDialogViewModel(appointments, patients, settings);
         SampleCsvDialog = new SampleCsvDialogViewModel(dialogs);
         WalkInDialog = new WalkInDialogViewModel(patients, appointments, settings);
         SetupWizard = new SetupWizardDialogViewModel(settings, paths, dialogs);
@@ -149,7 +149,7 @@ public partial class MainWindowViewModel : ViewModelBase
             MedicineEntryDialog.ShowAsync(title, draft, isEdit, catalog, extNames, cur);
         MedicineEntryDialog.ExternalMedicineAdded = name => _ = Consultation.RememberExternalMedicineAsync(name);
         MedicineEntryDialog.ExternalMedicineRemoved = name => _ = Consultation.HideExternalMedicineAsync(name);
-        Settings.SettingsChanged += async () => await RefreshHeaderAsync();
+        Settings.SettingsChanged += async () => await RefreshHeaderAsync(syncShortcuts: true);
         Toasts.SaveSupportBundleHandler = Settings.ExportSupportBundleAsync;
         Patients.SampleCsvPreviewHandler = SampleCsvDialog.Show;
         Inventory.SampleCsvPreviewHandler = SampleCsvDialog.Show;
@@ -174,9 +174,10 @@ public partial class MainWindowViewModel : ViewModelBase
         IsDarkTheme = savedTheme == ThemeManager.Dark;
         ThemeManager.ApplyTheme(savedTheme);
 
-        await RefreshHeaderAsync();
+        await RefreshHeaderAsync(syncShortcuts: false);
         await Dashboard.LoadAsync();
         await CheckFirstRunSetupAsync();
+        _ = Task.Run(() => AppBootstrap.RunDeferredMaintenanceAsync(Program.Services));
         _ = _updates.CheckAndDownloadAsync(silent: true);
     }
 
@@ -252,7 +253,7 @@ public partial class MainWindowViewModel : ViewModelBase
         });
     }
 
-    public async Task RefreshHeaderAsync()
+    public async Task RefreshHeaderAsync(bool syncShortcuts = false)
     {
         var name = await _settings.GetAsync(SettingsKeys.ClinicName, "MedLedger Clinic");
         ClinicName = string.IsNullOrWhiteSpace(name) ? "MedLedger Clinic" : name;
@@ -269,6 +270,7 @@ public partial class MainWindowViewModel : ViewModelBase
         ClinicLogoBitmap = null;
         WindowIcon? nextIcon = null;
         string? customIcoPath = null;
+        var icoRegenerated = false;
         var abs = _paths.ResolveExistingPath(logoRel);
         if (abs is not null)
         {
@@ -276,16 +278,25 @@ public partial class MainWindowViewModel : ViewModelBase
             {
                 using var s1 = File.OpenRead(abs);
                 ClinicLogoBitmap = new Bitmap(s1);
-                nextIcon = ClinicIconHelper.CreateWindowIcon(abs, logoBadge);
 
-                var icoPath = ClinicIconHelper.EnsureVersionedIcon(_paths, abs, logoBadge);
-                if (File.Exists(icoPath))
+                var (icoPath, regenerated) = ClinicIconHelper.EnsureVersionedIcon(_paths, abs, logoBadge);
+                icoRegenerated = regenerated;
+                if (!string.IsNullOrWhiteSpace(icoPath) && File.Exists(icoPath))
+                {
                     customIcoPath = icoPath;
+                    nextIcon = ClinicIconHelper.LoadWindowIconFromIco(icoPath);
+                }
+
+                nextIcon ??= ClinicIconHelper.CreateWindowIcon(abs, logoBadge);
             }
             catch { }
         }
         AppWindowIcon = nextIcon ?? ClinicIconHelper.LoadDefaultWindowIcon();
-        ClinicIconHelper.SyncWindowsShortcutIcons(customIcoPath);
+        if (syncShortcuts || icoRegenerated)
+        {
+            var targetIco = customIcoPath;
+            _ = Task.Run(() => ClinicIconHelper.SyncWindowsShortcutIcons(targetIco));
+        }
         OnPropertyChanged(nameof(HasClinicLogo));
 
         var dismissed = await _settings.GetAsync("backup_banner_dismissed", "false");

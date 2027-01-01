@@ -9,6 +9,11 @@ public sealed record ChoiceOption(string Value, string Label)
     public override string ToString() => Label;
 }
 
+public sealed record EpisodeRootOption(Guid ConsultationId, string Display)
+{
+    public override string ToString() => Display;
+}
+
 public partial class PrescriptionLineVm : ObservableObject
 {
     private static readonly HashSet<string> PerDoseCountableUnits = new(StringComparer.OrdinalIgnoreCase)

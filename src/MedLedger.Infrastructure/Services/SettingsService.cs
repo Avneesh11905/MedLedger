@@ -26,6 +26,7 @@ public sealed class SettingsService(
         dict.TryAdd(SettingsKeys.DoctorName, "Dr.");
         dict.TryAdd(SettingsKeys.CurrencyCode, DomainConstants.DefaultCurrency);
         dict.TryAdd(SettingsKeys.DefaultAppointmentDuration, DomainConstants.DefaultAppointmentDurationMinutes.ToString());
+        dict.TryAdd(SettingsKeys.FollowUpWindowDays, "7");
         dict.TryAdd(SettingsKeys.EmailProviderMode, "SMTP");
         dict.TryAdd(SettingsKeys.SmtpHost, "smtp.resend.com");
         dict.TryAdd(SettingsKeys.SmtpPort, "465");

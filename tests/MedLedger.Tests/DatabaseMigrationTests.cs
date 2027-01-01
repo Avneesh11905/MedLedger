@@ -30,6 +30,8 @@ public class DatabaseMigrationTests
             Assert.Contains("20261227214752_AddStockPurchasePayments", applied);
             Assert.Contains("20261227224044_AddSuppliersTable", applied);
             Assert.Contains("20261228004952_AddTreatmentsTables", applied);
+            Assert.Contains("20270102020500_AddConsultationVisitType", applied);
+            Assert.Contains("20270102021500_AddAppointmentVisitType", applied);
         }
 
         Assert.True(File.Exists(paths.DatabasePath));
@@ -149,6 +151,7 @@ public class DatabaseMigrationTests
                 CreatedAt = "2026-01-02T09:00:00Z", UpdatedAt = "2026-01-02T09:00:00Z"
             });
             await legacy.SaveChangesAsync();
+            await legacy.Database.ExecuteSqlRawAsync("DELETE FROM clinic_settings WHERE key = 'startup_data_repairs_version';");
         }
 
         await using (var upgraded = CreateContext(paths.DatabasePath))
@@ -187,6 +190,7 @@ public class DatabaseMigrationTests
                 INSERT INTO appointments (id, patient_id, scheduled_start_utc, scheduled_end_utc, status, is_walk_in, version, created_at, updated_at)
                 VALUES ({apptId}, {patientId}, '2026-12-28T12.04.16Z', '2026-12-28T12.19.16Z', 'SCHEDULED', 0, 1, '2026-12-28T12.04.16Z', '2026-12-28T12.04.16Z');
                 """);
+            await db.Database.ExecuteSqlRawAsync("DELETE FROM clinic_settings WHERE key = 'startup_data_repairs_version';");
         }
 
         await using (var reopened = CreateContext(paths.DatabasePath))
@@ -250,6 +254,7 @@ public class DatabaseMigrationTests
                     CreatedAt = "2026-01-04T00:00:00Z"
                 });
             await db.SaveChangesAsync();
+            await db.Database.ExecuteSqlRawAsync("DELETE FROM clinic_settings WHERE key = 'startup_data_repairs_version';");
         }
 
         await using (var upgraded = CreateContext(paths.DatabasePath))
@@ -264,6 +269,170 @@ public class DatabaseMigrationTests
             Assert.Equal(legacy.Id, txs[tx1Id].SupplierId);
             Assert.Equal(legacy.Id, txs[tx2Id].SupplierId);
             Assert.Equal(suppliers.Single(s => s.Name == "Second Supplier").Id, txs[tx3Id].SupplierId);
+        }
+    }
+
+    [Fact]
+    public async Task MigrateWithBackup_Upgrades_To_AddConsultationVisitType_With_Existing_Rows()
+    {
+        using var paths = new TempAppPaths();
+        var backupDir = Path.Combine(paths.RootDirectory, "backups");
+        var patientId = Guid.NewGuid();
+        var appt1Id = Guid.NewGuid();
+        var appt2Id = Guid.NewGuid();
+        var c1Id = Guid.NewGuid();
+        var c2Id = Guid.NewGuid();
+
+        // Create DB stopped at the migration right before AddConsultationVisitType
+        await using (var pre = CreateContext(paths.DatabasePath))
+        {
+            var migrator = Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>(pre.Database);
+            await migrator.MigrateAsync("20261228004952_AddTreatmentsTables");
+
+            await pre.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO patients (id, patient_code, full_name, is_dob_estimated, sex, phone_e164, preferred_channel, email_opt_in, is_active, created_at, updated_at)
+                VALUES ({patientId}, 'PAT-000001', 'Episode Test', 0, 'MALE', '+919800001111', 'NONE', 0, 1, '2026-12-20T00:00:00Z', '2026-12-20T00:00:00Z');
+                INSERT INTO appointments (id, patient_id, scheduled_start_utc, scheduled_end_utc, status, version, is_walk_in, created_at, updated_at)
+                VALUES ({appt1Id}, {patientId}, '2026-12-20T09:00:00Z', '2026-12-20T09:15:00Z', 'CHECKED_IN', 1, 1, '2026-12-20T00:00:00Z', '2026-12-20T00:00:00Z');
+                INSERT INTO consultations (id, appointment_id, patient_id, status, discount_amount, payment_status, currency_code, finalized_at, created_at, updated_at)
+                VALUES ({c1Id}, {appt1Id}, {patientId}, 'FINALIZED', 0, 'UNPAID', 'INR', '2026-12-20T09:15:00Z', '2026-12-20T09:00:00Z', '2026-12-20T09:15:00Z');
+                """);
+        }
+
+        // Upgrade via MigrateWithBackupAsync
+        await using (var upgraded = CreateContext(paths.DatabasePath))
+        {
+            await upgraded.MigrateWithBackupAsync(paths.DatabasePath, backupDir);
+            Assert.Empty(await upgraded.Database.GetPendingMigrationsAsync());
+
+            var existing = await upgraded.Consultations.AsNoTracking().SingleAsync(c => c.Id == c1Id);
+            Assert.Equal("FIRST_VISIT", existing.VisitType);
+            Assert.Null(existing.FollowUpOfConsultationId);
+
+            // Linked FOLLOW_UP row persists cleanly
+            upgraded.Appointments.Add(new Appointment
+            {
+                Id = appt2Id, PatientId = patientId,
+                ScheduledStartUtc = "2026-12-22T09:00:00Z", ScheduledEndUtc = "2026-12-22T09:15:00Z",
+                Status = "CHECKED_IN", Version = 1, IsWalkIn = true,
+                CreatedAt = "2026-12-22T09:00:00Z", UpdatedAt = "2026-12-22T09:00:00Z"
+            });
+            upgraded.Consultations.Add(new Consultation
+            {
+                Id = c2Id, AppointmentId = appt2Id, PatientId = patientId,
+                Status = "FINALIZED", VisitType = "FOLLOW_UP", FollowUpOfConsultationId = c1Id,
+                DiscountAmountMinor = 0, PaymentStatus = "UNPAID", CurrencyCode = "INR",
+                FinalizedAt = "2026-12-22T09:15:00Z",
+                CreatedAt = "2026-12-22T09:00:00Z", UpdatedAt = "2026-12-22T09:15:00Z"
+            });
+            await upgraded.SaveChangesAsync();
+        }
+
+        // Verify CHECK constraint and ON DELETE SET NULL directly in SQLite
+        await using var conn = new SqliteConnection($"Data Source={paths.DatabasePath}");
+        await conn.OpenAsync();
+        await using (var fkOn = conn.CreateCommand())
+        {
+            fkOn.CommandText = "PRAGMA foreign_keys = ON;";
+            await fkOn.ExecuteNonQueryAsync();
+        }
+
+        await using (var badCmd = conn.CreateCommand())
+        {
+            badCmd.CommandText = "UPDATE consultations SET visit_type = 'INVALID_TYPE' WHERE id = @id;";
+            badCmd.Parameters.AddWithValue("@id", c2Id.ToString().ToUpperInvariant());
+            await Assert.ThrowsAsync<SqliteException>(() => badCmd.ExecuteNonQueryAsync());
+        }
+
+        await using (var delCmd = conn.CreateCommand())
+        {
+            delCmd.CommandText = "DELETE FROM consultations WHERE id = @id;";
+            delCmd.Parameters.AddWithValue("@id", c1Id.ToString().ToUpperInvariant());
+            await delCmd.ExecuteNonQueryAsync();
+        }
+
+        await using (var checkCmd = conn.CreateCommand())
+        {
+            checkCmd.CommandText = "SELECT follow_up_of_consultation_id FROM consultations WHERE id = @id;";
+            checkCmd.Parameters.AddWithValue("@id", c2Id.ToString().ToUpperInvariant());
+            var val = await checkCmd.ExecuteScalarAsync();
+            Assert.True(val is DBNull or null);
+        }
+    }
+
+    [Fact]
+    public async Task MigrateWithBackup_Upgrades_To_AddAppointmentVisitType_With_Existing_Rows()
+    {
+        using var paths = new TempAppPaths();
+        var backupDir = Path.Combine(paths.RootDirectory, "backups");
+        var patientId = Guid.NewGuid();
+        var appt1Id = Guid.NewGuid();
+        var appt2Id = Guid.NewGuid();
+        var c1Id = Guid.NewGuid();
+
+        await using (var pre = CreateContext(paths.DatabasePath))
+        {
+            var migrator = Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>(pre.Database);
+            await migrator.MigrateAsync("20270102020500_AddConsultationVisitType");
+
+            await pre.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO patients (id, patient_code, full_name, is_dob_estimated, sex, phone_e164, preferred_channel, email_opt_in, is_active, created_at, updated_at)
+                VALUES ({patientId}, 'PAT-000001', 'Appt Visit Type Test', 0, 'MALE', '+919800001122', 'NONE', 0, 1, '2026-12-20T00:00:00Z', '2026-12-20T00:00:00Z');
+                INSERT INTO appointments (id, patient_id, scheduled_start_utc, scheduled_end_utc, status, version, is_walk_in, created_at, updated_at)
+                VALUES ({appt1Id}, {patientId}, '2026-12-20T09:00:00Z', '2026-12-20T09:15:00Z', 'CHECKED_IN', 1, 1, '2026-12-20T00:00:00Z', '2026-12-20T00:00:00Z');
+                INSERT INTO consultations (id, appointment_id, patient_id, status, visit_type, discount_amount, payment_status, currency_code, finalized_at, created_at, updated_at)
+                VALUES ({c1Id}, {appt1Id}, {patientId}, 'FINALIZED', 'FIRST_VISIT', 0, 'UNPAID', 'INR', '2026-12-20T09:15:00Z', '2026-12-20T09:00:00Z', '2026-12-20T09:15:00Z');
+                """);
+        }
+
+        await using (var upgraded = CreateContext(paths.DatabasePath))
+        {
+            await upgraded.MigrateWithBackupAsync(paths.DatabasePath, backupDir);
+            Assert.Empty(await upgraded.Database.GetPendingMigrationsAsync());
+
+            var existing = await upgraded.Appointments.AsNoTracking().SingleAsync(a => a.Id == appt1Id);
+            Assert.Equal("FIRST_VISIT", existing.VisitType);
+            Assert.Null(existing.FollowUpOfConsultationId);
+
+            upgraded.Appointments.Add(new Appointment
+            {
+                Id = appt2Id, PatientId = patientId,
+                ScheduledStartUtc = "2026-12-22T09:00:00Z", ScheduledEndUtc = "2026-12-22T09:15:00Z",
+                Status = "SCHEDULED", Version = 1, IsWalkIn = false,
+                VisitType = "FOLLOW_UP", FollowUpOfConsultationId = c1Id,
+                CreatedAt = "2026-12-22T09:00:00Z", UpdatedAt = "2026-12-22T09:00:00Z"
+            });
+            await upgraded.SaveChangesAsync();
+        }
+
+        await using var conn = new SqliteConnection($"Data Source={paths.DatabasePath}");
+        await conn.OpenAsync();
+        await using (var fkOn = conn.CreateCommand())
+        {
+            fkOn.CommandText = "PRAGMA foreign_keys = ON;";
+            await fkOn.ExecuteNonQueryAsync();
+        }
+
+        await using (var badCmd = conn.CreateCommand())
+        {
+            badCmd.CommandText = "UPDATE appointments SET visit_type = 'BAD' WHERE id = @id;";
+            badCmd.Parameters.AddWithValue("@id", appt2Id.ToString().ToUpperInvariant());
+            await Assert.ThrowsAsync<SqliteException>(() => badCmd.ExecuteNonQueryAsync());
+        }
+
+        await using (var delCmd = conn.CreateCommand())
+        {
+            delCmd.CommandText = "DELETE FROM consultations WHERE id = @id;";
+            delCmd.Parameters.AddWithValue("@id", c1Id.ToString().ToUpperInvariant());
+            await delCmd.ExecuteNonQueryAsync();
+        }
+
+        await using (var checkCmd = conn.CreateCommand())
+        {
+            checkCmd.CommandText = "SELECT follow_up_of_consultation_id FROM appointments WHERE id = @id;";
+            checkCmd.Parameters.AddWithValue("@id", appt2Id.ToString().ToUpperInvariant());
+            var val = await checkCmd.ExecuteScalarAsync();
+            Assert.True(val is DBNull or null);
         }
     }
 }
