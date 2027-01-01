@@ -15,8 +15,8 @@ public static class FriendlyErrors
             {
                 5 or 6 => "MedLedger couldn't save right now because the clinic data is busy. Close any other open copy of MedLedger and try again.",
                 13 => "Your computer appears to be out of storage space. Free up some disk space and try again.",
-                11 or 26 => "The clinic data file could not be read properly. Your automatic backups are safe — please export a Support Bundle from Settings.",
-                _ => $"Couldn't access clinic data while {context}. Please try again, or export a Support Bundle from Settings if this keeps happening."
+                11 or 26 => "The clinic data file could not be read properly. Your automatic backups are safe — click Save Support Bundle below (or go to Settings → Help → Export Support Bundle).",
+                _ => $"Couldn't access clinic data while {context}. Please try again, or click Save Support Bundle below (or go to Settings → Help → Export Support Bundle) if this keeps happening."
             };
         }
 
@@ -37,13 +37,13 @@ public static class FriendlyErrors
             return $"Couldn't connect while {context}. Check your internet connection and try again.";
 
         if (inner is FormatException)
-            return $"A saved date or number couldn't be read while {context}. Please check your recent entries, or export a Support Bundle from Settings.";
+            return $"A saved date or number couldn't be read while {context}. Please check your recent entries, or click Save Support Bundle below (or go to Settings → Help → Export Support Bundle).";
 
         var text = inner.Message ?? "";
         if (text.Contains("SMTP", StringComparison.OrdinalIgnoreCase) || text.Contains("authentication", StringComparison.OrdinalIgnoreCase))
             return "Couldn't send the email. Check your mail server, email address, and password in Settings.";
 
-        return $"Something unexpected happened while {context}. Please try again, or export a Support Bundle from Settings if this keeps happening.";
+        return $"Something unexpected happened while {context}. Please try again, or click Save Support Bundle below (or go to Settings → Help → Export Support Bundle) if this keeps happening.";
     }
 
     public static string DescribeAndLog(Exception ex, string context, string? logsDirectory = null)

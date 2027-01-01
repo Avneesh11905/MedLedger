@@ -15,12 +15,13 @@ public sealed record AppointmentRow(
     string Status,
     string ChiefComplaint,
     bool IsFinalized,
-    string? OverdueLabel = null)
+    string? OverdueLabel = null,
+    string? InternalNotes = null)
 {
     public bool IsOverdue => !string.IsNullOrEmpty(OverdueLabel);
     public bool CanConfirm => Status == "SCHEDULED";
     public bool CanCheckIn => Status is "SCHEDULED" or "CONFIRMED";
-    public bool CanReschedule => Status is "SCHEDULED" or "CONFIRMED";
+    public bool CanReschedule => Status is "SCHEDULED" or "CONFIRMED" || (Status == "CHECKED_IN" && !IsFinalized);
     public bool CanNoShow => Status is "SCHEDULED" or "CONFIRMED";
     public bool CanCancel => Status is "SCHEDULED" or "CONFIRMED" || (Status == "CHECKED_IN" && !IsFinalized);
     public bool CanDelete => !IsFinalized;
@@ -85,7 +86,8 @@ public partial class AppointmentsViewModel : ViewModelBase
                     a.Status,
                     string.IsNullOrWhiteSpace(a.ChiefComplaint) ? "—" : a.ChiefComplaint,
                     a.Consultation?.Status == "FINALIZED",
-                    AppointmentTiming.GetOverdueLabel(a.Status, a.ScheduledEndUtc, nowUtc)));
+                    AppointmentTiming.GetOverdueLabel(a.Status, a.ScheduledEndUtc, nowUtc),
+                    a.InternalNotes));
             }
 
             var rems = await _appointments.GetTodaysRemindersAsync();

@@ -64,6 +64,8 @@ public partial class SuppliersViewModel : ViewModelBase
     [ObservableProperty] private string _searchQuery = "";
     [ObservableProperty] private bool _includeInactive;
     [ObservableProperty] private bool _onlyUnpaidTxs;
+    [ObservableProperty] private string _sortMode = "Name A–Z";
+    public string[] SortOptions { get; } = ["Name A–Z", "Added Order"];
     [ObservableProperty] private SupplierRow? _selectedSupplier;
     [ObservableProperty] private bool _isEditorOpen;
     [ObservableProperty] private bool _isEditing;
@@ -86,7 +88,7 @@ public partial class SuppliersViewModel : ViewModelBase
     [ObservableProperty] private string _totalPaidText = "₹0.00";
     [ObservableProperty] private string _totalUnpaidText = "₹0.00";
     [ObservableProperty] private bool _hasAnyUnpaid;
-    public string UnpaidSummaryColor => HasAnyUnpaid ? ThemeManager.Pick("#9A3412", "#FDBA74") : ThemeManager.Pick("#64748B", "#94A3B8");
+    public string UnpaidSummaryColor => HasAnyUnpaid ? ThemeManager.Pick("#9A3412", "#FDBA74") : ThemeManager.Pick("#64748B", "#8CA1A4");
     public string CountSummary => TotalSuppliers == 1 ? "1 supplier" : $"{TotalSuppliers} suppliers";
     public bool HasSuppliers => Suppliers.Count > 0;
 
@@ -136,6 +138,7 @@ public partial class SuppliersViewModel : ViewModelBase
     partial void OnIsEditingChanged(bool value) => OnPropertyChanged(nameof(EditorTitle));
     partial void OnHasAnyUnpaidChanged(bool value) => OnPropertyChanged(nameof(UnpaidSummaryColor));
     partial void OnTotalSuppliersChanged(int value) => OnPropertyChanged(nameof(CountSummary));
+    partial void OnSortModeChanged(string value) => _ = LoadAsync();
     public string ArchiveActionLabel => SelectedSupplier?.IsActive == false ? "Restore" : "Archive";
     partial void OnSelectedSupplierChanged(SupplierRow? value)
     {
@@ -158,11 +161,15 @@ public partial class SuppliersViewModel : ViewModelBase
             if (version != _loadVersion)
                 return;
 
+            var orderedSuppliers = SortMode == "Added Order"
+                ? list.OrderBy(s => s.Supplier.CreatedAt).ThenBy(s => s.Supplier.Name, StringComparer.OrdinalIgnoreCase).ToList()
+                : list.OrderBy(s => s.Supplier.Name, StringComparer.OrdinalIgnoreCase).ToList();
+
             Suppliers.Clear();
             var sumOrders = 0;
             decimal sumPaid = 0m;
             decimal sumUnpaid = 0m;
-            foreach (var s in list)
+            foreach (var s in orderedSuppliers)
             {
                 sumOrders += s.RestockCount;
                 sumPaid += s.TotalPaid;
@@ -201,7 +208,7 @@ public partial class SuppliersViewModel : ViewModelBase
         var items = await _suppliers.GetTransactionsAsync(supplierId, OnlyUnpaidTxs);
         foreach (var tx in items)
         {
-            var local = TimeZoneInfo.ConvertTime(UtcTime.ParseUtc(tx.CreatedAt), TimeZoneInfo.Local).ToString("yyyy-MM-dd HH:mm");
+            var local = TimeZoneInfo.ConvertTime(UtcTime.ParseUtc(tx.CreatedAt), TimeZoneInfo.Local).ToString("dd MMM yyyy, hh:mm tt");
             var unit = tx.Medicine?.BaseUnit ?? "UNIT";
             var medName = tx.Medicine is null ? "Medicine" : (string.IsNullOrWhiteSpace(tx.Medicine.BrandName) ? tx.Medicine.GenericName : $"{tx.Medicine.GenericName} ({tx.Medicine.BrandName})");
             var cost = tx.TotalCostMinor.HasValue ? ScaledMath.FormatMoney(tx.TotalCostMinor.Value, "INR") : "—";

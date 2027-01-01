@@ -99,6 +99,56 @@ public sealed class AppointmentService(
         return Result<Appointment>.Success(appt);
     }
 
+    public async Task<Result<Appointment>> UpdateAsync(Guid id, UpdateAppointmentCommand cmd, CancellationToken ct = default)
+    {
+        if (cmd.DurationMinutes <= 0)
+            return Result<Appointment>.Failure("VALIDATION", "Duration must be greater than zero.");
+
+        await using var tx = await db.BeginImmediateAsync(ct);
+        var appt = await db.Appointments
+            .Include(a => a.Patient)
+            .Include(a => a.Consultation)
+            .FirstOrDefaultAsync(a => a.Id == id, ct);
+
+        if (appt is null) return Result<Appointment>.Failure("NOT_FOUND", "Appointment not found.");
+        if (appt.Consultation?.Status == "FINALIZED")
+            return Result<Appointment>.Failure("INVALID_TRANSITION", "Cannot edit an appointment with a finalized consultation.");
+        if (appt.Status is not ("SCHEDULED" or "CONFIRMED" or "CHECKED_IN"))
+            return Result<Appointment>.Failure("INVALID_TRANSITION", $"Cannot edit appointment in status {appt.Status}.");
+
+        var startIso = UtcTime.FormatUtc(cmd.ScheduledStartUtc);
+        var endIso = UtcTime.FormatUtc(cmd.ScheduledStartUtc.AddMinutes(cmd.DurationMinutes));
+        var timeChanged = !string.Equals(appt.ScheduledStartUtc, startIso, StringComparison.Ordinal)
+                       || !string.Equals(appt.ScheduledEndUtc, endIso, StringComparison.Ordinal);
+
+        if (timeChanged)
+        {
+            if (appt.Status is not ("SCHEDULED" or "CONFIRMED"))
+                return Result<Appointment>.Failure("INVALID_TRANSITION", "Cannot change the time slot after check-in.");
+            if (!cmd.AllowOverlapOverride && await HasOverlapAsync(id, startIso, endIso, ct))
+                return Result<Appointment>.Failure("APPOINTMENT_OVERLAP", "Another active appointment overlaps the new slot.");
+
+            appt.ScheduledStartUtc = startIso;
+            appt.ScheduledEndUtc = endIso;
+        }
+
+        appt.ChiefComplaint = string.IsNullOrWhiteSpace(cmd.ChiefComplaint) ? null : cmd.ChiefComplaint.Trim();
+        appt.InternalNotes = string.IsNullOrWhiteSpace(cmd.InternalNotes) ? null : cmd.InternalNotes.Trim();
+        appt.Version += 1;
+        appt.UpdatedAt = UtcTime.NowUtc();
+
+        if (timeChanged)
+        {
+            await SupersedeOldRowsAsync(appt.Id, ct);
+            if (appt.Patient?.PreferredChannel == "WHATSAPP")
+                await EnqueuePatientWhatsAppAsync(appt, appt.Patient, "APPT_RESCHEDULED", ct);
+        }
+
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+        return Result<Appointment>.Success(appt);
+    }
+
     public async Task<Result<Appointment>> UpdateStatusAsync(Guid id, string status, CancellationToken ct = default)
     {
         if (!DomainConstants.ValidAppointmentStatuses.Contains(status))

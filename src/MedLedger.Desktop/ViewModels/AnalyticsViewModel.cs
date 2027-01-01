@@ -167,10 +167,10 @@ public partial class AnalyticsViewModel : ViewModelBase
             [
                 new("Revenue", earn.TotalRevenue, "#16A34A"),
                 new("Consult", earn.ConsultationFees, "#0284C7"),
-                new("Meds", earn.MedicineCharges, ThemeManager.Pick("#0F766E", "#2DD4BF")),
+                new("Meds", earn.MedicineCharges, ThemeManager.Pick("#0F766E", "#5EEAD4")),
                 new("Stock Paid", earn.StockSpendPaid, "#DC2626"),
                 new("Payable", earn.StockPayableUnpaid, "#EA580C"),
-                new("Net Flow", earn.NetCashFlow, earn.NetCashFlow >= 0m ? ThemeManager.Pick("#0F766E", "#2DD4BF") : ThemeManager.Pick("#991B1B", "#FCA5A5"))
+                new("Net Flow", earn.NetCashFlow, earn.NetCashFlow >= 0m ? ThemeManager.Pick("#0F766E", "#5EEAD4") : ThemeManager.Pick("#991B1B", "#FCA5A5"))
             ];
         }
         catch (Exception ex)

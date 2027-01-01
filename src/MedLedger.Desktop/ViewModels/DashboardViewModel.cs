@@ -15,7 +15,7 @@ public sealed record DashboardQueueRow(Guid AppointmentId, string TimeLabel, str
     public bool CanOpenConsult => Status is not ("CANCELLED" or "NO_SHOW");
     public string ActionLabel => "Consult";
 }
-public sealed record DashboardStockRow(string Name, string BalanceText, string Status, string DisplayStatus);
+public sealed record DashboardStockRow(string Name, string BalanceText, string Status, string DisplayStatus, Guid MedicineId = default);
 
 public partial class DashboardViewModel : ViewModelBase
 {
@@ -38,7 +38,11 @@ public partial class DashboardViewModel : ViewModelBase
     public ObservableCollection<DashboardStockRow> StockAttention { get; } = [];
 
     public event Func<Guid, Task>? OpenConsultationRequested;
+    public event Func<Guid, Task>? OpenMedicineRequested;
     public event Func<Task>? WalkInRequested;
+    public event Action<int>? PendingRemindersChanged;
+
+    partial void OnPendingRemindersCountChanged(int value) => PendingRemindersChanged?.Invoke(value);
 
     public DashboardViewModel(IAppointmentService appointments, IInventoryService inventory, IPatientService patients)
     {
@@ -99,7 +103,8 @@ public partial class DashboardViewModel : ViewModelBase
                         string.IsNullOrWhiteSpace(m.BrandName) ? m.GenericName : $"{m.GenericName} ({m.BrandName})",
                         ScaledMath.FormatQuantity(m.CurrentQuantityMilli, m.BaseUnit),
                         st,
-                        StockStatus.ToDisplayLabel(st)));
+                        StockStatus.ToDisplayLabel(st),
+                        m.Id));
                 }
             }
         }
@@ -144,5 +149,12 @@ public partial class DashboardViewModel : ViewModelBase
     {
         if (WalkInRequested != null)
             await WalkInRequested();
+    }
+
+    [RelayCommand]
+    public async Task OpenMedicineAsync(DashboardStockRow row)
+    {
+        if (row.MedicineId != Guid.Empty && OpenMedicineRequested != null)
+            await OpenMedicineRequested(row.MedicineId);
     }
 }

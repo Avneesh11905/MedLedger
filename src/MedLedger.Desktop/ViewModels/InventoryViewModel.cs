@@ -26,6 +26,15 @@ public sealed record LedgerRow(
     string? SupplierLine)
 {
     public bool IsRestock => TxType == "RESTOCK_IN";
+    public string DisplayTxType => TxType switch
+    {
+        "RESTOCK_IN" => "Restocked",
+        "DISPENSED_OUT" => "Given to Patient",
+        "RETURN_REVERSAL" => "Returned to Stock",
+        "MANUAL_ADJUSTMENT_IN" => "Adjusted (+)",
+        "MANUAL_ADJUSTMENT_OUT" => "Adjusted (−)",
+        _ => TxType.Replace('_', ' ')
+    };
     public bool HasPaymentStatus => !string.IsNullOrWhiteSpace(PaymentStatus);
     public bool CanMarkPaid => PaymentStatus == "UNPAID";
     public bool HasSupplierLine => !string.IsNullOrWhiteSpace(SupplierLine);
@@ -43,6 +52,8 @@ public partial class InventoryViewModel : ViewModelBase
     [ObservableProperty] private string _searchQuery = "";
     [ObservableProperty] private string _statusFilter = "ALL";
     [ObservableProperty] private bool _includeInactive;
+    [ObservableProperty] private string _sortMode = "Added Order";
+    public string[] SortOptions { get; } = ["Added Order", "Name A–Z"];
     [ObservableProperty] private MedicineRow? _selectedMedicine;
 
     // Editor state
@@ -75,8 +86,8 @@ public partial class InventoryViewModel : ViewModelBase
     [ObservableProperty] private int _inStockCount;
     [ObservableProperty] private int _lowOrCriticalCount;
     [ObservableProperty] private int _outOfStockCount;
-    public string LowSummaryColor => LowOrCriticalCount > 0 ? ThemeManager.Pick("#9A3412", "#FDBA74") : ThemeManager.Pick("#64748B", "#94A3B8");
-    public string OutSummaryColor => OutOfStockCount > 0 ? ThemeManager.Pick("#991B1B", "#FCA5A5") : ThemeManager.Pick("#64748B", "#94A3B8");
+    public string LowSummaryColor => LowOrCriticalCount > 0 ? ThemeManager.Pick("#9A3412", "#FDBA74") : ThemeManager.Pick("#64748B", "#8CA1A4");
+    public string OutSummaryColor => OutOfStockCount > 0 ? ThemeManager.Pick("#991B1B", "#FCA5A5") : ThemeManager.Pick("#64748B", "#8CA1A4");
     public string CountSummary => TotalMedicines == 1 ? "1 medicine" : $"{TotalMedicines} medicines";
     public bool HasMedicines => Medicines.Count > 0;
     partial void OnLowOrCriticalCountChanged(int value) => OnPropertyChanged(nameof(LowSummaryColor));
@@ -160,6 +171,7 @@ public partial class InventoryViewModel : ViewModelBase
 
     partial void OnStatusFilterChanged(string value) => _ = LoadAsync();
     partial void OnIncludeInactiveChanged(bool value) => _ = LoadAsync();
+    partial void OnSortModeChanged(string value) => _ = LoadAsync();
     partial void OnPackUnitChanged(string value) => NotifyPriceHints();
     partial void OnPackSizeChanged(decimal value) => NotifyPriceHints();
     partial void OnPricesPerPackChanged(bool value) => NotifyPriceHints();
@@ -270,11 +282,15 @@ public partial class InventoryViewModel : ViewModelBase
             if (version != _loadVersion)
                 return;
 
+            var orderedMeds = SortMode == "Name A–Z"
+                ? meds.OrderBy(m => m.GenericName, StringComparer.OrdinalIgnoreCase).ToList()
+                : meds.OrderBy(m => m.CreatedAt).ThenBy(m => m.GenericName, StringComparer.OrdinalIgnoreCase).ToList();
+
             Medicines.Clear();
             var inStock = 0;
             var lowCrit = 0;
             var outStock = 0;
-            foreach (var m in meds)
+            foreach (var m in orderedMeds)
             {
                 var st = StockStatus.Compute(m.CurrentQuantityMilli, m.LowThresholdMilli, m.CriticalThresholdMilli);
                 if (st == StockStatus.InStock) inStock++;
@@ -316,7 +332,7 @@ public partial class InventoryViewModel : ViewModelBase
         var page = await _inventory.GetLedgerAsync(medicineId, 1, 50, OnlyUnpaidRestocks);
         foreach (var tx in page.Items)
         {
-            var local = TimeZoneInfo.ConvertTime(UtcTime.ParseUtc(tx.CreatedAt), TimeZoneInfo.Local).ToString("yyyy-MM-dd HH:mm");
+            var local = TimeZoneInfo.ConvertTime(UtcTime.ParseUtc(tx.CreatedAt), TimeZoneInfo.Local).ToString("dd MMM yyyy, hh:mm tt");
             var sign = tx.QuantityDeltaMilli >= 0 ? "+" : "";
             var costText = tx.TotalCostMinor.HasValue
                 ? ScaledMath.FormatMoney(tx.TotalCostMinor.Value, "INR") + (tx.PaymentStatus == "PAID" && !string.IsNullOrWhiteSpace(tx.PaymentMode) ? $" ({tx.PaymentMode})" : "")

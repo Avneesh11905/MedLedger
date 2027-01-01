@@ -43,17 +43,20 @@
           <StackPanel Grid.Column="0">
             <TextBlock Classes="label" Text="Date *"/>
             <CalendarDatePicker SelectedDate="{Binding BookingDate}" Height="34"
+                                IsEnabled="{Binding CanEditTimeSlot}"
                                 HorizontalAlignment="Stretch" Watermark="Pick date..."/>
           </StackPanel>
           <StackPanel Grid.Column="1">
             <TextBlock Classes="label" Text="Start Time *"/>
             <TimePicker SelectedTime="{Binding StartTime}" Height="34"
+                        IsEnabled="{Binding CanEditTimeSlot}"
                         HorizontalAlignment="Stretch"
                         MinuteIncrement="5" ClockIdentifier="12HourClock"/>
           </StackPanel>
           <StackPanel Grid.Column="2">
             <TextBlock Classes="label" Text="Duration (min)"/>
             <NumericUpDown Height="34" VerticalContentAlignment="Center"
+                           IsEnabled="{Binding CanEditTimeSlot}"
                            Value="{Binding DurationMinutes, Converter={x:Static conv:SafeIntConverter.Instance}, ConverterParameter=15}"
                            Minimum="5" Maximum="180" Increment="5"/>
           </StackPanel>
@@ -63,11 +66,17 @@
           <TextBlock Classes="label" Text="Reason for Visit"/>
           <TextBox Height="34" VerticalContentAlignment="Center"
                    Text="{Binding ChiefComplaint}"
-                   IsEnabled="{Binding IsBookingNew}"
                    Watermark="e.g., Fever, Follow-up, Routine checkup"/>
         </StackPanel>
 
-        <CheckBox Content="Allow overlap override" IsChecked="{Binding AllowOverlapOverride}"/>
+        <StackPanel>
+          <TextBlock Classes="label" Text="Internal Notes (optional)"/>
+          <TextBox AcceptsReturn="True" TextWrapping="Wrap" MinHeight="62"
+                   Text="{Binding InternalNotes}"
+                   Watermark="Front-desk or prep notes (not shown to patient)"/>
+        </StackPanel>
+
+        <CheckBox Content="Allow overlap override" IsChecked="{Binding AllowOverlapOverride}" IsVisible="{Binding CanEditTimeSlot}"/>
 
         <Border IsVisible="{Binding InlineError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                 Background="{DynamicResource MlAllergyBg}" BorderBrush="{DynamicResource MlStatusRedBorder}" BorderThickness="1" CornerRadius="6" Padding="10,7">

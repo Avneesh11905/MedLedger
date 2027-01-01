@@ -130,7 +130,7 @@
                   Command="{Binding ToggleThemeCommand}"
                   Padding="10,7"
                   Cursor="Hand"
-                  ToolTip.Tip="Switch between Clinical Light and Clinical Dark themes">
+                  ToolTip.Tip="Switch between Clinical Light and Night Ward themes">
             <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
               <!-- Moon icon shown when in Light mode -->
               <Path Data="M 10.5,7.8 A 4.8,4.8 0 0 1 5.2,2.5 A 5.2,5.2 0 1 0 10.5,7.8 Z"
@@ -157,22 +157,100 @@
 
         <StackPanel Spacing="2">
           <Button Classes="nav" Classes.active="{Binding IsDashboardActive}"
-                  Command="{Binding NavigateCommand}" CommandParameter="Dashboard" Content="Dashboard"/>
-          <Button Classes="nav" Classes.active="{Binding IsAppointmentsActive}"
-                  Command="{Binding NavigateCommand}" CommandParameter="Appointments" Content="Appointments"/>
+                  Command="{Binding NavigateCommand}" CommandParameter="Dashboard">
+            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+              <Canvas Width="16" Height="16" VerticalAlignment="Center">
+                <Rectangle Canvas.Left="1.5" Canvas.Top="1.5" Width="5.5" Height="5.5" RadiusX="1.2" RadiusY="1.2" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.35"/>
+                <Rectangle Canvas.Left="9" Canvas.Top="1.5" Width="5.5" Height="5.5" RadiusX="1.2" RadiusY="1.2" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.35"/>
+                <Rectangle Canvas.Left="1.5" Canvas.Top="9" Width="5.5" Height="5.5" RadiusX="1.2" RadiusY="1.2" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.35"/>
+                <Rectangle Canvas.Left="9" Canvas.Top="9" Width="5.5" Height="5.5" RadiusX="1.2" RadiusY="1.2" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.35"/>
+              </Canvas>
+              <TextBlock Text="Dashboard" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+
+          <Button Classes="nav" Classes.active="{Binding IsAppointmentsActive}" HorizontalContentAlignment="Stretch"
+                  Command="{Binding NavigateCommand}" CommandParameter="Appointments">
+            <DockPanel LastChildFill="True">
+              <Border DockPanel.Dock="Right" IsVisible="{Binding HasPendingReminders}"
+                      Background="{DynamicResource MlStatusOrangeBg}" BorderBrush="{DynamicResource MlStatusOrangeBorder}" BorderThickness="1"
+                      CornerRadius="999" Padding="7,1" VerticalAlignment="Center"
+                      ToolTip.Tip="Pending WhatsApp reminders for today">
+                <TextBlock Text="{Binding PendingRemindersCount}" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlStatusOrangeFg}"/>
+              </Border>
+              <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <Canvas Width="16" Height="16" VerticalAlignment="Center">
+                  <Rectangle Canvas.Left="1.8" Canvas.Top="3" Width="12.4" Height="11.2" RadiusX="1.8" RadiusY="1.8" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.35"/>
+                  <Path Data="M 1.8,6.5 H 14.2 M 5,1.5 V 4 M 11,1.5 V 4" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.35" StrokeLineCap="Round"/>
+                </Canvas>
+                <TextBlock Text="Appointments" VerticalAlignment="Center"/>
+              </StackPanel>
+            </DockPanel>
+          </Button>
+
           <Button Classes="nav" Classes.active="{Binding IsPatientsActive}"
-                  Command="{Binding NavigateCommand}" CommandParameter="Patients" Content="Patients"/>
+                  Command="{Binding NavigateCommand}" CommandParameter="Patients">
+            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+              <Canvas Width="16" Height="16" VerticalAlignment="Center">
+                <Ellipse Canvas.Left="5" Canvas.Top="2" Width="6" Height="6" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.35"/>
+                <Path Data="M 2.5,14 C 2.5,10.8 5,9.5 8,9.5 C 11,9.5 13.5,10.8 13.5,14" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.35" StrokeLineCap="Round"/>
+              </Canvas>
+              <TextBlock Text="Patients" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+
           <Button Classes="nav" Classes.active="{Binding IsInventoryActive}"
-                  Command="{Binding NavigateCommand}" CommandParameter="Inventory" Content="Medicine Stock"/>
+                  Command="{Binding NavigateCommand}" CommandParameter="Inventory">
+            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+              <Canvas Width="16" Height="16" VerticalAlignment="Center">
+                <Path Data="M 2.2,5.3 L 8,2.2 L 13.8,5.3 V 10.7 L 8,13.8 L 2.2,10.7 Z M 2.2,5.3 L 8,8.4 L 13.8,5.3 M 8,8.4 V 13.8" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.3" StrokeLineCap="Round" StrokeJoin="Round"/>
+              </Canvas>
+              <TextBlock Text="Medicine Stock" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+
           <Button Classes="nav" Classes.active="{Binding IsSuppliersActive}"
-                  Command="{Binding NavigateCommand}" CommandParameter="Suppliers" Content="Suppliers"/>
+                  Command="{Binding NavigateCommand}" CommandParameter="Suppliers">
+            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+              <Canvas Width="16" Height="16" VerticalAlignment="Center">
+                <Path Data="M 1.8,6.5 L 3.3,2.5 H 12.7 L 14.2,6.5 M 2.6,6.5 V 13.5 H 13.4 V 6.5 M 6,13.5 V 9.8 H 10 V 13.5" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.3" StrokeLineCap="Round" StrokeJoin="Round"/>
+              </Canvas>
+              <TextBlock Text="Suppliers" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+
           <Button Classes="nav" Classes.active="{Binding IsTreatmentsActive}"
-                  Command="{Binding NavigateCommand}" CommandParameter="Treatments" Content="Treatments"/>
+                  Command="{Binding NavigateCommand}" CommandParameter="Treatments">
+            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+              <Canvas Width="16" Height="16" VerticalAlignment="Center">
+                <Path Data="M 8,2.5 V 13.5 M 2.5,8 H 13.5" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.5" StrokeLineCap="Round"/>
+                <Rectangle Canvas.Left="2" Canvas.Top="2" Width="12" Height="12" RadiusX="2.5" RadiusY="2.5" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.25"/>
+              </Canvas>
+              <TextBlock Text="Treatments" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+
           <Button Classes="nav" Classes.active="{Binding IsAnalyticsActive}"
-                  Command="{Binding NavigateCommand}" CommandParameter="Analytics" Content="Reports"/>
+                  Command="{Binding NavigateCommand}" CommandParameter="Analytics">
+            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+              <Canvas Width="16" Height="16" VerticalAlignment="Center">
+                <Path Data="M 2,13.5 H 14 M 4,13.5 V 9.5 M 8,13.5 V 4 M 12,13.5 V 7" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.5" StrokeLineCap="Round"/>
+              </Canvas>
+              <TextBlock Text="Reports" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+
           <Separator Background="{DynamicResource MlDividerSubtle}" Margin="0,8"/>
+
           <Button Classes="nav" Classes.active="{Binding IsSettingsActive}"
-                  Command="{Binding NavigateCommand}" CommandParameter="Settings" Content="Settings"/>
+                  Command="{Binding NavigateCommand}" CommandParameter="Settings">
+            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+              <Path Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Center"
+                    Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.6" StrokeJoin="Round" StrokeLineCap="Round"
+                    Data="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+              <TextBlock Text="Settings" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
         </StackPanel>
       </DockPanel>
     </Border>
@@ -238,7 +316,7 @@
           <StackPanel Orientation="Horizontal" Spacing="8" Margin="18,0" VerticalAlignment="Center">
             <TextBlock Text="MedLedger" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MlMuted}"/>
             <TextBlock Text="/" FontSize="12" Foreground="{DynamicResource MlBorderStrong}"/>
-            <TextBlock Text="{Binding ActiveSection}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}"/>
+            <TextBlock Text="{Binding ActiveSectionLabel}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}"/>
           </StackPanel>
         </DockPanel>
       </Border>

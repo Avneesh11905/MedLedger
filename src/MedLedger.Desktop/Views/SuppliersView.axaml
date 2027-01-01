@@ -65,7 +65,8 @@
         </Button.Flyout>
       </Button>
       <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-        <TextBox Width="300" Watermark="Search name, phone, or GSTIN..." Text="{Binding SearchQuery}"/>
+        <TextBox Width="280" Watermark="Search name, phone, or GSTIN..." Text="{Binding SearchQuery}"/>
+        <ComboBox Width="128" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SortMode}" ToolTip.Tip="Sort order"/>
         <CheckBox Content="Show archived" IsChecked="{Binding IncludeInactive}" VerticalAlignment="Center"/>
       </StackPanel>
     </DockPanel>

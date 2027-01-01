@@ -21,11 +21,18 @@ public partial class MainWindow : Window
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
-        var zoomMod = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
-        if (!e.KeyModifiers.HasFlag(zoomMod) || e.KeyModifiers.HasFlag(KeyModifiers.Alt))
+        if (DataContext is not MainWindowViewModel vm)
             return;
 
-        if (DataContext is not MainWindowViewModel vm)
+        if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None)
+        {
+            if (HandleEscape(vm))
+                e.Handled = true;
+            return;
+        }
+
+        var mod = OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control;
+        if (!e.KeyModifiers.HasFlag(mod) || e.KeyModifiers.HasFlag(KeyModifiers.Alt))
             return;
 
         switch (e.Key)
@@ -45,6 +52,106 @@ public partial class MainWindow : Window
                 e.Handled = true;
                 _ = vm.ResetZoomAsync();
                 break;
+            case Key.F:
+                if (FocusSearchBox())
+                    e.Handled = true;
+                break;
+            case Key.S:
+                if (HandleSave(vm))
+                    e.Handled = true;
+                break;
+        }
+    }
+
+    private bool FocusSearchBox()
+    {
+        var searchBox = this.GetVisualDescendants()
+            .OfType<TextBox>()
+            .FirstOrDefault(tb => tb.IsVisible && tb.IsEffectivelyEnabled
+                                  && tb.Watermark?.Contains("Search", StringComparison.OrdinalIgnoreCase) == true);
+
+        if (searchBox is null)
+            return false;
+
+        searchBox.Focus();
+        searchBox.SelectAll();
+        return true;
+    }
+
+    private static bool HandleSave(MainWindowViewModel vm)
+    {
+        // Modal dialogs take priority over page editors.
+        if (vm.BookAppointmentDialog.IsOpen) { vm.BookAppointmentDialog.SaveCommand.Execute(null); return true; }
+        if (vm.MedicineEntryDialog.IsOpen) { vm.MedicineEntryDialog.SaveCommand.Execute(null); return true; }
+
+        switch (vm.ActiveSection)
+        {
+            case "Settings":
+                vm.Settings.SaveSettingsCommand.Execute(null);
+                return true;
+            case "Patients" when vm.Patients.IsEditorOpen:
+                vm.Patients.SavePatientCommand.Execute(null);
+                return true;
+            case "Inventory" when vm.Inventory.IsEditorOpen:
+                vm.Inventory.SaveMedicineCommand.Execute(null);
+                return true;
+            case "Inventory" when vm.Inventory.IsRestockOpen:
+                vm.Inventory.ConfirmRestockCommand.Execute(null);
+                return true;
+            case "Inventory" when vm.Inventory.IsAdjustOpen:
+                vm.Inventory.ConfirmAdjustCommand.Execute(null);
+                return true;
+            case "Inventory" when vm.Inventory.IsEditRestockOpen:
+                vm.Inventory.SaveEditRestockCommand.Execute(null);
+                return true;
+            case "Suppliers" when vm.Suppliers.IsEditorOpen:
+                vm.Suppliers.SaveSupplierCommand.Execute(null);
+                return true;
+            case "Treatments" when vm.Treatments.IsEditing:
+                vm.Treatments.SaveEditCommand.Execute(null);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static bool HandleEscape(MainWindowViewModel vm)
+    {
+        // Close topmost open modal dialog first (matches ZIndex order in MainWindow.axaml).
+        if (vm.ConfirmDialog.IsOpen) { vm.ConfirmDialog.CancelCommand.Execute(null); return true; }
+        if (vm.PdfPreview.IsOpen) { vm.PdfPreview.Close(); return true; }
+        if (vm.SetupWizard.IsOpen) return false;
+        if (vm.SampleCsvDialog.IsOpen) { vm.SampleCsvDialog.Close(); return true; }
+        if (vm.MedicineEntryDialog.IsOpen) { vm.MedicineEntryDialog.CancelCommand.Execute(null); return true; }
+        if (vm.BookAppointmentDialog.IsOpen) { vm.BookAppointmentDialog.CancelCommand.Execute(null); return true; }
+        if (vm.WalkInDialog.IsOpen) { vm.WalkInDialog.CancelCommand.Execute(null); return true; }
+
+        // Otherwise close any open inline editor panel on the active page.
+        switch (vm.ActiveSection)
+        {
+            case "Patients" when vm.Patients.IsEditorOpen:
+                vm.Patients.CancelEditorCommand.Execute(null);
+                return true;
+            case "Inventory" when vm.Inventory.IsEditorOpen:
+                vm.Inventory.CancelEditorCommand.Execute(null);
+                return true;
+            case "Inventory" when vm.Inventory.IsRestockOpen:
+                vm.Inventory.CloseRestockCommand.Execute(null);
+                return true;
+            case "Inventory" when vm.Inventory.IsAdjustOpen:
+                vm.Inventory.CloseAdjustCommand.Execute(null);
+                return true;
+            case "Inventory" when vm.Inventory.IsEditRestockOpen:
+                vm.Inventory.CancelEditRestockCommand.Execute(null);
+                return true;
+            case "Suppliers" when vm.Suppliers.IsEditorOpen:
+                vm.Suppliers.CancelEditorCommand.Execute(null);
+                return true;
+            case "Treatments" when vm.Treatments.IsEditing:
+                vm.Treatments.CancelEditCommand.Execute(null);
+                return true;
+            default:
+                return false;
         }
     }
 

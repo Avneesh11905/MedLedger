@@ -795,7 +795,7 @@
         </ScrollViewer>
       </TabItem>
 
-      <TabItem Header="Follow-up Notes" IsVisible="{Binding IsFinalized}">
+      <TabItem Header="{Binding FollowUpNotesTabHeader}" IsVisible="{Binding IsFinalized}">
         <ScrollViewer VerticalScrollBarVisibility="Auto" AllowAutoHide="False">
           <StackPanel Spacing="14" Margin="0,12,14,28">
             <Border Classes="card">

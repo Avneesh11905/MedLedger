@@ -71,13 +71,13 @@ public static class ThemeManager
         {
             return key switch
             {
-                "IN_STOCK" or "IN STOCK" or "PAID" or "SENT" or "SENT_MANUAL" or "CHECKED_IN" or "MOCK_SENT" => ("#052E16", "#4ADE80"),
-                "LOW_STOCK" or "LOW STOCK" or "SCHEDULED" or "LINK_READY" or "PENDING" or "DRAFT" => ("#3B2B08", "#FDE047"),
-                "CRITICAL" or "UNPAID" or "FAILED" => ("#431407", "#FDBA74"),
-                "OUT_OF_STOCK" or "OUT OF STOCK" or "CANCELLED" or "DEAD_LETTER" => ("#3B1219", "#FCA5A5"),
-                "CONFIRMED" or "FINALIZED" or "MOST" => ("#082F49", "#7DD3FC"),
-                "MODERATE" => ("#2E1065", "#C4B5FD"),
-                _ => ("#1E293B", "#CBD5E1")
+                "IN_STOCK" or "IN STOCK" or "PAID" or "SENT" or "SENT_MANUAL" or "CHECKED_IN" or "MOCK_SENT" => ("#0D2E25", "#6EE7B7"),
+                "LOW_STOCK" or "LOW STOCK" or "SCHEDULED" or "LINK_READY" or "PENDING" or "DRAFT" => ("#3B2B08", "#FCD34D"),
+                "CRITICAL" or "UNPAID" or "FAILED" => ("#3D1E0B", "#FDBA74"),
+                "OUT_OF_STOCK" or "OUT OF STOCK" or "CANCELLED" or "DEAD_LETTER" => ("#3A181B", "#FCA5A5"),
+                "CONFIRMED" or "FINALIZED" or "MOST" => ("#0F2A38", "#7DD3FC"),
+                "MODERATE" => ("#2A1D42", "#C4B5FD"),
+                _ => ("#1D2B2F", "#B4C6C8")
             };
         }
 

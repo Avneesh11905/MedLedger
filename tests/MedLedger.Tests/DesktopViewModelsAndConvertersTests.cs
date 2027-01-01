@@ -37,17 +37,17 @@ public class DesktopViewModelsAndConvertersTests
     }
 
     [Theory]
-    [InlineData("IN_STOCK", "#052E16", "#4ADE80")]
-    [InlineData("PAID", "#052E16", "#4ADE80")]
-    [InlineData("LOW_STOCK", "#3B2B08", "#FDE047")]
-    [InlineData("SCHEDULED", "#3B2B08", "#FDE047")]
-    [InlineData("CRITICAL", "#431407", "#FDBA74")]
-    [InlineData("UNPAID", "#431407", "#FDBA74")]
-    [InlineData("OUT_OF_STOCK", "#3B1219", "#FCA5A5")]
-    [InlineData("DEAD_LETTER", "#3B1219", "#FCA5A5")]
-    [InlineData("CONFIRMED", "#082F49", "#7DD3FC")]
-    [InlineData("MODERATE", "#2E1065", "#C4B5FD")]
-    [InlineData("UNKNOWN", "#1E293B", "#CBD5E1")]
+    [InlineData("IN_STOCK", "#0D2E25", "#6EE7B7")]
+    [InlineData("PAID", "#0D2E25", "#6EE7B7")]
+    [InlineData("LOW_STOCK", "#3B2B08", "#FCD34D")]
+    [InlineData("SCHEDULED", "#3B2B08", "#FCD34D")]
+    [InlineData("CRITICAL", "#3D1E0B", "#FDBA74")]
+    [InlineData("UNPAID", "#3D1E0B", "#FDBA74")]
+    [InlineData("OUT_OF_STOCK", "#3A181B", "#FCA5A5")]
+    [InlineData("DEAD_LETTER", "#3A181B", "#FCA5A5")]
+    [InlineData("CONFIRMED", "#0F2A38", "#7DD3FC")]
+    [InlineData("MODERATE", "#2A1D42", "#C4B5FD")]
+    [InlineData("UNKNOWN", "#1D2B2F", "#B4C6C8")]
     public void ThemeManager_Dark_StatusColors_Match_Spec(string status, string expectedBg, string expectedFg)
     {
         var (bg, fg) = ThemeManager.ResolveStatusColors(status, isDark: true);

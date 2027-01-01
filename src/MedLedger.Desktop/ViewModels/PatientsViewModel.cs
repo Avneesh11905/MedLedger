@@ -83,6 +83,8 @@ public partial class PatientsViewModel : ViewModelBase
     [ObservableProperty] private string _searchQuery = "";
     [ObservableProperty] private bool _includeInactive;
     [ObservableProperty] private bool _onlyUnpaid;
+    [ObservableProperty] private string _sortMode = "Name A–Z";
+    public string[] SortOptions { get; } = ["Name A–Z", "Added Order"];
     [ObservableProperty] private PatientRow? _selectedPatient;
 
     public event Func<Guid, int, Task>? OpenConsultationRequested;
@@ -141,12 +143,13 @@ public partial class PatientsViewModel : ViewModelBase
     [ObservableProperty] private int _unpaidCount;
     [ObservableProperty] private int _archivedCount;
     public bool HasAnyUnpaid => UnpaidCount > 0;
-    public string UnpaidSummaryColor => HasAnyUnpaid ? ThemeManager.Pick("#9A3412", "#FDBA74") : ThemeManager.Pick("#64748B", "#94A3B8");
+    public string UnpaidSummaryColor => HasAnyUnpaid ? ThemeManager.Pick("#9A3412", "#FDBA74") : ThemeManager.Pick("#64748B", "#8CA1A4");
     public string CountSummary => TotalPatients == 1 ? "1 patient" : $"{TotalPatients} patients";
     public bool HasPatients => Patients.Count > 0;
     public bool IsEmptyStateVisible => !IsEditorOpen && !HasSelectedPatient;
     public string ArchiveActionLabel => SelectedPatient?.IsActive == false ? "Restore" : "Archive";
     partial void OnHasSelectedPatientChanged(bool value) => OnPropertyChanged(nameof(IsEmptyStateVisible));
+    partial void OnSortModeChanged(string value) => _ = LoadAsync();
     partial void OnIsEditorOpenChanged(bool value) => OnPropertyChanged(nameof(IsEmptyStateVisible));
     partial void OnUnpaidCountChanged(int value)
     {
@@ -213,11 +216,15 @@ public partial class PatientsViewModel : ViewModelBase
             if (version != _loadVersion)
                 return;
 
+            var orderedPatients = SortMode == "Added Order"
+                ? page.Items.OrderBy(p => p.CreatedAt).ThenBy(p => p.FullName, StringComparer.OrdinalIgnoreCase).ToList()
+                : page.Items.OrderBy(p => p.FullName, StringComparer.OrdinalIgnoreCase).ToList();
+
             Patients.Clear();
             var active = 0;
             var unpaid = 0;
             var archived = 0;
-            foreach (var p in page.Items)
+            foreach (var p in orderedPatients)
             {
                 var hasUnpaid = unpaidIds.Contains(p.Id);
                 if (OnlyUnpaid && !hasUnpaid) continue;

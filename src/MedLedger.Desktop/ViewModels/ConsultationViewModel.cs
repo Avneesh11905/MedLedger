@@ -134,8 +134,8 @@ public partial class ConsultationViewModel : ViewModelBase
     public bool IsMedicineChargeEditable => HasClinicMedicines && !WaiveMedicineCharge;
     public string ConsultationFeeText => $"{ScaledMath.CurrencySymbol(CurrencyCode)}{EffectiveConsultationFee:N2}";
     public string ConsultationFeeBillLabel => WaiveConsultationFee ? "Consultation Fee (waived)" : "Consultation Fee";
-    public string ConsultationFeeLabelColor => WaiveConsultationFee ? ThemeManager.Pick("#94A3B8", "#64748B") : ThemeManager.Pick("#475569", "#94A3B8");
-    public string ConsultationFeeAmountColor => WaiveConsultationFee ? ThemeManager.Pick("#94A3B8", "#64748B") : ThemeManager.Pick("#0F172A", "#E2E8F0");
+    public string ConsultationFeeLabelColor => WaiveConsultationFee ? ThemeManager.Pick("#94A3B8", "#667B7E") : ThemeManager.Pick("#475569", "#8CA1A4");
+    public string ConsultationFeeAmountColor => WaiveConsultationFee ? ThemeManager.Pick("#94A3B8", "#667B7E") : ThemeManager.Pick("#0F172A", "#DCE7E8");
     public string ConsultationFeeHintText => WaiveConsultationFee
         ? (_previousConsultationFee > 0m ? $"Waived ({ScaledMath.CurrencySymbol(CurrencyCode)}{_previousConsultationFee:N2})" : "Waived")
         : "";
@@ -210,7 +210,7 @@ public partial class ConsultationViewModel : ViewModelBase
     public string SubtotalText => $"{ScaledMath.CurrencySymbol(CurrencyCode)}{GrossSubtotal:N2}";
     public string DiscountLabel => DiscountPercent > 0 ? $"Discount ({DiscountPercent}%)" : "Discount";
     public string DiscountAmountText => DiscountAmount > 0m ? $"-{ScaledMath.CurrencySymbol(CurrencyCode)}{DiscountAmount:N2}" : $"{ScaledMath.CurrencySymbol(CurrencyCode)}0.00";
-    public string DiscountAmountColor => DiscountAmount > 0m ? ThemeManager.Pick("#B45309", "#FCD34D") : ThemeManager.Pick("#64748B", "#94A3B8");
+    public string DiscountAmountColor => DiscountAmount > 0m ? ThemeManager.Pick("#B45309", "#FCD34D") : ThemeManager.Pick("#64748B", "#8CA1A4");
     public string DiscountHintText => DiscountPercent > 0
         ? $"Saves {ScaledMath.CurrencySymbol(CurrencyCode)}{DiscountAmount:N2} off subtotal."
         : "Whole % (0–100%).";
@@ -257,6 +257,8 @@ public partial class ConsultationViewModel : ViewModelBase
 
     public event Func<Task>? BackRequested;
     public event Func<PdfPreviewRequest, Task>? PreviewRequested;
+    public string FollowUpNotesTabHeader => Addendums.Count > 0 ? $"Follow-up Notes ({Addendums.Count})" : "Follow-up Notes";
+
     public event Func<string, PrescriptionLineVm, bool, IReadOnlyList<MedicinePickerOption>, IReadOnlyList<string>, string, Task<PrescriptionLineVm?>>? MedicineEntryRequested;
 
     public ConsultationViewModel(IConsultationService consultations, IInventoryService inventory, IReportPdfService reports, IPatientService patients, IFileDialogService dialogs, ISettingsService settings, ITreatmentService treatments)
@@ -272,6 +274,7 @@ public partial class ConsultationViewModel : ViewModelBase
         PropertyChanged += OnDraftPropertyChanged;
         Items.CollectionChanged += OnDraftCollectionChanged;
         SelectedTreatments.CollectionChanged += OnDraftCollectionChanged;
+        Addendums.CollectionChanged += (_, _) => OnPropertyChanged(nameof(FollowUpNotesTabHeader));
     }
 
     private void OnDraftPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

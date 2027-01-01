@@ -63,7 +63,8 @@
         </Button.Flyout>
       </Button>
       <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-        <TextBox Width="300" Watermark="Search name, code, or phone..." Text="{Binding SearchQuery}"/>
+        <TextBox Width="280" Watermark="Search name, code, or phone..." Text="{Binding SearchQuery}"/>
+        <ComboBox Width="128" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SortMode}" ToolTip.Tip="Sort order"/>
         <CheckBox Content="Show archived" IsChecked="{Binding IncludeInactive}" VerticalAlignment="Center"/>
         <CheckBox Content="Has unpaid" IsChecked="{Binding OnlyUnpaid}" VerticalAlignment="Center"/>
       </StackPanel>

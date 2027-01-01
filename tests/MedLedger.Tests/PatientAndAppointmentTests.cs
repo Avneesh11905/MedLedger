@@ -110,6 +110,42 @@ public class PatientAndAppointmentTests
     }
 
     [Fact]
+    public async Task UpdateAsync_Edits_Details_Without_Rescheduling_And_Blocks_TimeChange_After_CheckIn()
+    {
+        using var fx = new TestFixture();
+        var p = (await fx.Patients.CreateAsync(new PatientUpsertCommand(
+            "Meera Patel", null, false, "FEMALE", null, "+919844444444",
+            null, null, null, null, null, null, null, null, "WHATSAPP", false))).Value!.Patient;
+
+        var start = new DateTimeOffset(2026, 6, 15, 6, 0, 0, TimeSpan.Zero);
+        var appt = (await fx.Appointments.BookAsync(new BookAppointmentCommand(p.Id, start, 15, "Fever", null, false, false))).Value!;
+        var exactStart = MedLedger.SharedKernel.UtcTime.ParseUtc(appt.ScheduledStartUtc);
+
+        // Editing details only (same slot) must NOT emit APPT_RESCHEDULED
+        var detailsOnly = await fx.Appointments.UpdateAsync(appt.Id, new UpdateAppointmentCommand(exactStart, 15, "High fever & cough", "Bring lab report"));
+        Assert.True(detailsOnly.IsSuccess);
+        Assert.Equal("High fever & cough", detailsOnly.Value!.ChiefComplaint);
+        Assert.Equal("Bring lab report", detailsOnly.Value.InternalNotes);
+        Assert.DoesNotContain(await fx.Db.NotificationOutbox.ToListAsync(), o => o.TemplateCode == "APPT_RESCHEDULED");
+
+        // Changing time slot enqueues APPT_RESCHEDULED
+        var moved = await fx.Appointments.UpdateAsync(appt.Id, new UpdateAppointmentCommand(exactStart.AddHours(1), 30, "Follow-up", "Updated note"));
+        Assert.True(moved.IsSuccess);
+        Assert.Equal("Follow-up", moved.Value!.ChiefComplaint);
+        Assert.Contains(await fx.Db.NotificationOutbox.ToListAsync(), o => o.TemplateCode == "APPT_RESCHEDULED");
+
+        // After check-in, details stay editable while time slot change is blocked
+        Assert.True((await fx.Appointments.UpdateStatusAsync(appt.Id, "CHECKED_IN")).IsSuccess);
+        var afterCheckInDetails = await fx.Appointments.UpdateAsync(appt.Id, new UpdateAppointmentCommand(exactStart.AddHours(1), 30, "Updated after check-in", "Ready"));
+        Assert.True(afterCheckInDetails.IsSuccess);
+        Assert.Equal("Updated after check-in", afterCheckInDetails.Value!.ChiefComplaint);
+
+        var blockedMove = await fx.Appointments.UpdateAsync(appt.Id, new UpdateAppointmentCommand(exactStart.AddHours(2), 30, "Moved", null));
+        Assert.False(blockedMove.IsSuccess);
+        Assert.Equal("INVALID_TRANSITION", blockedMove.Error!.Code);
+    }
+
+    [Fact]
     public async Task Appointment_Status_Transitions_And_Todays_Reminders_Work()
     {
         using var fx = new TestFixture();

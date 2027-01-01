@@ -12,7 +12,7 @@ public sealed record ClinicTreatmentItem(string Name, decimal Fee, Guid? Id = nu
     public override string ToString() => Name == "None" ? "None" : $"{Name} ({Fee:N2})";
 }
 
-public sealed record TreatmentRowVm(Guid Id, string Name, decimal Fee, string CurrencySymbol)
+public sealed record TreatmentRowVm(Guid Id, string Name, decimal Fee, string CurrencySymbol, string CreatedAt = "")
 {
     public string FeeText => $"{CurrencySymbol}{Fee:N2}";
 }
@@ -26,6 +26,8 @@ public partial class TreatmentsViewModel : ViewModelBase
     private string _currencySymbol = "₹";
 
     [ObservableProperty] private string _searchQuery = "";
+    [ObservableProperty] private string _sortMode = "Name A–Z";
+    public string[] SortOptions { get; } = ["Name A–Z", "Added Order"];
     [ObservableProperty] private string _newTreatmentName = "";
     [ObservableProperty] private decimal _newTreatmentFee;
 
@@ -53,6 +55,7 @@ public partial class TreatmentsViewModel : ViewModelBase
     }
 
     partial void OnSearchQueryChanged(string value) => ApplyFilter();
+    partial void OnSortModeChanged(string value) => ApplyFilter();
 
     [RelayCommand]
     public async Task LoadAsync()
@@ -66,7 +69,7 @@ public partial class TreatmentsViewModel : ViewModelBase
             _allItems.Clear();
             var rows = await _treatments.SearchAsync(null);
             foreach (var t in rows)
-                _allItems.Add(new TreatmentRowVm(t.Id, t.Name, ScaledMath.FromMinorUnits(t.FeeMinor), _currencySymbol));
+                _allItems.Add(new TreatmentRowVm(t.Id, t.Name, ScaledMath.FromMinorUnits(t.FeeMinor), _currencySymbol, t.CreatedAt));
 
             ApplyFilter();
         }
@@ -139,8 +142,12 @@ public partial class TreatmentsViewModel : ViewModelBase
     private void ApplyFilter()
     {
         var q = SearchQuery.Trim();
+        var ordered = SortMode == "Added Order"
+            ? _allItems.OrderBy(t => t.CreatedAt).ThenBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
+            : _allItems.OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase);
+
         FilteredTreatments.Clear();
-        foreach (var row in _allItems)
+        foreach (var row in ordered)
         {
             if (!string.IsNullOrEmpty(q) && !row.Name.Contains(q, StringComparison.OrdinalIgnoreCase))
                 continue;

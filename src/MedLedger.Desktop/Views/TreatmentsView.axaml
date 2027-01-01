@@ -55,8 +55,9 @@
         </Button.Flyout>
       </Button>
       <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-        <TextBox Width="300" Height="34" VerticalContentAlignment="Center"
+        <TextBox Width="280" Height="34" VerticalContentAlignment="Center"
                  Watermark="Search treatments..." Text="{Binding SearchQuery}"/>
+        <ComboBox Width="128" Height="34" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SortMode}" ToolTip.Tip="Sort order"/>
       </StackPanel>
     </DockPanel>
 

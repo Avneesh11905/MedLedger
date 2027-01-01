@@ -47,10 +47,13 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty] private bool _isUpdateReadyToRestart;
     [ObservableProperty] private double _zoomScale = 1.0;
     [ObservableProperty] private bool _isDarkTheme;
+    [ObservableProperty] private int _pendingRemindersCount;
 
+    public bool HasPendingReminders => PendingRemindersCount > 0;
     public string ThemeToggleLabel => IsDarkTheme ? "Light Mode" : "Dark Mode";
 
     partial void OnIsDarkThemeChanged(bool value) => OnPropertyChanged(nameof(ThemeToggleLabel));
+    partial void OnPendingRemindersCountChanged(int value) => OnPropertyChanged(nameof(HasPendingReminders));
 
     private const double MinZoom = 0.8;
     private const double MaxZoom = 1.5;
@@ -59,6 +62,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool HasClinicLogo => ClinicLogoBitmap != null;
 
+    public string ActiveSectionLabel => ActiveSection == "Analytics" ? "Reports" : ActiveSection;
     public bool IsDashboardActive => ActiveSection == "Dashboard";
     public bool IsAppointmentsActive => ActiveSection is "Appointments" or "Consultation";
     public bool IsPatientsActive => ActiveSection == "Patients";
@@ -107,7 +111,14 @@ public partial class MainWindowViewModel : ViewModelBase
         _currentView = dashboard;
 
         Dashboard.OpenConsultationRequested += async apptId => await OpenConsultationAsync(apptId);
+        Dashboard.OpenMedicineRequested += async medId => await OpenMedicineInInventoryAsync(medId);
+        Dashboard.PendingRemindersChanged += count => PendingRemindersCount = count;
         Dashboard.WalkInRequested += async () => await WalkInDialog.OpenAsync();
+        Appointments.Reminders.CollectionChanged += (_, _) =>
+        {
+            if (ActiveSection == "Appointments")
+                PendingRemindersCount = Appointments.Reminders.Count;
+        };
         Appointments.OpenConsultationRequested += async apptId => await OpenConsultationAsync(apptId);
         Appointments.WalkInRequested += async () => await WalkInDialog.OpenAsync();
         Appointments.BookModalRequested += async defaultDate => await BookAppointmentDialog.OpenForNewAsync(defaultDate);
@@ -303,6 +314,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     partial void OnActiveSectionChanged(string value)
     {
+        OnPropertyChanged(nameof(ActiveSectionLabel));
         OnPropertyChanged(nameof(IsDashboardActive));
         OnPropertyChanged(nameof(IsAppointmentsActive));
         OnPropertyChanged(nameof(IsPatientsActive));
@@ -384,5 +396,16 @@ public partial class MainWindowViewModel : ViewModelBase
         ActiveSection = "Consultation";
         CurrentView = Consultation;
         await Consultation.OpenAppointmentAsync(appointmentId, initialTabIndex);
+    }
+
+    public async Task OpenMedicineInInventoryAsync(Guid medicineId)
+    {
+        await NavigateAsync("Inventory");
+        var match = Inventory.Medicines.FirstOrDefault(m => m.Id == medicineId);
+        if (match is not null)
+        {
+            Inventory.SelectedMedicine = match;
+            await Inventory.OpenRestockAsync();
+        }
     }
 }

@@ -10,6 +10,9 @@ public partial class BookAppointmentDialogViewModel : ViewModelBase
     private readonly IAppointmentService _appointments;
     private readonly IPatientService _patients;
     private Guid? _reschedulingId;
+    private bool _editingIsCheckedIn;
+    private DateTimeOffset _originalStartUtc;
+    private int _originalDurationMinutes;
 
     [ObservableProperty] private bool _isOpen;
     [ObservableProperty] private bool _isRescheduling;
@@ -19,17 +22,21 @@ public partial class BookAppointmentDialogViewModel : ViewModelBase
     [ObservableProperty] private TimeSpan? _startTime = new TimeSpan(DateTime.Now.Hour, (DateTime.Now.Minute / 5) * 5, 0);
     [ObservableProperty] private int _durationMinutes = 15;
     [ObservableProperty] private string _chiefComplaint = "";
+    [ObservableProperty] private string _internalNotes = "";
     [ObservableProperty] private bool _allowOverlapOverride;
     [ObservableProperty] private string? _inlineError;
 
     public ObservableCollection<PatientOption> PatientOptions { get; } = [];
 
     public bool IsBookingNew => !IsRescheduling;
-    public string DialogTitle => IsRescheduling ? "Reschedule Appointment" : "Book Appointment";
+    public bool CanEditTimeSlot => IsBookingNew || !_editingIsCheckedIn;
+    public string DialogTitle => IsRescheduling ? "Edit Appointment" : "Book Appointment";
     public string DialogSubtitle => IsRescheduling
-        ? "Pick a new date, time, or duration for this appointment."
+        ? (_editingIsCheckedIn
+            ? "Update the reason for visit or internal notes. Time slot is locked after check-in."
+            : "Update the date, time, duration, reason for visit, or internal notes.")
         : "Choose a patient, date, and time slot to schedule an appointment.";
-    public string SaveButtonLabel => IsRescheduling ? "Save Reschedule" : "Save Booking";
+    public string SaveButtonLabel => IsRescheduling ? "Save Changes" : "Save Booking";
 
     public event Func<DateTime, Task>? Saved;
 
@@ -42,6 +49,7 @@ public partial class BookAppointmentDialogViewModel : ViewModelBase
     partial void OnIsReschedulingChanged(bool value)
     {
         OnPropertyChanged(nameof(IsBookingNew));
+        OnPropertyChanged(nameof(CanEditTimeSlot));
         OnPropertyChanged(nameof(DialogTitle));
         OnPropertyChanged(nameof(DialogSubtitle));
         OnPropertyChanged(nameof(SaveButtonLabel));
@@ -51,6 +59,7 @@ public partial class BookAppointmentDialogViewModel : ViewModelBase
     {
         await LoadPatientsAsync();
         IsRescheduling = false;
+        _editingIsCheckedIn = false;
         _reschedulingId = null;
         BookingDate = defaultDate ?? DateTime.Today;
         SelectedPatientOption = PatientOptions.FirstOrDefault();
@@ -58,8 +67,10 @@ public partial class BookAppointmentDialogViewModel : ViewModelBase
         StartTime = new TimeSpan(DateTime.Now.Hour, (DateTime.Now.Minute / 5) * 5, 0);
         DurationMinutes = 15;
         ChiefComplaint = "";
+        InternalNotes = "";
         AllowOverlapOverride = false;
         InlineError = null;
+        OnPropertyChanged(nameof(CanEditTimeSlot));
         IsOpen = true;
     }
 
@@ -67,6 +78,7 @@ public partial class BookAppointmentDialogViewModel : ViewModelBase
     {
         await LoadPatientsAsync();
         IsRescheduling = false;
+        _editingIsCheckedIn = false;
         _reschedulingId = null;
         BookingDate = defaultDate ?? DateTime.Today;
         var match = PatientOptions.FirstOrDefault(x => x.Id == patientId);
@@ -75,14 +87,17 @@ public partial class BookAppointmentDialogViewModel : ViewModelBase
         StartTime = new TimeSpan(DateTime.Now.Hour, (DateTime.Now.Minute / 5) * 5, 0);
         DurationMinutes = 15;
         ChiefComplaint = "";
+        InternalNotes = "";
         AllowOverlapOverride = false;
         InlineError = null;
+        OnPropertyChanged(nameof(CanEditTimeSlot));
         IsOpen = true;
     }
 
     public async Task OpenForRescheduleAsync(AppointmentRow row, DateTime currentDate)
     {
         await LoadPatientsAsync();
+        _editingIsCheckedIn = row.Status == "CHECKED_IN";
         IsRescheduling = true;
         _reschedulingId = row.Id;
         BookingDate = currentDate;
@@ -90,6 +105,7 @@ public partial class BookAppointmentDialogViewModel : ViewModelBase
         SelectedPatientOption = match;
         PatientSearchText = match?.Display ?? row.PatientName;
         ChiefComplaint = row.ChiefComplaint == "—" ? "" : row.ChiefComplaint;
+        InternalNotes = row.InternalNotes ?? "";
         AllowOverlapOverride = false;
         InlineError = null;
 
@@ -108,6 +124,14 @@ public partial class BookAppointmentDialogViewModel : ViewModelBase
             DurationMinutes = 15;
         }
 
+        var localStart = DateTime.SpecifyKind(
+            DateOnly.FromDateTime(currentDate).ToDateTime(TimeOnly.FromTimeSpan(StartTime.Value)),
+            DateTimeKind.Unspecified);
+        _originalStartUtc = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(localStart, TimeZoneInfo.Local), TimeSpan.Zero);
+        _originalDurationMinutes = DurationMinutes;
+
+        OnPropertyChanged(nameof(CanEditTimeSlot));
+        OnPropertyChanged(nameof(DialogSubtitle));
         IsOpen = true;
     }
 
@@ -147,10 +171,22 @@ public partial class BookAppointmentDialogViewModel : ViewModelBase
 
         if (IsRescheduling && _reschedulingId.HasValue)
         {
-            var rRes = await _appointments.RescheduleAsync(_reschedulingId.Value, utcStart, utcStart.AddMinutes(duration), AllowOverlapOverride);
+            var effectiveStart = _editingIsCheckedIn ? _originalStartUtc : utcStart;
+            var effectiveDuration = _editingIsCheckedIn ? _originalDurationMinutes : duration;
+            var timeChanged = !_editingIsCheckedIn
+                && (utcStart != _originalStartUtc || duration != _originalDurationMinutes);
+
+            var rRes = await _appointments.UpdateAsync(_reschedulingId.Value, new UpdateAppointmentCommand(
+                effectiveStart,
+                effectiveDuration,
+                string.IsNullOrWhiteSpace(ChiefComplaint) ? null : ChiefComplaint.Trim(),
+                string.IsNullOrWhiteSpace(InternalNotes) ? null : InternalNotes.Trim(),
+                AllowOverlapOverride));
             if (!rRes.IsSuccess) { InlineError = rRes.Error!.Message; return; }
             IsOpen = false;
-            SetInfo($"Appointment rescheduled to {localDate:dd MMM yyyy} at {time:hh\\:mm tt}.");
+            SetInfo(timeChanged
+                ? $"Appointment updated to {localDate:dd MMM yyyy} at {time:hh\\:mm tt}."
+                : "Appointment details updated.");
             if (Saved != null) await Saved(BookingDate.Value);
             return;
         }
@@ -163,7 +199,7 @@ public partial class BookAppointmentDialogViewModel : ViewModelBase
             utcStart,
             duration,
             string.IsNullOrWhiteSpace(ChiefComplaint) ? null : ChiefComplaint.Trim(),
-            null,
+            string.IsNullOrWhiteSpace(InternalNotes) ? null : InternalNotes.Trim(),
             IsWalkIn: false,
             AllowOverlapOverride));
 

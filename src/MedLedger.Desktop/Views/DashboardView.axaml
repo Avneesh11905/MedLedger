@@ -4,13 +4,27 @@
              xmlns:conv="using:MedLedger.Desktop.Converters"
              x:Class="MedLedger.Desktop.Views.DashboardView"
              x:DataType="vm:DashboardViewModel">
+  <UserControl.Styles>
+    <Style Selector="Button.stock-alert-row">
+      <Setter Property="Background" Value="{DynamicResource MlBackground}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorder}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="12,10"/>
+      <Setter Property="Margin" Value="0,0,0,6"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.stock-alert-row:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource MlPrimarySoftBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorderFocus}"/>
+    </Style>
+  </UserControl.Styles>
   <ScrollViewer>
     <StackPanel Spacing="14">
       <DockPanel LastChildFill="True">
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <Button Classes="secondary" Content="Refresh" Command="{Binding LoadCommand}"/>
-          <Button Classes="primary" Content="+ Walk-In" Command="{Binding StartWalkInCommand}"/>
-        </StackPanel>
+        <Button DockPanel.Dock="Right" Classes="primary" Content="+ Walk-In" VerticalAlignment="Center" Command="{Binding StartWalkInCommand}"/>
         <StackPanel VerticalAlignment="Center" Spacing="2">
           <TextBlock Classes="h1" Text="Dashboard"/>
           <TextBlock Classes="muted" Text="{Binding TodayLabel}"/>
@@ -122,23 +136,28 @@
           <StackPanel Spacing="12">
             <StackPanel>
               <TextBlock Classes="h2" Text="Low Stock Alerts"/>
-              <TextBlock Classes="muted" Text="Items at or below reorder levels"/>
+              <TextBlock Classes="muted" Text="Items at or below reorder levels — click Restock to add stock"/>
             </StackPanel>
 
             <ItemsControl ItemsSource="{Binding StockAttention}" IsVisible="{Binding StockAttention.Count}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:DashboardStockRow">
-                  <Border BorderBrush="{DynamicResource MlBorder}" BorderThickness="0,0,0,1" Padding="0,9">
-                    <Grid ColumnDefinitions="*,Auto,Auto">
-                      <TextBlock Grid.Column="0" Text="{Binding Name}" FontWeight="Medium" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                      <TextBlock Grid.Column="1" Text="{Binding BalanceText}" FontSize="12" Foreground="{DynamicResource MlForegroundSecondary}" Margin="8,0" VerticalAlignment="Center"/>
+                  <Button Classes="stock-alert-row"
+                          ToolTip.Tip="Open in Medicine Stock to restock"
+                          Command="{Binding $parent[UserControl].((vm:DashboardViewModel)DataContext).OpenMedicineCommand}"
+                          CommandParameter="{Binding}">
+                    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10">
+                      <TextBlock Grid.Column="0" Text="{Binding Name}" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Text="{Binding BalanceText}" FontSize="12.5" Foreground="{DynamicResource MlForegroundSecondary}" VerticalAlignment="Center"/>
                       <Border Grid.Column="2" CornerRadius="999" Padding="8,2" VerticalAlignment="Center"
                               conv:StatusBadge.Bg="{Binding Status}">
                         <TextBlock Text="{Binding DisplayStatus, Converter={x:Static conv:DisplayLabelConverter.Instance}}" FontSize="11.5" FontWeight="Bold"
                                    conv:StatusBadge.Fg="{Binding Status}"/>
                       </Border>
+                      <TextBlock Grid.Column="3" Text="Restock →" FontSize="12" FontWeight="SemiBold"
+                                 Foreground="{DynamicResource MlLink}" VerticalAlignment="Center"/>
                     </Grid>
-                  </Border>
+                  </Button>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>

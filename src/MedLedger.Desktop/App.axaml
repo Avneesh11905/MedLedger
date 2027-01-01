@@ -158,155 +158,155 @@
           <SolidColorBrush x:Key="TimePickerFlyoutPresenterButtonForegroundPointerOver" Color="#0F766E"/>
         </ResourceDictionary>
 
-        <!-- CLINICAL DARK -->
+        <!-- NIGHT WARD (DARK) -->
         <ResourceDictionary x:Key="Dark">
           <!-- Surfaces, Borders & Typography -->
-          <SolidColorBrush x:Key="MlBackground" Color="#0B1220"/>
-          <SolidColorBrush x:Key="MlCard" Color="#111B2E"/>
-          <SolidColorBrush x:Key="MlSurfaceAlt" Color="#162238"/>
-          <SolidColorBrush x:Key="MlSidebar" Color="#070C17"/>
-          <SolidColorBrush x:Key="MlBorder" Color="#1E2D45"/>
-          <SolidColorBrush x:Key="MlBorderStrong" Color="#2D405E"/>
-          <SolidColorBrush x:Key="MlBorderFocus" Color="#2DD4BF"/>
-          <SolidColorBrush x:Key="MlForeground" Color="#E2E8F0"/>
-          <SolidColorBrush x:Key="MlForegroundSecondary" Color="#CBD5E1"/>
-          <SolidColorBrush x:Key="MlMuted" Color="#94A3B8"/>
-          <SolidColorBrush x:Key="MlPlaceholder" Color="#64748B"/>
-          <SolidColorBrush x:Key="MlDisabledBg" Color="#0A101D"/>
-          <SolidColorBrush x:Key="MlDisabledBorder" Color="#1A2740"/>
-          <SolidColorBrush x:Key="MlDisabledFg" Color="#94A3B8"/>
-          <SolidColorBrush x:Key="MlDividerSubtle" Color="#1E2D45"/>
-          <SolidColorBrush x:Key="MlNavText" Color="#94A3B8"/>
-          <SolidColorBrush x:Key="MlNavTextMuted" Color="#64748B"/>
-          <SolidColorBrush x:Key="MlNavTextSubtle" Color="#475569"/>
-          <SolidColorBrush x:Key="MlNavHoverBg" Color="#111B2E"/>
-          <SolidColorBrush x:Key="MlNavHoverFg" Color="#E2E8F0"/>
-          <SolidColorBrush x:Key="MlNavActiveBg" Color="#134E4A"/>
+          <SolidColorBrush x:Key="MlBackground" Color="#0E1517"/>
+          <SolidColorBrush x:Key="MlCard" Color="#152023"/>
+          <SolidColorBrush x:Key="MlSurfaceAlt" Color="#1B292D"/>
+          <SolidColorBrush x:Key="MlSidebar" Color="#0A1012"/>
+          <SolidColorBrush x:Key="MlBorder" Color="#223236"/>
+          <SolidColorBrush x:Key="MlBorderStrong" Color="#2C3E42"/>
+          <SolidColorBrush x:Key="MlBorderFocus" Color="#5EEAD4"/>
+          <SolidColorBrush x:Key="MlForeground" Color="#DCE7E8"/>
+          <SolidColorBrush x:Key="MlForegroundSecondary" Color="#B4C6C8"/>
+          <SolidColorBrush x:Key="MlMuted" Color="#8CA1A4"/>
+          <SolidColorBrush x:Key="MlPlaceholder" Color="#667B7E"/>
+          <SolidColorBrush x:Key="MlDisabledBg" Color="#0B1113"/>
+          <SolidColorBrush x:Key="MlDisabledBorder" Color="#1D2B2F"/>
+          <SolidColorBrush x:Key="MlDisabledFg" Color="#8CA1A4"/>
+          <SolidColorBrush x:Key="MlDividerSubtle" Color="#223236"/>
+          <SolidColorBrush x:Key="MlNavText" Color="#8CA1A4"/>
+          <SolidColorBrush x:Key="MlNavTextMuted" Color="#6F8588"/>
+          <SolidColorBrush x:Key="MlNavTextSubtle" Color="#586C70"/>
+          <SolidColorBrush x:Key="MlNavHoverBg" Color="#152023"/>
+          <SolidColorBrush x:Key="MlNavHoverFg" Color="#DCE7E8"/>
+          <SolidColorBrush x:Key="MlNavActiveBg" Color="#183635"/>
           <SolidColorBrush x:Key="MlNavActiveFg" Color="#CCFBF1"/>
-          <SolidColorBrush x:Key="MlLink" Color="#2DD4BF"/>
-          <SolidColorBrush x:Key="MlBackdrop" Color="#99040710"/>
+          <SolidColorBrush x:Key="MlLink" Color="#5EEAD4"/>
+          <SolidColorBrush x:Key="MlBackdrop" Color="#99060B0C"/>
 
           <!-- Teal Tints & Highlights -->
-          <SolidColorBrush x:Key="MlPrimarySoftBg" Color="#0A2929"/>
-          <SolidColorBrush x:Key="MlPrimarySoftBorder" Color="#115E59"/>
+          <SolidColorBrush x:Key="MlPrimarySoftBg" Color="#102E2C"/>
+          <SolidColorBrush x:Key="MlPrimarySoftBorder" Color="#1E5653"/>
           <SolidColorBrush x:Key="MlPrimarySoftFg" Color="#5EEAD4"/>
-          <SolidColorBrush x:Key="MlPrimaryTintBg" Color="#134E4A"/>
+          <SolidColorBrush x:Key="MlPrimaryTintBg" Color="#183635"/>
           <SolidColorBrush x:Key="MlPrimaryTintFg" Color="#CCFBF1"/>
           <SolidColorBrush x:Key="MlPrimaryDeepFg" Color="#99F6E4"/>
 
           <!-- Buttons & Interactive Controls -->
-          <SolidColorBrush x:Key="MlBtnPrimaryBg" Color="#2DD4BF"/>
-          <SolidColorBrush x:Key="MlBtnPrimaryFg" Color="#042F2E"/>
-          <SolidColorBrush x:Key="MlBtnPrimaryHoverBg" Color="#5EEAD4"/>
-          <SolidColorBrush x:Key="MlBtnPrimaryPressedBg" Color="#14B8A6"/>
-          <SolidColorBrush x:Key="MlBtnSecondaryBg" Color="#1E2D45"/>
-          <SolidColorBrush x:Key="MlBtnSecondaryFg" Color="#E2E8F0"/>
-          <SolidColorBrush x:Key="MlBtnSecondaryBorder" Color="#334155"/>
-          <SolidColorBrush x:Key="MlBtnSecondaryHoverBg" Color="#2D405E"/>
-          <SolidColorBrush x:Key="MlBtnSecondaryHoverBorder" Color="#475569"/>
-          <SolidColorBrush x:Key="MlBtnSecondaryPressedBg" Color="#334155"/>
-          <SolidColorBrush x:Key="MlBtnDarkBg" Color="#2D405E"/>
-          <SolidColorBrush x:Key="MlBtnDarkFg" Color="#F1F5F9"/>
-          <SolidColorBrush x:Key="MlBtnDarkHoverBg" Color="#3B5175"/>
-          <SolidColorBrush x:Key="MlBtnInfoBg" Color="#0F2540"/>
+          <SolidColorBrush x:Key="MlBtnPrimaryBg" Color="#5EEAD4"/>
+          <SolidColorBrush x:Key="MlBtnPrimaryFg" Color="#082F2E"/>
+          <SolidColorBrush x:Key="MlBtnPrimaryHoverBg" Color="#99F6E4"/>
+          <SolidColorBrush x:Key="MlBtnPrimaryPressedBg" Color="#2DD4BF"/>
+          <SolidColorBrush x:Key="MlBtnSecondaryBg" Color="#1E2D31"/>
+          <SolidColorBrush x:Key="MlBtnSecondaryFg" Color="#DCE7E8"/>
+          <SolidColorBrush x:Key="MlBtnSecondaryBorder" Color="#344A4F"/>
+          <SolidColorBrush x:Key="MlBtnSecondaryHoverBg" Color="#283B40"/>
+          <SolidColorBrush x:Key="MlBtnSecondaryHoverBorder" Color="#445E64"/>
+          <SolidColorBrush x:Key="MlBtnSecondaryPressedBg" Color="#344A4F"/>
+          <SolidColorBrush x:Key="MlBtnDarkBg" Color="#2C3E42"/>
+          <SolidColorBrush x:Key="MlBtnDarkFg" Color="#DCE7E8"/>
+          <SolidColorBrush x:Key="MlBtnDarkHoverBg" Color="#394F54"/>
+          <SolidColorBrush x:Key="MlBtnInfoBg" Color="#102636"/>
           <SolidColorBrush x:Key="MlBtnInfoFg" Color="#93C5FD"/>
-          <SolidColorBrush x:Key="MlBtnInfoBorder" Color="#1E40AF"/>
-          <SolidColorBrush x:Key="MlBtnInfoHoverBg" Color="#163254"/>
-          <SolidColorBrush x:Key="MlBtnWarningBg" Color="#332208"/>
+          <SolidColorBrush x:Key="MlBtnInfoBorder" Color="#1E4D6B"/>
+          <SolidColorBrush x:Key="MlBtnInfoHoverBg" Color="#17354A"/>
+          <SolidColorBrush x:Key="MlBtnWarningBg" Color="#33280B"/>
           <SolidColorBrush x:Key="MlBtnWarningFg" Color="#FCD34D"/>
-          <SolidColorBrush x:Key="MlBtnWarningBorder" Color="#92400E"/>
-          <SolidColorBrush x:Key="MlBtnWarningHoverBg" Color="#422B0A"/>
-          <SolidColorBrush x:Key="MlBtnDangerBg" Color="#25131A"/>
+          <SolidColorBrush x:Key="MlBtnWarningBorder" Color="#785A14"/>
+          <SolidColorBrush x:Key="MlBtnWarningHoverBg" Color="#42330E"/>
+          <SolidColorBrush x:Key="MlBtnDangerBg" Color="#3A181B"/>
           <SolidColorBrush x:Key="MlBtnDangerFg" Color="#FCA5A5"/>
-          <SolidColorBrush x:Key="MlBtnDangerBorder" Color="#6E232E"/>
-          <SolidColorBrush x:Key="MlBtnDangerHoverBg" Color="#3A1923"/>
+          <SolidColorBrush x:Key="MlBtnDangerBorder" Color="#7F2D33"/>
+          <SolidColorBrush x:Key="MlBtnDangerHoverBg" Color="#4D2125"/>
           <SolidColorBrush x:Key="MlBtnDangerHoverFg" Color="#FECACA"/>
 
           <!-- Tabs & Calendar -->
-          <SolidColorBrush x:Key="MlTabRailBg" Color="#0F172A"/>
-          <SolidColorBrush x:Key="MlTabSelectedBg" Color="#1E2D45"/>
-          <SolidColorBrush x:Key="MlTabHoverBg" Color="#162238"/>
-          <SolidColorBrush x:Key="MlTabText" Color="#94A3B8"/>
-          <SolidColorBrush x:Key="MlCalendarTodayBg" Color="#0A2929"/>
-          <SolidColorBrush x:Key="MlCalendarTodayBorder" Color="#2DD4BF"/>
+          <SolidColorBrush x:Key="MlTabRailBg" Color="#0E1517"/>
+          <SolidColorBrush x:Key="MlTabSelectedBg" Color="#1E2D31"/>
+          <SolidColorBrush x:Key="MlTabHoverBg" Color="#1B292D"/>
+          <SolidColorBrush x:Key="MlTabText" Color="#8CA1A4"/>
+          <SolidColorBrush x:Key="MlCalendarTodayBg" Color="#102E2C"/>
+          <SolidColorBrush x:Key="MlCalendarTodayBorder" Color="#5EEAD4"/>
 
           <!-- Banners -->
-          <SolidColorBrush x:Key="MlUpdateBannerBg" Color="#0A2929"/>
-          <SolidColorBrush x:Key="MlUpdateBannerBorder" Color="#115E59"/>
+          <SolidColorBrush x:Key="MlUpdateBannerBg" Color="#102E2C"/>
+          <SolidColorBrush x:Key="MlUpdateBannerBorder" Color="#1E5653"/>
           <SolidColorBrush x:Key="MlUpdateBannerFg" Color="#5EEAD4"/>
-          <SolidColorBrush x:Key="MlBackupBannerBg" Color="#332506"/>
-          <SolidColorBrush x:Key="MlBackupBannerBorder" Color="#854D0E"/>
-          <SolidColorBrush x:Key="MlBackupBannerFg" Color="#FDE047"/>
+          <SolidColorBrush x:Key="MlBackupBannerBg" Color="#33280B"/>
+          <SolidColorBrush x:Key="MlBackupBannerBorder" Color="#785A14"/>
+          <SolidColorBrush x:Key="MlBackupBannerFg" Color="#FCD34D"/>
 
           <!-- Charts -->
-          <SolidColorBrush x:Key="MlChartPrimaryLine" Color="#2DD4BF"/>
-          <SolidColorBrush x:Key="MlChartGrid" Color="#1E2D45"/>
-          <SolidColorBrush x:Key="MlChartLabel" Color="#94A3B8"/>
-          <SolidColorBrush x:Key="MlChartValue" Color="#E2E8F0"/>
-          <SolidColorBrush x:Key="MlChartDotFill" Color="#111B2E"/>
+          <SolidColorBrush x:Key="MlChartPrimaryLine" Color="#5EEAD4"/>
+          <SolidColorBrush x:Key="MlChartGrid" Color="#223236"/>
+          <SolidColorBrush x:Key="MlChartLabel" Color="#8CA1A4"/>
+          <SolidColorBrush x:Key="MlChartValue" Color="#DCE7E8"/>
+          <SolidColorBrush x:Key="MlChartDotFill" Color="#152023"/>
 
           <!-- Semantic Status Badges -->
-          <SolidColorBrush x:Key="MlStatusGreenBg" Color="#052E16"/>
-          <SolidColorBrush x:Key="MlStatusGreenFg" Color="#4ADE80"/>
-          <SolidColorBrush x:Key="MlStatusGreenBorder" Color="#166534"/>
+          <SolidColorBrush x:Key="MlStatusGreenBg" Color="#0D2E25"/>
+          <SolidColorBrush x:Key="MlStatusGreenFg" Color="#6EE7B7"/>
+          <SolidColorBrush x:Key="MlStatusGreenBorder" Color="#1B5747"/>
           <SolidColorBrush x:Key="MlStatusYellowBg" Color="#3B2B08"/>
-          <SolidColorBrush x:Key="MlStatusYellowFg" Color="#FDE047"/>
-          <SolidColorBrush x:Key="MlStatusYellowBorder" Color="#854D0E"/>
-          <SolidColorBrush x:Key="MlStatusOrangeBg" Color="#431407"/>
+          <SolidColorBrush x:Key="MlStatusYellowFg" Color="#FCD34D"/>
+          <SolidColorBrush x:Key="MlStatusYellowBorder" Color="#785A14"/>
+          <SolidColorBrush x:Key="MlStatusOrangeBg" Color="#3D1E0B"/>
           <SolidColorBrush x:Key="MlStatusOrangeFg" Color="#FDBA74"/>
-          <SolidColorBrush x:Key="MlStatusOrangeBorder" Color="#9A3412"/>
-          <SolidColorBrush x:Key="MlStatusRedBg" Color="#3B1219"/>
+          <SolidColorBrush x:Key="MlStatusOrangeBorder" Color="#8A4519"/>
+          <SolidColorBrush x:Key="MlStatusRedBg" Color="#3A181B"/>
           <SolidColorBrush x:Key="MlStatusRedFg" Color="#FCA5A5"/>
-          <SolidColorBrush x:Key="MlStatusRedBorder" Color="#7F1D1D"/>
-          <SolidColorBrush x:Key="MlStatusBlueBg" Color="#082F49"/>
+          <SolidColorBrush x:Key="MlStatusRedBorder" Color="#7F2D33"/>
+          <SolidColorBrush x:Key="MlStatusBlueBg" Color="#0F2A38"/>
           <SolidColorBrush x:Key="MlStatusBlueFg" Color="#7DD3FC"/>
-          <SolidColorBrush x:Key="MlStatusBlueBorder" Color="#075985"/>
-          <SolidColorBrush x:Key="MlStatusPurpleBg" Color="#2E1065"/>
+          <SolidColorBrush x:Key="MlStatusBlueBorder" Color="#1E4D6B"/>
+          <SolidColorBrush x:Key="MlStatusPurpleBg" Color="#2A1D42"/>
           <SolidColorBrush x:Key="MlStatusPurpleFg" Color="#C4B5FD"/>
-          <SolidColorBrush x:Key="MlStatusNeutralBg" Color="#1E293B"/>
-          <SolidColorBrush x:Key="MlStatusNeutralFg" Color="#CBD5E1"/>
+          <SolidColorBrush x:Key="MlStatusNeutralBg" Color="#1D2B2F"/>
+          <SolidColorBrush x:Key="MlStatusNeutralFg" Color="#B4C6C8"/>
 
           <!-- Clinical Callouts -->
-          <SolidColorBrush x:Key="MlAllergyBg" Color="#3B1219"/>
-          <SolidColorBrush x:Key="MlAllergyBorder" Color="#7F1D1D"/>
+          <SolidColorBrush x:Key="MlAllergyBg" Color="#3A181B"/>
+          <SolidColorBrush x:Key="MlAllergyBorder" Color="#7F2D33"/>
           <SolidColorBrush x:Key="MlAllergyTitleFg" Color="#FCA5A5"/>
           <SolidColorBrush x:Key="MlAllergyBodyFg" Color="#FECACA"/>
-          <SolidColorBrush x:Key="MlChronicBg" Color="#332208"/>
-          <SolidColorBrush x:Key="MlChronicBorder" Color="#92400E"/>
+          <SolidColorBrush x:Key="MlChronicBg" Color="#33280B"/>
+          <SolidColorBrush x:Key="MlChronicBorder" Color="#785A14"/>
           <SolidColorBrush x:Key="MlChronicTitleFg" Color="#FCD34D"/>
           <SolidColorBrush x:Key="MlChronicBodyFg" Color="#FDE68A"/>
 
           <!-- Scrollbars & Fade Masks -->
-          <SolidColorBrush x:Key="MlScrollThumb" Color="#2D405E"/>
-          <SolidColorBrush x:Key="MlScrollThumbHover" Color="#475569"/>
-          <SolidColorBrush x:Key="MlScrollTrackHover" Color="#162238"/>
-          <Color x:Key="MlFadeOpaque">#FF111B2E</Color>
-          <Color x:Key="MlFadeTransparent">#00111B2E</Color>
+          <SolidColorBrush x:Key="MlScrollThumb" Color="#2C3E42"/>
+          <SolidColorBrush x:Key="MlScrollThumbHover" Color="#445E64"/>
+          <SolidColorBrush x:Key="MlScrollTrackHover" Color="#1B292D"/>
+          <Color x:Key="MlFadeOpaque">#FF152023</Color>
+          <Color x:Key="MlFadeTransparent">#00152023</Color>
 
           <!-- Fluent Control Placeholders -->
-          <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#64748B"/>
-          <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#64748B"/>
-          <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#64748B"/>
-          <SolidColorBrush x:Key="ComboBoxPlaceHolderForeground" Color="#64748B"/>
-          <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundPointerOver" Color="#64748B"/>
-          <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundFocused" Color="#64748B"/>
+          <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#667B7E"/>
+          <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#667B7E"/>
+          <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#667B7E"/>
+          <SolidColorBrush x:Key="ComboBoxPlaceHolderForeground" Color="#667B7E"/>
+          <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundPointerOver" Color="#667B7E"/>
+          <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundFocused" Color="#667B7E"/>
 
           <!-- TimePicker Flyout Presenter Theme Resources -->
-          <SolidColorBrush x:Key="TimePickerFlyoutPresenterBackground" Color="#111B2E"/>
-          <SolidColorBrush x:Key="TimePickerFlyoutPresenterBorderBrush" Color="#2D405E"/>
-          <SolidColorBrush x:Key="TimePickerFlyoutPresenterHighlightFill" Color="#134E4A"/>
-          <SolidColorBrush x:Key="TimePickerFlyoutPresenterSpacerFill" Color="#1E2D45"/>
-          <SolidColorBrush x:Key="TimePickerFlyoutPresenterAcceptDismissHostGridBackground" Color="#0B1220"/>
-          <SolidColorBrush x:Key="TimePickerFlyoutPresenterItemForeground" Color="#CBD5E1"/>
-          <SolidColorBrush x:Key="TimePickerFlyoutPresenterItemForegroundPointerOver" Color="#E2E8F0"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterBackground" Color="#152023"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterBorderBrush" Color="#2C3E42"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterHighlightFill" Color="#183635"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterSpacerFill" Color="#223236"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterAcceptDismissHostGridBackground" Color="#0E1517"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterItemForeground" Color="#B4C6C8"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterItemForegroundPointerOver" Color="#DCE7E8"/>
           <SolidColorBrush x:Key="TimePickerFlyoutPresenterItemForegroundSelected" Color="#CCFBF1"/>
-          <SolidColorBrush x:Key="TimePickerFlyoutPresenterItemBackgroundPointerOver" Color="#162238"/>
-          <SolidColorBrush x:Key="TimePickerFlyoutPresenterItemBackgroundPressed" Color="#1E2D45"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterItemBackgroundPointerOver" Color="#1B292D"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterItemBackgroundPressed" Color="#223236"/>
           <SolidColorBrush x:Key="TimePickerFlyoutPresenterItemBackgroundSelected" Color="Transparent"/>
-          <SolidColorBrush x:Key="TimePickerFlyoutPresenterButtonBackgroundPointerOver" Color="#0A2929"/>
-          <SolidColorBrush x:Key="TimePickerFlyoutPresenterButtonBackgroundPressed" Color="#134E4A"/>
-          <SolidColorBrush x:Key="TimePickerFlyoutPresenterButtonForeground" Color="#94A3B8"/>
-          <SolidColorBrush x:Key="TimePickerFlyoutPresenterButtonForegroundPointerOver" Color="#2DD4BF"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterButtonBackgroundPointerOver" Color="#102E2C"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterButtonBackgroundPressed" Color="#183635"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterButtonForeground" Color="#8CA1A4"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterButtonForegroundPointerOver" Color="#5EEAD4"/>
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
     </ResourceDictionary>
