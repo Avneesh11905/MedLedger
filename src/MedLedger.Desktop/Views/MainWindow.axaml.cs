@@ -235,15 +235,19 @@ public partial class MainWindow : Window
 
     protected override async void OnClosing(WindowClosingEventArgs e)
     {
-        if (!_allowCloseAfterFlush && DataContext is MainWindowViewModel vm
-            && ReferenceEquals(vm.CurrentView, vm.Consultation)
-            && vm.Consultation.HasPendingAutoSave)
+        if (!_allowCloseAfterFlush && DataContext is MainWindowViewModel vm)
         {
-            e.Cancel = true;
-            await vm.Consultation.FlushPendingDraftAsync();
-            _allowCloseAfterFlush = true;
-            Close();
-            return;
+            var flushConsult = ReferenceEquals(vm.CurrentView, vm.Consultation) && vm.Consultation.HasPendingAutoSave;
+            var flushSettings = ReferenceEquals(vm.CurrentView, vm.Settings) && vm.Settings.HasPendingAutoSave;
+            if (flushConsult || flushSettings)
+            {
+                e.Cancel = true;
+                if (flushConsult) await vm.Consultation.FlushPendingDraftAsync();
+                if (flushSettings) await vm.Settings.FlushPendingSaveAsync();
+                _allowCloseAfterFlush = true;
+                Close();
+                return;
+            }
         }
 
         base.OnClosing(e);

@@ -547,4 +547,39 @@ public class DesktopViewModelsAndConvertersTests
         Assert.Equal("IN_CLINIC", original.DispensingSource);
         Assert.Equal(65m, original.UnitPrice);
     }
+
+    [Fact]
+    public async Task SettingsViewModel_AutoSaves_And_Flushes_Header_Changes()
+    {
+        using var fx = new TestFixture();
+        var updates = new AppUpdateService(fx.Settings, Microsoft.Extensions.Logging.Abstractions.NullLogger<AppUpdateService>.Instance);
+        var vm = new SettingsViewModel(fx.Settings, fx.Outbox, fx.Backup, fx.Paths, new NoOpFileDialogService(), updates)
+        {
+            AutoSaveDebounce = TimeSpan.FromMilliseconds(40)
+        };
+        var headerRefreshes = 0;
+        vm.SettingsChanged += () => { headerRefreshes++; return Task.CompletedTask; };
+
+        await vm.LoadAsync();
+        Assert.False(vm.HasUnsavedChanges);
+        Assert.Equal("Auto-save on", vm.AutoSaveStatus);
+
+        // Non-header edit auto-saves after debounce without triggering header refresh
+        vm.DoctorPhone = "+919876500000";
+        Assert.True(vm.HasUnsavedChanges);
+        await Task.Delay(250);
+        Assert.False(vm.HasUnsavedChanges);
+        Assert.StartsWith("Saved ", vm.AutoSaveStatus);
+        Assert.Equal(0, headerRefreshes);
+        Assert.Equal("+919876500000", await fx.Settings.GetAsync(MedLedger.SharedKernel.SettingsKeys.DoctorPhone));
+
+        // Header edit flushed immediately persists and notifies header refresh
+        vm.AutoSaveDebounce = TimeSpan.FromSeconds(30);
+        vm.ClinicName = "Auto Saved Clinic";
+        Assert.True(vm.HasUnsavedChanges);
+        await vm.FlushPendingSaveAsync();
+        Assert.False(vm.HasUnsavedChanges);
+        Assert.Equal(1, headerRefreshes);
+        Assert.Equal("Auto Saved Clinic", await fx.Settings.GetAsync(MedLedger.SharedKernel.SettingsKeys.ClinicName));
+    }
 }

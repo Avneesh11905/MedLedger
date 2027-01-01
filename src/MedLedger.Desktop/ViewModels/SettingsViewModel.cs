@@ -94,12 +94,20 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty] private string _lastBackupText = "Never";
     [ObservableProperty] private string _dataFolderPath = "";
 
-    // Email presets & unsaved tracking
+    // Email presets & auto-save tracking
     [ObservableProperty] private string _selectedEmailPreset = "Custom";
     [ObservableProperty] private string _emailPresetHint = "";
     [ObservableProperty] private bool _hasUnsavedChanges;
+    [ObservableProperty] private string _autoSaveStatus = "Auto-save on";
     private string? _savedSnapshot;
+    private string? _savedHeaderSnapshot;
     private bool _suppressSnapshot;
+    private bool _hasPendingAutoSave;
+    private CancellationTokenSource? _autoSaveCts;
+    private readonly SemaphoreSlim _autoSaveGate = new(1, 1);
+
+    internal TimeSpan AutoSaveDebounce { get; set; } = TimeSpan.FromMilliseconds(600);
+    internal bool HasPendingAutoSave => _hasPendingAutoSave;
 
     // Updates
     [ObservableProperty] private string _appVersionText = "";
@@ -201,7 +209,8 @@ public partial class SettingsViewModel : ViewModelBase
     {
         base.OnPropertyChanged(e);
         if (_suppressSnapshot || _savedSnapshot is null) return;
-        if (e.PropertyName is nameof(HasUnsavedChanges) or nameof(SelectedEmailPreset) or nameof(EmailPresetHint)
+        if (e.PropertyName is nameof(HasUnsavedChanges) or nameof(AutoSaveStatus)
+            or nameof(SelectedEmailPreset) or nameof(EmailPresetHint)
             or nameof(TestEmailTo) or nameof(TestWaTo) or nameof(BackupPath) or nameof(RestorePath)
             or nameof(AppVersionText) or nameof(UpdateStatusText) or nameof(IsUpdateBusy) or nameof(IsUpdateReadyToRestart)
             or nameof(LastBackupText) or nameof(DataFolderPath) or nameof(HasClinicLogo) or nameof(ClinicLogoPreview)
@@ -210,8 +219,13 @@ public partial class SettingsViewModel : ViewModelBase
         {
             return;
         }
-        HasUnsavedChanges = BuildSnapshot() != _savedSnapshot;
+        var dirty = BuildSnapshot() != _savedSnapshot;
+        HasUnsavedChanges = dirty;
+        if (dirty)
+            ScheduleAutoSave();
     }
+
+    private string BuildHeaderSnapshot() => string.Join("\u001F", ClinicName.Trim(), ClinicIconHelper.NormalizeBadge(ClinicLogoBadge));
 
     private string BuildSnapshot() => string.Join("\u001F",
         ClinicName, ClinicAddress, ClinicPhone, ClinicRegNo, ClinicLogoBadge,
@@ -323,7 +337,11 @@ public partial class SettingsViewModel : ViewModelBase
         await LoadOutboxAsync();
 
         _savedSnapshot = BuildSnapshot();
+        _savedHeaderSnapshot = BuildHeaderSnapshot();
         HasUnsavedChanges = false;
+        _hasPendingAutoSave = false;
+        CancelPendingTimer();
+        AutoSaveStatus = "Auto-save on";
     }
 
     private void RefreshRecentBackups()
@@ -443,52 +461,133 @@ public partial class SettingsViewModel : ViewModelBase
     [RelayCommand]
     public async Task SaveSettingsAsync()
     {
-        await _settings.SaveAsync(new Dictionary<string, string>
+        CancelPendingTimer();
+        await PersistSettingsAsync(notifyToast: true, forceRefreshHeader: true);
+    }
+
+    public async Task FlushPendingSaveAsync()
+    {
+        CancelPendingTimer();
+        if (!HasUnsavedChanges && !_hasPendingAutoSave)
+            return;
+        await PersistSettingsAsync(notifyToast: false, forceRefreshHeader: false);
+    }
+
+    private void CancelPendingTimer()
+    {
+        var old = Interlocked.Exchange(ref _autoSaveCts, null);
+        if (old is not null)
         {
-            [SettingsKeys.ClinicName] = ClinicName.Trim(),
-            [SettingsKeys.ClinicAddress] = ClinicAddress.Trim(),
-            [SettingsKeys.ClinicPhone] = ClinicPhone.Trim(),
-            [SettingsKeys.ClinicRegNo] = ClinicRegNo.Trim(),
-            [SettingsKeys.ClinicLogoBadge] = ClinicIconHelper.NormalizeBadge(ClinicLogoBadge),
-            [SettingsKeys.DoctorName] = DoctorName.Trim(),
-            [SettingsKeys.DoctorQualification] = DoctorQualification.Trim(),
-            [SettingsKeys.DoctorRegNo] = DoctorRegNo.Trim(),
-            [SettingsKeys.DoctorPhone] = DoctorPhone.Trim(),
-            [SettingsKeys.CurrencyCode] = string.IsNullOrWhiteSpace(CurrencyCode) ? "INR" : CurrencyCode.Trim().ToUpperInvariant(),
-            [SettingsKeys.DefaultAppointmentDuration] = string.IsNullOrWhiteSpace(DefaultDuration) ? "15" : DefaultDuration.Trim(),
-            [SettingsKeys.DefaultConsultationFee] = DefaultConsultationFee.ToString("0.00"),
-            [SettingsKeys.FollowUpConsultationFee] = FollowUpConsultationFee.ToString("0.00"),
-            [SettingsKeys.FollowUpWindowDays] = Math.Max(0, FollowUpWindowDays).ToString(),
+            old.Cancel();
+            old.Dispose();
+        }
+    }
 
-            [SettingsKeys.EmailProviderMode] = EmailProviderMode,
-            [SettingsKeys.SmtpHost] = SmtpHost.Trim(),
-            [SettingsKeys.SmtpPort] = SmtpPort.Trim(),
-            [SettingsKeys.SmtpSecure] = SmtpSecure ? "true" : "false",
-            [SettingsKeys.SmtpUsername] = SmtpUsername.Trim(),
-            [SettingsKeys.SmtpPassword] = SmtpPassword,
-            [SettingsKeys.SmtpFromName] = SmtpFromName.Trim(),
-            [SettingsKeys.SmtpFromAddress] = SmtpFromAddress.Trim(),
-            [SettingsKeys.SmtpReplyTo] = SmtpReplyTo.Trim(),
+    private void ScheduleAutoSave()
+    {
+        _hasPendingAutoSave = true;
+        AutoSaveStatus = "Unsaved…";
+        var cts = new CancellationTokenSource();
+        var old = Interlocked.Exchange(ref _autoSaveCts, cts);
+        if (old is not null)
+        {
+            old.Cancel();
+            old.Dispose();
+        }
+        _ = RunDebouncedSaveAsync(cts.Token);
+    }
 
-            [SettingsKeys.WaProviderMode] = WaProviderMode,
-            [SettingsKeys.WaPhoneNumberId] = WaPhoneNumberId.Trim(),
-            [SettingsKeys.WaAccessToken] = WaAccessToken,
-            [SettingsKeys.WaApiVersion] = WaApiVersion.Trim(),
-            [SettingsKeys.WaTemplateBooked] = WaTemplateBooked.Trim(),
-            [SettingsKeys.WaTemplateConfirmed] = WaTemplateConfirmed.Trim(),
-            [SettingsKeys.WaTemplateRescheduled] = WaTemplateRescheduled.Trim(),
-            [SettingsKeys.WaTemplateCancelled] = WaTemplateCancelled.Trim(),
-            [SettingsKeys.WaTemplateReminder] = WaTemplateReminder.Trim(),
-            [SettingsKeys.WaTemplateReportPdf] = WaTemplateReportPdf.Trim(),
+    private async Task RunDebouncedSaveAsync(CancellationToken ct)
+    {
+        try
+        {
+            if (AutoSaveDebounce > TimeSpan.Zero)
+                await Task.Delay(AutoSaveDebounce, ct);
+            if (ct.IsCancellationRequested) return;
+            await PersistSettingsAsync(notifyToast: false, forceRefreshHeader: false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by newer change or explicit flush.
+        }
+    }
 
-            [SettingsKeys.AutoBackupFolder] = AutoBackupFolder.Trim(),
-            [SettingsKeys.UpdateGitHubToken] = UpdateGitHubToken.Trim()
-        });
+    private async Task PersistSettingsAsync(bool notifyToast, bool forceRefreshHeader)
+    {
+        await _autoSaveGate.WaitAsync();
+        try
+        {
+            var snapshotBeingSaved = BuildSnapshot();
+            var headerSnapshotBeingSaved = BuildHeaderSnapshot();
+            var headerChanged = forceRefreshHeader || headerSnapshotBeingSaved != _savedHeaderSnapshot;
 
-        _savedSnapshot = BuildSnapshot();
-        HasUnsavedChanges = false;
-        SetInfo("Settings saved.");
-        if (SettingsChanged != null) await SettingsChanged();
+            AutoSaveStatus = "Saving…";
+
+            await _settings.SaveAsync(new Dictionary<string, string>
+            {
+                [SettingsKeys.ClinicName] = ClinicName.Trim(),
+                [SettingsKeys.ClinicAddress] = ClinicAddress.Trim(),
+                [SettingsKeys.ClinicPhone] = ClinicPhone.Trim(),
+                [SettingsKeys.ClinicRegNo] = ClinicRegNo.Trim(),
+                [SettingsKeys.ClinicLogoBadge] = ClinicIconHelper.NormalizeBadge(ClinicLogoBadge),
+                [SettingsKeys.DoctorName] = DoctorName.Trim(),
+                [SettingsKeys.DoctorQualification] = DoctorQualification.Trim(),
+                [SettingsKeys.DoctorRegNo] = DoctorRegNo.Trim(),
+                [SettingsKeys.DoctorPhone] = DoctorPhone.Trim(),
+                [SettingsKeys.CurrencyCode] = string.IsNullOrWhiteSpace(CurrencyCode) ? "INR" : CurrencyCode.Trim().ToUpperInvariant(),
+                [SettingsKeys.DefaultAppointmentDuration] = string.IsNullOrWhiteSpace(DefaultDuration) ? "15" : DefaultDuration.Trim(),
+                [SettingsKeys.DefaultConsultationFee] = DefaultConsultationFee.ToString("0.00"),
+                [SettingsKeys.FollowUpConsultationFee] = FollowUpConsultationFee.ToString("0.00"),
+                [SettingsKeys.FollowUpWindowDays] = Math.Max(0, FollowUpWindowDays).ToString(),
+
+                [SettingsKeys.EmailProviderMode] = EmailProviderMode,
+                [SettingsKeys.SmtpHost] = SmtpHost.Trim(),
+                [SettingsKeys.SmtpPort] = SmtpPort.Trim(),
+                [SettingsKeys.SmtpSecure] = SmtpSecure ? "true" : "false",
+                [SettingsKeys.SmtpUsername] = SmtpUsername.Trim(),
+                [SettingsKeys.SmtpPassword] = SmtpPassword,
+                [SettingsKeys.SmtpFromName] = SmtpFromName.Trim(),
+                [SettingsKeys.SmtpFromAddress] = SmtpFromAddress.Trim(),
+                [SettingsKeys.SmtpReplyTo] = SmtpReplyTo.Trim(),
+
+                [SettingsKeys.WaProviderMode] = WaProviderMode,
+                [SettingsKeys.WaPhoneNumberId] = WaPhoneNumberId.Trim(),
+                [SettingsKeys.WaAccessToken] = WaAccessToken,
+                [SettingsKeys.WaApiVersion] = WaApiVersion.Trim(),
+                [SettingsKeys.WaTemplateBooked] = WaTemplateBooked.Trim(),
+                [SettingsKeys.WaTemplateConfirmed] = WaTemplateConfirmed.Trim(),
+                [SettingsKeys.WaTemplateRescheduled] = WaTemplateRescheduled.Trim(),
+                [SettingsKeys.WaTemplateCancelled] = WaTemplateCancelled.Trim(),
+                [SettingsKeys.WaTemplateReminder] = WaTemplateReminder.Trim(),
+                [SettingsKeys.WaTemplateReportPdf] = WaTemplateReportPdf.Trim(),
+
+                [SettingsKeys.AutoBackupFolder] = AutoBackupFolder.Trim(),
+                [SettingsKeys.UpdateGitHubToken] = UpdateGitHubToken.Trim()
+            });
+
+            _savedSnapshot = snapshotBeingSaved;
+            _savedHeaderSnapshot = headerSnapshotBeingSaved;
+
+            var stillDirty = BuildSnapshot() != _savedSnapshot;
+            HasUnsavedChanges = stillDirty;
+            _hasPendingAutoSave = stillDirty;
+            AutoSaveStatus = stillDirty ? "Unsaved…" : $"Saved {DateTime.Now:hh:mm tt}";
+
+            if (notifyToast)
+                SetInfo("Settings saved.");
+
+            if (headerChanged && SettingsChanged != null)
+                await SettingsChanged();
+        }
+        catch (Exception ex)
+        {
+            AutoSaveStatus = "Auto-save failed";
+            SetError(FriendlyErrors.DescribeAndLog(ex, "saving settings", _paths.LogsDirectory));
+        }
+        finally
+        {
+            _autoSaveGate.Release();
+        }
     }
 
     [RelayCommand]

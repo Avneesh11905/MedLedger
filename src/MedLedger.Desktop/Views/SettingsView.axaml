@@ -8,12 +8,8 @@
     <StackPanel Spacing="14">
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-          <Border IsVisible="{Binding HasUnsavedChanges}"
-                  Background="{DynamicResource MlBtnWarningHoverBg}" BorderBrush="{DynamicResource MlBtnWarningBorder}" BorderThickness="1"
-                  CornerRadius="999" Padding="10,4" VerticalAlignment="Center">
-            <TextBlock Text="Unsaved changes" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource MlChronicTitleFg}"/>
-          </Border>
-          <Button Classes="primary" Content="Save All Settings" Command="{Binding SaveSettingsCommand}"/>
+          <TextBlock Text="{Binding AutoSaveStatus}" FontSize="12" Foreground="{DynamicResource MlMuted}" VerticalAlignment="Center"/>
+          <Button Classes="secondary" Content="Save Now" Command="{Binding SaveSettingsCommand}"/>
         </StackPanel>
         <StackPanel>
           <TextBlock Classes="h1" Text="Settings"/>
@@ -40,7 +36,7 @@
                     <Button Classes="danger" Content="Remove" IsVisible="{Binding HasClinicLogo}" Command="{Binding RemoveClinicLogoCommand}"/>
                     <ComboBox Width="135" ItemsSource="{Binding LogoBadgeOptions}" SelectedItem="{Binding ClinicLogoBadge}" ToolTip.Tip="Taskbar &amp; app icon background"/>
                   </StackPanel>
-                  <TextBlock Classes="muted" Text="PNG, JPG, or WebP. Pick Transparent, Navy, or White for the taskbar icon badge (click Save All Settings after changing)."/>
+                  <TextBlock Classes="muted" Text="PNG, JPG, or WebP. Pick Transparent, Navy, or White for the taskbar icon badge (changes auto-save)."/>
                 </StackPanel>
               </StackPanel>
               <Grid ColumnDefinitions="*,*" ColumnSpacing="12">

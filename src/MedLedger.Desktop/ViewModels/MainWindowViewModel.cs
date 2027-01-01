@@ -349,17 +349,8 @@ public partial class MainWindowViewModel : ViewModelBase
         if (ReferenceEquals(CurrentView, Consultation) && section != "Consultation")
             await Consultation.FlushPendingDraftAsync();
 
-        if (ReferenceEquals(CurrentView, Settings) && section != "Settings" && Settings.HasUnsavedChanges)
-        {
-            var saveFirst = await ConfirmAsync(
-                "Unsaved Changes",
-                "You have unsaved changes in Settings. Save them before leaving?",
-                confirmLabel: "Save & Leave",
-                cancelLabel: "Discard",
-                isDanger: false);
-            if (saveFirst)
-                await Settings.SaveSettingsAsync();
-        }
+        if (ReferenceEquals(CurrentView, Settings) && section != "Settings")
+            await Settings.FlushPendingSaveAsync();
 
         ActiveSection = section;
         switch (section)
