@@ -28,7 +28,7 @@ public sealed record SupplierRow(
             return $"{char.ToUpperInvariant(parts[0][0])}{char.ToUpperInvariant(parts[1][0])}";
         }
     }
-    public string StatusBadgeText => !IsActive ? "ARCHIVED" : (HasUnpaid ? $"DUE {UnpaidText}" : (RestockCount > 0 ? "SETTLED" : "NEW"));
+    public string StatusBadgeText => !IsActive ? "Archived" : (HasUnpaid ? $"Due {UnpaidText}" : (RestockCount > 0 ? "Settled" : "New"));
     public string StatusBadgeKey => !IsActive ? "ARCHIVED" : (HasUnpaid ? "UNPAID" : (RestockCount > 0 ? "SETTLED" : "NEW"));
     public string StatusBadgeBg => !IsActive
         ? ThemeManager.Pick("#F1F5F9", "#1E293B")
@@ -136,11 +136,13 @@ public partial class SuppliersViewModel : ViewModelBase
     partial void OnIsEditingChanged(bool value) => OnPropertyChanged(nameof(EditorTitle));
     partial void OnHasAnyUnpaidChanged(bool value) => OnPropertyChanged(nameof(UnpaidSummaryColor));
     partial void OnTotalSuppliersChanged(int value) => OnPropertyChanged(nameof(CountSummary));
+    public string ArchiveActionLabel => SelectedSupplier?.IsActive == false ? "Restore" : "Archive";
     partial void OnSelectedSupplierChanged(SupplierRow? value)
     {
         IsEditorOpen = false;
         OnPropertyChanged(nameof(IsDetailVisible));
         OnPropertyChanged(nameof(IsEmptyStateVisible));
+        OnPropertyChanged(nameof(ArchiveActionLabel));
         if (value != null) _ = LoadTransactionsAsync(value.Id);
         else Transactions.Clear();
     }

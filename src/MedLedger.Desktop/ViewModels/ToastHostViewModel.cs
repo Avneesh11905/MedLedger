@@ -10,14 +10,24 @@ public sealed partial class ToastItem : ObservableObject
     public string Message { get; }
     public bool IsError { get; }
     public bool IsInfo => !IsError;
+    public bool CanSaveSupportBundle { get; }
     [ObservableProperty] private string _copyLabel = "Copy";
     public IRelayCommand CopyCommand { get; }
+    public IAsyncRelayCommand SaveSupportBundleCommand { get; }
     public IRelayCommand DismissCommand { get; }
 
-    public ToastItem(string message, bool isError, Action<ToastItem> dismiss, Action<string>? copy = null)
+    public ToastItem(
+        string message,
+        bool isError,
+        Action<ToastItem> dismiss,
+        Action<string>? copy = null,
+        Func<Task>? saveSupportBundle = null)
     {
         Message = message;
         IsError = isError;
+        CanSaveSupportBundle = isError
+            && saveSupportBundle is not null
+            && message.Contains("Support Bundle", StringComparison.OrdinalIgnoreCase);
         DismissCommand = new RelayCommand(() => dismiss(this));
         CopyCommand = new RelayCommand(() =>
         {
@@ -26,6 +36,8 @@ public sealed partial class ToastItem : ObservableObject
             if (Avalonia.Application.Current is not null)
                 DispatcherTimer.RunOnce(() => CopyLabel = "Copy", TimeSpan.FromSeconds(1.5));
         });
+        SaveSupportBundleCommand = new AsyncRelayCommand(() =>
+            saveSupportBundle is not null ? saveSupportBundle() : Task.CompletedTask);
     }
 }
 
@@ -36,6 +48,7 @@ public sealed partial class ToastHostViewModel : ObservableObject
 
     public ObservableCollection<ToastItem> Items { get; } = [];
     public Action<string>? CopyHandler { get; set; }
+    public Func<Task>? SaveSupportBundleHandler { get; set; }
 
     public void Show(string message, bool isError = false)
     {
@@ -46,7 +59,12 @@ public sealed partial class ToastHostViewModel : ObservableObject
             while (Items.Count >= MaxVisibleToasts)
                 Items.RemoveAt(0);
 
-            var item = new ToastItem(message.Trim(), isError, Dismiss, text => CopyHandler?.Invoke(text));
+            var item = new ToastItem(
+                message.Trim(),
+                isError,
+                Dismiss,
+                text => CopyHandler?.Invoke(text),
+                SaveSupportBundleHandler);
             Items.Add(item);
 
             // Keep error toasts pinned until the user dismisses or copies them.

@@ -139,6 +139,7 @@ public partial class MainWindowViewModel : ViewModelBase
         MedicineEntryDialog.ExternalMedicineAdded = name => _ = Consultation.RememberExternalMedicineAsync(name);
         MedicineEntryDialog.ExternalMedicineRemoved = name => _ = Consultation.HideExternalMedicineAsync(name);
         Settings.SettingsChanged += async () => await RefreshHeaderAsync();
+        Toasts.SaveSupportBundleHandler = Settings.ExportSupportBundleAsync;
         Patients.SampleCsvPreviewHandler = SampleCsvDialog.Show;
         Inventory.SampleCsvPreviewHandler = SampleCsvDialog.Show;
         Suppliers.SampleCsvPreviewHandler = SampleCsvDialog.Show;

@@ -54,6 +54,14 @@ public partial class PrescriptionLineVm : ObservableObject
         string.IsNullOrWhiteSpace(Dosage) ? null : Dosage.Trim(),
         string.IsNullOrWhiteSpace(Route) ? null : Route.Replace(" (by mouth)", "").Trim()
     }.Where(s => !string.IsNullOrWhiteSpace(s)));
+    public string RxSummaryLine => string.Join(" • ", new[]
+    {
+        string.IsNullOrWhiteSpace(DoseRouteSummary) ? null : DoseRouteSummary,
+        string.IsNullOrWhiteSpace(Frequency) ? null : Frequency.Trim(),
+        string.IsNullOrWhiteSpace(Duration) ? null : Duration.Trim(),
+        string.IsNullOrWhiteSpace(Instructions) ? null : Instructions.Trim()
+    }.Where(s => !string.IsNullOrWhiteSpace(s)));
+    public bool HasRxSummaryLine => !string.IsNullOrWhiteSpace(RxSummaryLine);
     public string TotalQtyText => $"{QuantityPrescribed:0.##}";
     public string GivenNowText => IsInClinic ? $"{QuantityDispensed:0.##}" : "—";
     public bool HasUnitPrice => IsInClinic && UnitPrice > 0m;
@@ -69,11 +77,33 @@ public partial class PrescriptionLineVm : ObservableObject
     partial void OnDosageChanged(string value)
     {
         OnPropertyChanged(nameof(DoseRouteSummary));
+        OnPropertyChanged(nameof(RxSummaryLine));
+        OnPropertyChanged(nameof(HasRxSummaryLine));
         RecalculateEstimatedQuantity();
     }
-    partial void OnRouteChanged(string value) => OnPropertyChanged(nameof(DoseRouteSummary));
-    partial void OnFrequencyChanged(string value) => RecalculateEstimatedQuantity();
-    partial void OnDurationChanged(string value) => RecalculateEstimatedQuantity();
+    partial void OnRouteChanged(string value)
+    {
+        OnPropertyChanged(nameof(DoseRouteSummary));
+        OnPropertyChanged(nameof(RxSummaryLine));
+        OnPropertyChanged(nameof(HasRxSummaryLine));
+    }
+    partial void OnFrequencyChanged(string value)
+    {
+        OnPropertyChanged(nameof(RxSummaryLine));
+        OnPropertyChanged(nameof(HasRxSummaryLine));
+        RecalculateEstimatedQuantity();
+    }
+    partial void OnDurationChanged(string value)
+    {
+        OnPropertyChanged(nameof(RxSummaryLine));
+        OnPropertyChanged(nameof(HasRxSummaryLine));
+        RecalculateEstimatedQuantity();
+    }
+    partial void OnInstructionsChanged(string value)
+    {
+        OnPropertyChanged(nameof(RxSummaryLine));
+        OnPropertyChanged(nameof(HasRxSummaryLine));
+    }
     partial void OnQuantityPrescribedChanged(decimal value) => OnPropertyChanged(nameof(TotalQtyText));
     partial void OnQuantityDispensedChanged(decimal value)
     {

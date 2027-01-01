@@ -21,7 +21,7 @@ public sealed class InventoryService(MedLedgerDbContext db) : IInventoryService
                           || m.Sku.ToLower().Contains(term));
         }
 
-        var list = await q.OrderBy(m => m.GenericName).ToListAsync(ct);
+        var list = await q.OrderBy(m => m.CreatedAt).ThenBy(m => m.GenericName).ToListAsync(ct);
         if (!string.IsNullOrWhiteSpace(statusFilter) && !string.Equals(statusFilter, "ALL", StringComparison.OrdinalIgnoreCase))
             list = list.Where(m => StockStatus.Compute(m.CurrentQuantityMilli, m.LowThresholdMilli, m.CriticalThresholdMilli) == statusFilter).ToList();
 

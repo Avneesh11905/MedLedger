@@ -6,6 +6,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Data.Converters;
 using Avalonia.Media;
 using MedLedger.Desktop.Helpers;
+using MedLedger.SharedKernel;
 
 namespace MedLedger.Desktop.Converters;
 
@@ -163,6 +164,97 @@ public sealed class EmptyFallbackConverter : IValueConverter
     {
         var text = value?.ToString();
         return string.IsNullOrWhiteSpace(text) ? (parameter?.ToString() ?? "None") : text;
+    }
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
+}
+
+public sealed class YesNoConverter : IValueConverter
+{
+    public static readonly YesNoConverter Instance = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => value is true ? "Yes" : "No";
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
+}
+
+public sealed class StockTierLabelConverter : IValueConverter
+{
+    public static readonly StockTierLabelConverter Instance = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => (value?.ToString()?.ToUpperInvariant() ?? "") switch
+        {
+            "MOST" => "Most Used",
+            "MODERATE" => "Occasional",
+            "LEAST" => "Rare",
+            "DORMANT" => "Not Used",
+            var other => other
+        };
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
+}
+
+public sealed class DisplayLabelConverter : IValueConverter
+{
+    public static readonly DisplayLabelConverter Instance = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        var raw = value?.ToString()?.Trim() ?? "";
+        return raw.ToUpperInvariant() switch
+        {
+            "IN_STOCK" or "IN STOCK" => "In Stock",
+            "LOW_STOCK" or "LOW STOCK" => "Low Stock",
+            "CRITICAL" => "Critical",
+            "OUT_OF_STOCK" or "OUT OF STOCK" => "Out of Stock",
+            "ACTIVE" => "Active",
+            "ARCHIVED" => "Archived",
+            "PAID" => "Paid",
+            "UNPAID" => "Unpaid",
+            "WAIVED" => "Waived",
+            "SETTLED" => "Settled",
+            "NEW" => "New",
+            "SCHEDULED" => "Scheduled",
+            "CONFIRMED" => "Confirmed",
+            "CHECKED_IN" => "Checked In",
+            "NO_SHOW" => "No Show",
+            "CANCELLED" => "Cancelled",
+            "COMPLETED" => "Completed",
+            "DRAFT" => "Draft",
+            "FINALIZED" => "Finalized",
+            "SENT" => "Sent",
+            "SENT_MANUAL" => "Sent Manually",
+            "MOCK_SENT" => "Test Sent",
+            "LINK_READY" => "Ready",
+            "PENDING" => "Pending",
+            "FAILED" => "Failed",
+            "DEAD_LETTER" => "Failed",
+            _ => raw
+        };
+    }
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
+}
+
+public sealed class LocalDateTimeConverter : IValueConverter
+{
+    public static readonly LocalDateTimeConverter Instance = new();
+
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        var raw = value?.ToString();
+        if (string.IsNullOrWhiteSpace(raw)) return "—";
+        try
+        {
+            var local = TimeZoneInfo.ConvertTime(UtcTime.ParseUtc(raw), TimeZoneInfo.Local);
+            return local.ToString(parameter?.ToString() ?? "dd MMM yyyy, hh:mm tt", CultureInfo.InvariantCulture);
+        }
+        catch
+        {
+            return raw;
+        }
     }
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();

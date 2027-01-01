@@ -29,7 +29,7 @@ public partial class AnalyticsViewModel : ViewModelBase
     [ObservableProperty] private int _restockTx;
     [ObservableProperty] private int _lowCritOutCount;
     [ObservableProperty] private int _dormantCount;
-    [ObservableProperty] private string _tierSummary = "MOST: 0 | MOD: 0 | LEAST: 0";
+    [ObservableProperty] private string _tierSummary = "Most used: 0  •  Occasional: 0  •  Rare: 0";
 
     // Patient KPIs
     [ObservableProperty] private int _totalVisits;
@@ -115,7 +115,7 @@ public partial class AnalyticsViewModel : ViewModelBase
             RestockTx = stock.RestockTx;
             LowCritOutCount = stock.LowCritOutCount;
             DormantCount = stock.DormantCount;
-            TierSummary = $"MOST: {stock.MostCount} | MODERATE: {stock.ModerateCount} | LEAST: {stock.LeastCount}";
+            TierSummary = $"Most used: {stock.MostCount}  •  Occasional: {stock.ModerateCount}  •  Rare: {stock.LeastCount}";
             StockRows.Clear();
             foreach (var r in stock.Rows) StockRows.Add(r);
 

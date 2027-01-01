@@ -365,11 +365,13 @@ public partial class SettingsViewModel : ViewModelBase
             };
             var statusLabel = item.Status.ToUpperInvariant() switch
             {
-                "LINK_READY" => "READY TO SEND",
-                "MOCK_SENT" => "TEST SENT",
-                "SENT_MANUAL" => "SENT",
-                "DEAD_LETTER" => "FAILED",
-                "FAILED" => "RETRYING",
+                "LINK_READY" => "Ready to Send",
+                "MOCK_SENT" => "Test Sent",
+                "SENT_MANUAL" => "Sent",
+                "SENT" => "Sent",
+                "PENDING" => "Pending",
+                "DEAD_LETTER" => "Failed",
+                "FAILED" => "Retrying",
                 _ => item.Status.Replace('_', ' ')
             };
             OutboxItems.Add(new OutboxRowVm(

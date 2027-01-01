@@ -35,11 +35,11 @@
                      FontSize="12" Foreground="{DynamicResource MlMuted}" VerticalAlignment="Center" Margin="4,0"/>
           <Border CornerRadius="999" Padding="10,4" VerticalAlignment="Center"
                   conv:StatusBadge.Bg="{Binding ConsultationStatus}">
-            <TextBlock Text="{Binding ConsultationStatus}" FontSize="11" FontWeight="Bold"
+            <TextBlock Text="{Binding ConsultationStatus, Converter={x:Static conv:DisplayLabelConverter.Instance}}" FontSize="11.5" FontWeight="Bold"
                        conv:StatusBadge.Fg="{Binding ConsultationStatus}"/>
           </Border>
           <Button Classes="danger" Content="Discard" IsVisible="{Binding IsDraft}" Command="{Binding DiscardDraftCommand}"/>
-          <Button Classes="primary" Content="Finalize &amp; Update Stock" IsVisible="{Binding IsDraft}" Command="{Binding FinalizeCommand}"/>
+          <Button Classes="primary" Content="Finish Visit" IsVisible="{Binding IsDraft}" Command="{Binding FinalizeCommand}"/>
           <Button Classes="secondary" Content="← Back" Command="{Binding GoBackCommand}"/>
         </StackPanel>
         <StackPanel>
@@ -57,13 +57,13 @@
             <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
               <Border Grid.Column="0" Background="{DynamicResource MlAllergyBg}" BorderBrush="{DynamicResource MlStatusRedBorder}" BorderThickness="1" CornerRadius="8" Padding="12,10">
                 <StackPanel Spacing="2">
-                  <TextBlock Text="ALLERGIES" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource MlStatusRedFg}"/>
+                  <TextBlock Text="Allergies" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlStatusRedFg}"/>
                   <TextBlock Text="{Binding PatientAllergies, Converter={x:Static conv:EmptyFallbackConverter.Instance}}" FontSize="13" Foreground="{DynamicResource MlAllergyBodyFg}" TextWrapping="Wrap"/>
                 </StackPanel>
               </Border>
               <Border Grid.Column="1" Background="{DynamicResource MlChronicBg}" BorderBrush="{DynamicResource MlChronicBorder}" BorderThickness="1" CornerRadius="8" Padding="12,10">
                 <StackPanel Spacing="2">
-                  <TextBlock Text="CHRONIC CONDITIONS" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource MlChronicTitleFg}"/>
+                  <TextBlock Text="Chronic Conditions" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlChronicTitleFg}"/>
                   <TextBlock Text="{Binding PatientChronicConditions, Converter={x:Static conv:EmptyFallbackConverter.Instance}}" FontSize="13" Foreground="{DynamicResource MlChronicBodyFg}" TextWrapping="Wrap"/>
                 </StackPanel>
               </Border>
@@ -104,32 +104,32 @@
                         <StackPanel Spacing="12" Margin="16,13">
                           <WrapPanel Orientation="Horizontal" IsVisible="{Binding HasAnyMetadata}">
                             <StackPanel IsVisible="{Binding HasChiefComplaint}" Spacing="2" Margin="0,0,28,6">
-                              <TextBlock Text="REASON FOR VISIT" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlMuted}"/>
+                              <TextBlock Text="Reason for Visit" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlMuted}"/>
                               <TextBlock Text="{Binding ChiefComplaint}" FontSize="13.5" Foreground="{DynamicResource MlForeground}" TextWrapping="Wrap"/>
                             </StackPanel>
                             <StackPanel IsVisible="{Binding HasFollowUp}" Spacing="2" Margin="0,0,28,6">
-                              <TextBlock Text="FOLLOW-UP" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
+                              <TextBlock Text="Follow-Up" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
                               <TextBlock Text="{Binding FollowUpDateDisplay}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}"/>
                             </StackPanel>
                             <StackPanel IsVisible="{Binding HasVitals}" Spacing="2" Margin="0,0,28,6">
-                              <TextBlock Text="VITALS" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlMuted}"/>
+                              <TextBlock Text="Vitals" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlMuted}"/>
                               <TextBlock Text="{Binding VitalsText}" FontSize="13.5" Foreground="{DynamicResource MlForeground}" TextWrapping="Wrap"/>
                             </StackPanel>
                             <StackPanel IsVisible="{Binding HasClinicalNotes}" Spacing="2" Margin="0,0,28,6">
-                              <TextBlock Text="NOTES" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlMuted}"/>
+                              <TextBlock Text="Notes" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlMuted}"/>
                               <TextBlock Text="{Binding ClinicalNotes}" FontSize="13.5" Foreground="{DynamicResource MlForeground}" TextWrapping="Wrap"/>
                             </StackPanel>
                           </WrapPanel>
 
                           <StackPanel IsVisible="{Binding HasTreatments}" Spacing="5">
-                            <TextBlock Text="TREATMENTS" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
+                            <TextBlock Text="Treatments" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
                             <Border Background="{DynamicResource MlPrimarySoftBg}" BorderBrush="{DynamicResource MlPrimarySoftBorder}" BorderThickness="1" CornerRadius="6" Padding="12,8">
                               <TextBlock Text="{Binding TreatmentsSummary}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource MlPrimaryDeepFg}" TextWrapping="Wrap"/>
                             </Border>
                           </StackPanel>
 
                           <StackPanel IsVisible="{Binding HasPrescriptions}" Spacing="5">
-                            <TextBlock Text="MEDICINES" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
+                            <TextBlock Text="Medicines" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
                             <Border Background="{DynamicResource MlBackground}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
                               <ItemsControl ItemsSource="{Binding Prescriptions}">
                                 <ItemsControl.ItemTemplate>
@@ -139,7 +139,7 @@
                                         <DockPanel LastChildFill="True">
                                           <Border DockPanel.Dock="Right" CornerRadius="999" Padding="9,3" VerticalAlignment="Center"
                                                   conv:StatusBadge.Bg="{Binding SourceBadgeKey}">
-                                            <TextBlock Text="{Binding SourceDisplayLabel}" FontSize="10.5" FontWeight="SemiBold" conv:StatusBadge.Fg="{Binding SourceBadgeKey}"/>
+                                            <TextBlock Text="{Binding SourceDisplayLabel}" FontSize="11.5" FontWeight="SemiBold" conv:StatusBadge.Fg="{Binding SourceBadgeKey}"/>
                                           </Border>
                                           <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding MedicineName}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}"/>
@@ -158,7 +158,7 @@
                           </StackPanel>
 
                           <StackPanel IsVisible="{Binding Addendums.Count}" Spacing="4">
-                            <TextBlock Text="FOLLOW-UP NOTES" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlMuted}"/>
+                            <TextBlock Text="Follow-Up Notes" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlMuted}"/>
                             <ItemsControl ItemsSource="{Binding Addendums}">
                               <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:PatientAddendumSummary">
@@ -192,7 +192,7 @@
         <Grid RowDefinitions="Auto,*" RowSpacing="12" Margin="0,12,0,0">
           <Border Grid.Row="0" IsVisible="{Binding IsFinalized}"
                   Background="{DynamicResource MlSurfaceAlt}" BorderBrush="{DynamicResource MlBorderStrong}" BorderThickness="1" CornerRadius="6" Padding="12,8">
-            <TextBlock Text="This visit is finalized and locked so records stay accurate. You can add follow-up notes (addendums) below, or update payment and preview/email PDF reports on the Payment tab."
+            <TextBlock Text="This visit is finalized and locked so records stay accurate. Use the Follow-up Notes tab to add extra notes, or Payment to update billing and print PDF reports."
                        Foreground="{DynamicResource MlForegroundSecondary}" FontSize="12" TextWrapping="Wrap"/>
           </Border>
 
@@ -244,7 +244,7 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="x:String">
-                            <Button Content="{Binding}" FontSize="11" Padding="9,3" Margin="0,2,6,2"
+                            <Button Content="{Binding}" FontSize="11.5" Padding="9,3" Margin="0,2,6,2"
                                     CornerRadius="999" Background="{DynamicResource MlPrimarySoftBg}" Foreground="{DynamicResource MlLink}"
                                     BorderBrush="{DynamicResource MlPrimarySoftBorder}" BorderThickness="1"
                                     Command="{Binding $parent[UserControl].((vm:ConsultationViewModel)DataContext).AddDiagnosisChipCommand}"
@@ -277,45 +277,19 @@
                           <CalendarDatePicker Width="160" Height="34" Margin="0,0,0,6" SelectedDate="{Binding FollowUpDateValue}" IsVisible="{Binding IsFollowUpSpecificDate}" IsEnabled="{Binding IsDraft}" Watermark="Pick date..." VerticalContentAlignment="Center"/>
                         </WrapPanel>
                         <WrapPanel Orientation="Horizontal" IsVisible="{Binding IsDraft}">
-                          <Button Classes="secondary" Content="None" Padding="8,4" Margin="0,0,4,4" FontSize="11" Command="{Binding SetFollowUpQuickCommand}" CommandParameter="NONE"/>
-                          <Button Classes="secondary" Content="3d" Padding="8,4" Margin="0,0,4,4" FontSize="11" Command="{Binding SetFollowUpQuickCommand}" CommandParameter="3D"/>
-                          <Button Classes="secondary" Content="5d" Padding="8,4" Margin="0,0,4,4" FontSize="11" Command="{Binding SetFollowUpQuickCommand}" CommandParameter="5D"/>
-                          <Button Classes="secondary" Content="7d" Padding="8,4" Margin="0,0,4,4" FontSize="11" Command="{Binding SetFollowUpQuickCommand}" CommandParameter="7D"/>
-                          <Button Classes="secondary" Content="2w" Padding="8,4" Margin="0,0,4,4" FontSize="11" Command="{Binding SetFollowUpQuickCommand}" CommandParameter="2W"/>
-                          <Button Classes="secondary" Content="1m" Padding="8,4" Margin="0,0,4,4" FontSize="11" Command="{Binding SetFollowUpQuickCommand}" CommandParameter="1M"/>
-                          <Button Classes="secondary" Content="3m" Padding="8,4" Margin="0,0,4,4" FontSize="11" Command="{Binding SetFollowUpQuickCommand}" CommandParameter="3M"/>
+                          <Button Classes="secondary" Content="None" Padding="8,4" Margin="0,0,4,4" FontSize="11.5" Command="{Binding SetFollowUpQuickCommand}" CommandParameter="NONE"/>
+                          <Button Classes="secondary" Content="3d" Padding="8,4" Margin="0,0,4,4" FontSize="11.5" Command="{Binding SetFollowUpQuickCommand}" CommandParameter="3D"/>
+                          <Button Classes="secondary" Content="5d" Padding="8,4" Margin="0,0,4,4" FontSize="11.5" Command="{Binding SetFollowUpQuickCommand}" CommandParameter="5D"/>
+                          <Button Classes="secondary" Content="7d" Padding="8,4" Margin="0,0,4,4" FontSize="11.5" Command="{Binding SetFollowUpQuickCommand}" CommandParameter="7D"/>
+                          <Button Classes="secondary" Content="2w" Padding="8,4" Margin="0,0,4,4" FontSize="11.5" Command="{Binding SetFollowUpQuickCommand}" CommandParameter="2W"/>
+                          <Button Classes="secondary" Content="1m" Padding="8,4" Margin="0,0,4,4" FontSize="11.5" Command="{Binding SetFollowUpQuickCommand}" CommandParameter="1M"/>
+                          <Button Classes="secondary" Content="3m" Padding="8,4" Margin="0,0,4,4" FontSize="11.5" Command="{Binding SetFollowUpQuickCommand}" CommandParameter="3M"/>
                         </WrapPanel>
                       </StackPanel>
                     </Border>
                   </StackPanel>
                 </Border>
 
-                <!-- Finalized-only: Addendums -->
-                <Border Classes="card" IsVisible="{Binding IsFinalized}">
-                  <StackPanel Spacing="10">
-                    <TextBlock Classes="h2" Text="Follow-up Notes (Addendums)"/>
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                      <TextBox Grid.Column="0" Watermark="Add an extra note after finalization..." Text="{Binding NewAddendumText}"/>
-                      <Button Grid.Column="1" Classes="secondary" Content="Add Note" Command="{Binding AddAddendumCommand}"/>
-                    </Grid>
-                    <ItemsControl ItemsSource="{Binding Addendums}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="ent:ConsultationAddendum">
-                          <Border BorderBrush="{DynamicResource MlBorder}" BorderThickness="0,0,0,1" Padding="0,6">
-                            <StackPanel>
-                              <TextBlock Text="{Binding NoteText}" FontSize="12" TextWrapping="Wrap"/>
-                              <TextBlock FontSize="10" Foreground="{DynamicResource MlMuted}">
-                                <Run Text="{Binding AuthorName}"/>
-                                <Run Text=" • "/>
-                                <Run Text="{Binding CreatedAt}"/>
-                              </TextBlock>
-                            </StackPanel>
-                          </Border>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                  </StackPanel>
-                </Border>
               </StackPanel>
             </ScrollViewer>
           </Grid>
@@ -352,66 +326,55 @@
 
                 <Separator Background="{DynamicResource MlBorder}" IsVisible="{Binding IsDraft}"/>
 
-                <!-- Scannable Prescription Table -->
-                <Border Background="{DynamicResource MlSurfaceAlt}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="1" CornerRadius="6" Padding="12,8"
+                <!-- Scannable 5-Column Prescription Table -->
+                <Border Background="{DynamicResource MlSurfaceAlt}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="1" CornerRadius="6" Padding="14,9"
                         IsVisible="{Binding Items.Count}">
-                  <Grid ColumnDefinitions="1.45*,0.75*,1.0*,1.2*,0.75*,1.1*,0.5*,0.5*,0.8*,Auto" ColumnSpacing="10">
-                    <TextBlock Grid.Column="0" Text="MEDICINE" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
-                    <TextBlock Grid.Column="1" Text="SOURCE" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
-                    <TextBlock Grid.Column="2" Text="DOSE / HOW" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
-                    <TextBlock Grid.Column="3" Text="FREQUENCY" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
-                    <TextBlock Grid.Column="4" Text="DURATION" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
-                    <TextBlock Grid.Column="5" Text="INSTRUCTIONS" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
-                    <TextBlock Grid.Column="6" Text="TOTAL" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}" HorizontalAlignment="Right"/>
-                    <TextBlock Grid.Column="7" Text="GIVEN" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}" HorizontalAlignment="Right"/>
-                    <TextBlock Grid.Column="8" Text="PRICE" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}" HorizontalAlignment="Right"/>
-                    <TextBlock Grid.Column="9" Text="ACTIONS" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}" HorizontalAlignment="Right" MinWidth="128"/>
+                  <Grid ColumnDefinitions="*,100,96,104,Auto" ColumnSpacing="14">
+                    <TextBlock Grid.Column="0" Text="Medicine" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
+                    <TextBlock Grid.Column="1" Text="Source" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
+                    <TextBlock Grid.Column="2" Text="Qty Given" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}" HorizontalAlignment="Right"/>
+                    <TextBlock Grid.Column="3" Text="Price" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}" HorizontalAlignment="Right"/>
+                    <TextBlock Grid.Column="4" Text="Actions" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}" HorizontalAlignment="Right" MinWidth="136"/>
                   </Grid>
                 </Border>
 
                 <ItemsControl ItemsSource="{Binding Items}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:PrescriptionLineVm">
-                      <Border BorderBrush="{DynamicResource MlBorder}" BorderThickness="0,0,0,1" Padding="12,10">
-                        <Grid ColumnDefinitions="1.45*,0.75*,1.0*,1.2*,0.75*,1.1*,0.5*,0.5*,0.8*,Auto" ColumnSpacing="10">
-                          <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="1">
-                            <TextBlock Text="{Binding MedicineName}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}" TextWrapping="Wrap"/>
-                            <TextBlock Text="{Binding StockBadge}" FontSize="10.5" Foreground="{DynamicResource MlMuted}" TextWrapping="Wrap"/>
+                      <Border BorderBrush="{DynamicResource MlBorder}" BorderThickness="0,0,0,1" Padding="14,12">
+                        <Grid ColumnDefinitions="*,100,96,104,Auto" ColumnSpacing="14">
+                          <!-- Medicine + Dose/Frequency/Duration/Instructions stacked cleanly -->
+                          <StackPanel Grid.Column="0" VerticalAlignment="Center" Spacing="3">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                              <TextBlock Text="{Binding MedicineName}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                              <TextBlock Text="{Binding StockBadge}" FontSize="11.5" Foreground="{DynamicResource MlMuted}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <TextBlock Text="{Binding RxSummaryLine}" FontSize="12.5" Foreground="{DynamicResource MlForegroundSecondary}"
+                                       IsVisible="{Binding HasRxSummaryLine}" TextWrapping="Wrap"/>
                           </StackPanel>
 
                           <Border Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Left"
-                                  CornerRadius="999" Padding="8,2"
+                                  CornerRadius="999" Padding="9,3"
                                   conv:StatusBadge.Bg="{Binding SourceBadgeKey}">
-                            <TextBlock Text="{Binding SourceShortLabel}" FontSize="10.5" FontWeight="Bold"
+                            <TextBlock Text="{Binding SourceShortLabel}" FontSize="11.5" FontWeight="Bold"
                                        conv:StatusBadge.Fg="{Binding SourceBadgeKey}"/>
                           </Border>
 
-                          <TextBlock Grid.Column="2" Text="{Binding DoseRouteSummary}" FontSize="12" Foreground="{DynamicResource MlForegroundSecondary}"
-                                     VerticalAlignment="Center" TextWrapping="Wrap"/>
-
-                          <TextBlock Grid.Column="3" Text="{Binding Frequency}" FontSize="12" Foreground="{DynamicResource MlForegroundSecondary}"
-                                     VerticalAlignment="Center" TextWrapping="Wrap"/>
-
-                          <TextBlock Grid.Column="4" Text="{Binding Duration}" FontSize="12" Foreground="{DynamicResource MlForegroundSecondary}"
-                                     VerticalAlignment="Center" TextWrapping="Wrap"/>
-
-                          <TextBlock Grid.Column="5" Text="{Binding Instructions}" FontSize="12" Foreground="{DynamicResource MlForegroundSecondary}"
-                                     VerticalAlignment="Center" TextWrapping="Wrap"/>
-
-                          <TextBlock Grid.Column="6" Text="{Binding TotalQtyText}" FontSize="13" FontWeight="SemiBold"
-                                     Foreground="{DynamicResource MlForeground}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
-
-                          <TextBlock Grid.Column="7" Text="{Binding GivenNowText}" FontSize="13" FontWeight="Bold"
-                                     Foreground="{DynamicResource MlLink}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
-
-                          <StackPanel Grid.Column="8" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="1">
-                            <TextBlock Text="{Binding LineTotalText}" FontSize="13" FontWeight="Bold"
+                          <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="1">
+                            <TextBlock Text="{Binding GivenNowText}" FontSize="13.5" FontWeight="Bold"
                                        Foreground="{DynamicResource MlLink}" HorizontalAlignment="Right"/>
-                            <TextBlock Text="{Binding UnitPriceText}" FontSize="10" Foreground="{DynamicResource MlMuted}"
+                            <TextBlock Text="{Binding TotalQtyText, StringFormat='of {0}'}" FontSize="11.5" Foreground="{DynamicResource MlMuted}"
+                                       HorizontalAlignment="Right"/>
+                          </StackPanel>
+
+                          <StackPanel Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="1">
+                            <TextBlock Text="{Binding LineTotalText}" FontSize="13.5" FontWeight="Bold"
+                                       Foreground="{DynamicResource MlLink}" HorizontalAlignment="Right"/>
+                            <TextBlock Text="{Binding UnitPriceText}" FontSize="11.5" Foreground="{DynamicResource MlMuted}"
                                        HorizontalAlignment="Right" IsVisible="{Binding HasUnitPrice}"/>
                           </StackPanel>
 
-                          <StackPanel Grid.Column="9" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" HorizontalAlignment="Right" MinWidth="128">
+                          <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" HorizontalAlignment="Right" MinWidth="136">
                             <Button Classes="secondary" Content="Edit" Padding="10,4" FontSize="11.5"
                                     IsVisible="{Binding $parent[UserControl].((vm:ConsultationViewModel)DataContext).IsDraft}"
                                     Command="{Binding $parent[UserControl].((vm:ConsultationViewModel)DataContext).EditItemCommand}"
@@ -447,7 +410,7 @@
                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                       <TextBlock Text="Medicines Total" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource MlPrimaryDeepFg}"/>
                       <TextBlock Text="From clinic stock (auto-filled on finalize if Medicine Charge is 0)"
-                                 FontSize="11" Foreground="{DynamicResource MlLink}" VerticalAlignment="Center"
+                                 FontSize="11.5" Foreground="{DynamicResource MlLink}" VerticalAlignment="Center"
                                  IsVisible="{Binding IsDraft}"/>
                     </StackPanel>
                   </DockPanel>
@@ -490,7 +453,7 @@
                 <Border Background="{DynamicResource MlBackground}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="1" CornerRadius="8" Padding="14,12"
                         IsVisible="{Binding IsDraft}">
                   <StackPanel Spacing="8">
-                    <TextBlock Text="ADD FROM TREATMENT CATALOG" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
+                    <TextBlock Text="Add from Treatment Catalog" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                       <controls:SearchableComboBox Grid.Column="0"
                                                    ItemsSource="{Binding CatalogTreatments}"
@@ -508,9 +471,9 @@
                 <StackPanel Spacing="0" IsVisible="{Binding HasSelectedTreatments}">
                   <Border Background="{DynamicResource MlSurfaceAlt}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="1" CornerRadius="6" Padding="12,8">
                     <Grid ColumnDefinitions="*,140,100" ColumnSpacing="12">
-                      <TextBlock Grid.Column="0" Text="TREATMENT" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
-                      <TextBlock Grid.Column="1" Text="FEE" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}" HorizontalAlignment="Right"/>
-                      <TextBlock Grid.Column="2" Text="ACTION" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}" HorizontalAlignment="Right"
+                      <TextBlock Grid.Column="0" Text="Treatment" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
+                      <TextBlock Grid.Column="1" Text="Fee" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}" HorizontalAlignment="Right"/>
+                      <TextBlock Grid.Column="2" Text="Action" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}" HorizontalAlignment="Right"
                                  IsVisible="{Binding IsDraft}"/>
                     </Grid>
                   </Border>
@@ -577,12 +540,12 @@
                   <!-- Left: Fees & Status Inputs -->
                   <StackPanel Grid.Column="0" Spacing="14" VerticalAlignment="Top">
                     <StackPanel Spacing="8">
-                      <TextBlock Text="FEES &amp; DISCOUNT" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
+                      <TextBlock Text="Fees &amp; Discount" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
                       <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="12">
                         <StackPanel Grid.Row="0" Grid.Column="0" Spacing="4">
                           <DockPanel Height="26">
                             <CheckBox DockPanel.Dock="Right" Content="Waive" IsChecked="{Binding WaiveConsultationFee}"
-                                      FontSize="11" Foreground="{DynamicResource MlMuted}"
+                                      FontSize="11.5" Foreground="{DynamicResource MlMuted}"
                                       MinHeight="0" Padding="4,0,0,0" Margin="0" VerticalAlignment="Center"/>
                             <TextBlock Classes="label" Text="Consultation Fee" Margin="0" VerticalAlignment="Center"/>
                           </DockPanel>
@@ -590,14 +553,14 @@
                                          IsEnabled="{Binding IsConsultationFeeEditable}"
                                          Value="{Binding ConsultationFee, Converter={x:Static conv:SafeDecimalConverter.Instance}}"
                                          Minimum="0" FormatString="N2"/>
-                          <TextBlock Text="{Binding ConsultationFeeHintText}" FontSize="10.5" Foreground="{DynamicResource MlMuted}"
+                          <TextBlock Text="{Binding ConsultationFeeHintText}" FontSize="11.5" Foreground="{DynamicResource MlMuted}"
                                      IsVisible="{Binding WaiveConsultationFee}"/>
                         </StackPanel>
                         <StackPanel Grid.Row="0" Grid.Column="1" Spacing="4">
                           <DockPanel Height="26">
                             <CheckBox DockPanel.Dock="Right" Content="Waive" IsChecked="{Binding WaiveTreatmentCharge}"
                                       IsEnabled="{Binding HasSelectedTreatments}"
-                                      FontSize="11" Foreground="{DynamicResource MlMuted}"
+                                      FontSize="11.5" Foreground="{DynamicResource MlMuted}"
                                       MinHeight="0" Padding="4,0,0,0" Margin="0" VerticalAlignment="Center"/>
                             <TextBlock Classes="label" Text="Treatment Charge" Margin="0" VerticalAlignment="Center"/>
                           </DockPanel>
@@ -605,13 +568,13 @@
                                          IsEnabled="{Binding IsTreatmentChargeEditable}"
                                          Value="{Binding TreatmentChargeOverride, Converter={x:Static conv:SafeDecimalConverter.Instance}}"
                                          Minimum="0" FormatString="N2"/>
-                          <TextBlock Text="{Binding TreatmentsHintText}" FontSize="10.5" Foreground="{DynamicResource MlMuted}"/>
+                          <TextBlock Text="{Binding TreatmentsHintText}" FontSize="11.5" Foreground="{DynamicResource MlMuted}"/>
                         </StackPanel>
                         <StackPanel Grid.Row="1" Grid.Column="0" Spacing="4">
                           <DockPanel Height="26">
                             <CheckBox DockPanel.Dock="Right" Content="Waive" IsChecked="{Binding WaiveMedicineCharge}"
                                       IsEnabled="{Binding HasClinicMedicines}"
-                                      FontSize="11" Foreground="{DynamicResource MlMuted}"
+                                      FontSize="11.5" Foreground="{DynamicResource MlMuted}"
                                       MinHeight="0" Padding="4,0,0,0" Margin="0" VerticalAlignment="Center"/>
                             <TextBlock Classes="label" Text="Medicine Charge" Margin="0" VerticalAlignment="Center"/>
                           </DockPanel>
@@ -619,7 +582,7 @@
                                          IsEnabled="{Binding IsMedicineChargeEditable}"
                                          Value="{Binding MedicineCharge, Converter={x:Static conv:SafeDecimalConverter.Instance}}"
                                          Minimum="0" FormatString="N2"/>
-                          <TextBlock Text="{Binding MedicineChargeHintText}" FontSize="10.5" Foreground="{DynamicResource MlMuted}"/>
+                          <TextBlock Text="{Binding MedicineChargeHintText}" FontSize="11.5" Foreground="{DynamicResource MlMuted}"/>
                         </StackPanel>
                         <StackPanel Grid.Row="1" Grid.Column="1" Spacing="4">
                           <DockPanel Height="26">
@@ -628,7 +591,7 @@
                           <NumericUpDown Height="34" VerticalContentAlignment="Center"
                                          Value="{Binding DiscountPercent, Converter={x:Static conv:SafeIntConverter.Instance}, ConverterParameter=0}"
                                          Minimum="0" Maximum="100" Increment="1" FormatString="0"/>
-                          <TextBlock Text="{Binding DiscountHintText}" FontSize="10.5" Foreground="{DynamicResource MlMuted}"/>
+                          <TextBlock Text="{Binding DiscountHintText}" FontSize="11.5" Foreground="{DynamicResource MlMuted}"/>
                         </StackPanel>
                       </Grid>
                     </StackPanel>
@@ -636,7 +599,7 @@
                     <Separator Background="{DynamicResource MlBorder}"/>
 
                     <StackPanel Spacing="8">
-                      <TextBlock Text="SETTLEMENT" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
+                      <TextBlock Text="Settlement" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
                       <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                         <StackPanel Grid.Column="0" Spacing="2">
                           <TextBlock Classes="label" Text="Payment Status"/>
@@ -655,7 +618,7 @@
                   <!-- Right: Receipt-Style Bill Summary -->
                   <Border Grid.Column="1" Background="{DynamicResource MlBackground}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="1" CornerRadius="10" Padding="16,14">
                     <StackPanel Spacing="8">
-                      <TextBlock Text="BILL SUMMARY" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
+                      <TextBlock Text="Bill Summary" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
 
                       <DockPanel>
                         <TextBlock DockPanel.Dock="Right" Text="{Binding ConsultationFeeText}" FontSize="13" FontWeight="SemiBold" Foreground="{Binding ConsultationFeeAmountColor}"/>
@@ -742,7 +705,7 @@
                   <Border Grid.Column="0" Background="{DynamicResource MlBackground}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="1" CornerRadius="8" Padding="14,12">
                     <StackPanel Spacing="10">
                       <StackPanel Spacing="2">
-                        <TextBlock Text="CONSULTATION REPORT" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
+                        <TextBlock Text="Consultation Report" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
                         <TextBlock Text="Diagnosis, vitals, medicines, treatments &amp; follow-up." FontSize="12" Foreground="{DynamicResource MlMuted}" TextWrapping="Wrap"/>
                       </StackPanel>
                       <WrapPanel Orientation="Horizontal">
@@ -760,7 +723,7 @@
                   <Border Grid.Column="1" Background="{DynamicResource MlBackground}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="1" CornerRadius="8" Padding="14,12">
                     <StackPanel Spacing="10">
                       <StackPanel Spacing="2">
-                        <TextBlock Text="BILLING INVOICE" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
+                        <TextBlock Text="Billing Invoice" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
                         <TextBlock Text="Itemized fees, treatments, discounts &amp; payment receipt." FontSize="12" Foreground="{DynamicResource MlMuted}" TextWrapping="Wrap"/>
                       </StackPanel>
                       <WrapPanel Orientation="Horizontal">
@@ -779,7 +742,7 @@
 
                 <!-- Email Row (hidden until SMTP settings are configured) -->
                 <StackPanel Spacing="6" IsVisible="{Binding IsEmailConfigured}">
-                  <TextBlock Text="SEND REPORT BY EMAIL" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
+                  <TextBlock Text="Send Report by Email" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
                   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                     <TextBox Grid.Column="0" Height="34" VerticalContentAlignment="Center"
                              Watermark="patient@email.com" Text="{Binding EmailRecipient}"/>
@@ -790,7 +753,7 @@
 
                 <!-- Previously Saved Reports -->
                 <StackPanel Spacing="6" IsVisible="{Binding Reports.Count}">
-                  <TextBlock Text="SAVED REPORT HISTORY" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
+                  <TextBlock Text="Saved Report History" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
                   <ItemsControl ItemsSource="{Binding Reports}">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate>
@@ -811,7 +774,7 @@
                                 <Run Text=" • " Foreground="{DynamicResource MlMuted}"/>
                                 <Run Text="{Binding PaperSize}" Foreground="{DynamicResource MlForegroundSecondary}"/>
                                 <Run Text=" • " Foreground="{DynamicResource MlMuted}"/>
-                                <Run Text="{Binding GeneratedAt}" Foreground="{DynamicResource MlMuted}"/>
+                                <Run Text="{Binding GeneratedAt, Converter={x:Static conv:LocalDateTimeConverter.Instance}}" Foreground="{DynamicResource MlMuted}"/>
                               </TextBlock>
                             </Button>
                             <Button Background="Transparent" BorderThickness="0" Padding="6,4" FontSize="12"
@@ -825,6 +788,56 @@
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <TabItem Header="Follow-up Notes" IsVisible="{Binding IsFinalized}">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" AllowAutoHide="False">
+          <StackPanel Spacing="14" Margin="0,12,14,28">
+            <Border Classes="card">
+              <StackPanel Spacing="14">
+                <StackPanel Spacing="2">
+                  <TextBlock Classes="h2" Text="Follow-up Notes"/>
+                  <TextBlock Classes="muted" Text="Add post-visit notes without changing the finalized checkup record."/>
+                </StackPanel>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                  <TextBox Grid.Column="0" Watermark="Write a follow-up note after finalization..." Text="{Binding NewAddendumText}"/>
+                  <Button Grid.Column="1" Classes="primary" Content="Add Note" Command="{Binding AddAddendumCommand}"/>
+                </Grid>
+
+                <ItemsControl ItemsSource="{Binding Addendums}" IsVisible="{Binding Addendums.Count}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="ent:ConsultationAddendum">
+                      <Border Background="{DynamicResource MlBackground}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,8">
+                        <StackPanel Spacing="4">
+                          <TextBlock Text="{Binding NoteText}" FontSize="13" Foreground="{DynamicResource MlForeground}" TextWrapping="Wrap"/>
+                          <TextBlock FontSize="11.5" Foreground="{DynamicResource MlMuted}">
+                            <Run Text="{Binding AuthorName}" FontWeight="SemiBold"/>
+                            <Run Text=" • "/>
+                            <Run Text="{Binding CreatedAt, Converter={x:Static conv:LocalDateTimeConverter.Instance}}"/>
+                          </TextBlock>
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <StackPanel IsVisible="{Binding !Addendums.Count}"
+                            VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" MaxWidth="320" Margin="0,18">
+                  <Border Width="52" Height="52" CornerRadius="26" Background="{DynamicResource MlPrimarySoftBg}" BorderBrush="{DynamicResource MlPrimarySoftBorder}" BorderThickness="1"
+                          HorizontalAlignment="Center">
+                    <Canvas Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center">
+                      <Path Data="M 6,4 H 18 V 20 H 6 Z M 9,9 H 15 M 9,13 H 15 M 9,17 H 12"
+                            Stroke="{DynamicResource MlLink}" StrokeThickness="1.7" StrokeLineCap="Round" StrokeJoin="Round"/>
+                    </Canvas>
+                  </Border>
+                  <TextBlock Text="No follow-up notes yet" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}" HorizontalAlignment="Center"/>
+                  <TextBlock Text="Use the box above to record any extra updates after this visit was finished."
+                             FontSize="12.5" Foreground="{DynamicResource MlMuted}" TextAlignment="Center" TextWrapping="Wrap"/>
                 </StackPanel>
               </StackPanel>
             </Border>

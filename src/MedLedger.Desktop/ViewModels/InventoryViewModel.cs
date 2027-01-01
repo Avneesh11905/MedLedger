@@ -68,6 +68,7 @@ public partial class InventoryViewModel : ViewModelBase
     public bool IsCreatingNew => !IsEditing;
     public bool IsLedgerVisible => !IsEditorOpen && !IsRestockOpen && !IsAdjustOpen && !IsEditRestockOpen;
     public bool HasSelectedMedicine => SelectedMedicine != null;
+    public string ArchiveActionLabel => SelectedMedicine?.IsActive == false ? "Restore" : "Archive";
     public bool IsLedgerEmptyPrompt => IsLedgerVisible && SelectedMedicine == null;
 
     [ObservableProperty] private int _totalMedicines;
@@ -244,6 +245,7 @@ public partial class InventoryViewModel : ViewModelBase
     partial void OnSelectedMedicineChanged(MedicineRow? value)
     {
         OnPropertyChanged(nameof(HasSelectedMedicine));
+        OnPropertyChanged(nameof(ArchiveActionLabel));
         OnPropertyChanged(nameof(IsLedgerEmptyPrompt));
         if (value != null)
         {

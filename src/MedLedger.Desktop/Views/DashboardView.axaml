@@ -52,7 +52,7 @@
           <StackPanel Spacing="12">
             <DockPanel>
               <TextBlock DockPanel.Dock="Right" Classes="muted" VerticalAlignment="Center"
-                         Text="{Binding PendingRemindersCount, StringFormat='WA Reminders Pending: {0}'}"/>
+                         Text="{Binding PendingRemindersCount, StringFormat='Reminders to send: {0}'}"/>
               <TextBlock Classes="h2" Text="Today's Queue"/>
             </DockPanel>
 
@@ -70,11 +70,11 @@
                         <Border CornerRadius="999" Padding="8,3"
                                 IsVisible="{Binding IsOverdue}"
                                 Background="{DynamicResource MlStatusOrangeBg}" BorderBrush="{DynamicResource MlStatusOrangeBorder}" BorderThickness="1">
-                          <TextBlock Text="{Binding OverdueLabel}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource MlStatusOrangeFg}"/>
+                          <TextBlock Text="{Binding OverdueLabel}" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlStatusOrangeFg}"/>
                         </Border>
                         <Border CornerRadius="999" Padding="9,3"
                                 conv:StatusBadge.Bg="{Binding Status}">
-                          <TextBlock Text="{Binding Status}" FontSize="11" FontWeight="SemiBold"
+                          <TextBlock Text="{Binding Status, Converter={x:Static conv:DisplayLabelConverter.Instance}}" FontSize="11.5" FontWeight="SemiBold"
                                      conv:StatusBadge.Fg="{Binding Status}"/>
                         </Border>
                       </StackPanel>
@@ -121,7 +121,7 @@
         <Border Grid.Column="1" Classes="card">
           <StackPanel Spacing="12">
             <StackPanel>
-              <TextBlock Classes="h2" Text="Stock Badges"/>
+              <TextBlock Classes="h2" Text="Low Stock Alerts"/>
               <TextBlock Classes="muted" Text="Items at or below reorder levels"/>
             </StackPanel>
 
@@ -134,7 +134,7 @@
                       <TextBlock Grid.Column="1" Text="{Binding BalanceText}" FontSize="12" Foreground="{DynamicResource MlForegroundSecondary}" Margin="8,0" VerticalAlignment="Center"/>
                       <Border Grid.Column="2" CornerRadius="999" Padding="8,2" VerticalAlignment="Center"
                               conv:StatusBadge.Bg="{Binding Status}">
-                        <TextBlock Text="{Binding DisplayStatus}" FontSize="10" FontWeight="Bold"
+                        <TextBlock Text="{Binding DisplayStatus, Converter={x:Static conv:DisplayLabelConverter.Instance}}" FontSize="11.5" FontWeight="Bold"
                                    conv:StatusBadge.Fg="{Binding Status}"/>
                       </Border>
                     </Grid>

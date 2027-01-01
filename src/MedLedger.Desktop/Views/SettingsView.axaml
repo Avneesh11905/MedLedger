@@ -31,7 +31,7 @@
                 <Border Width="72" Height="72" CornerRadius="12" Background="{Binding ClinicLogoBadgeBackground}" BorderBrush="{DynamicResource MlBorderStrong}" BorderThickness="1" ClipToBounds="True">
                   <Panel>
                     <Image Source="{Binding ClinicLogoPreview}" Stretch="Uniform" Margin="6" IsVisible="{Binding HasClinicLogo}"/>
-                    <TextBlock Text="No Logo" FontSize="11" Foreground="{DynamicResource MlPlaceholder}" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasClinicLogo}"/>
+                    <TextBlock Text="No Logo" FontSize="11.5" Foreground="{DynamicResource MlPlaceholder}" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasClinicLogo}"/>
                   </Panel>
                 </Border>
                 <StackPanel VerticalAlignment="Center" Spacing="6">
@@ -90,20 +90,24 @@
                     <ComboBox ItemsSource="{Binding EmailPresets}" SelectedItem="{Binding SelectedEmailPreset}" HorizontalAlignment="Stretch"/>
                   </StackPanel>
                   <TextBlock Classes="muted" Text="{Binding EmailPresetHint}" IsVisible="{Binding EmailPresetHint.Length}" TextWrapping="Wrap" Foreground="{DynamicResource MlLink}"/>
-                  <Grid ColumnDefinitions="2*,100" ColumnSpacing="10">
-                    <StackPanel Grid.Column="0"><TextBlock Classes="label" Text="Mail Server"/><TextBox Text="{Binding SmtpHost}" Watermark="e.g., smtp.gmail.com"/></StackPanel>
-                    <StackPanel Grid.Column="1"><TextBlock Classes="label" Text="Port"/><TextBox Text="{Binding SmtpPort}"/></StackPanel>
-                  </Grid>
-                  <CheckBox Content="Use secure connection (recommended)" IsChecked="{Binding SmtpSecure}"/>
                   <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                     <StackPanel Grid.Column="0"><TextBlock Classes="label" Text="Username / Email"/><TextBox Text="{Binding SmtpUsername}"/></StackPanel>
                     <StackPanel Grid.Column="1"><TextBlock Classes="label" Text="Password / App Password"/><TextBox Text="{Binding SmtpPassword}" PasswordChar="•"/></StackPanel>
                   </Grid>
-                  <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
+                  <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                     <StackPanel Grid.Column="0"><TextBlock Classes="label" Text="Sender Name"/><TextBox Text="{Binding SmtpFromName}"/></StackPanel>
                     <StackPanel Grid.Column="1"><TextBlock Classes="label" Text="Sender Email"/><TextBox Text="{Binding SmtpFromAddress}"/></StackPanel>
-                    <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Reply-To Email (optional)"/><TextBox Text="{Binding SmtpReplyTo}"/></StackPanel>
                   </Grid>
+                  <Expander Header="Advanced: Mail Server Settings" HorizontalAlignment="Stretch">
+                    <StackPanel Spacing="10" Margin="0,8,0,0">
+                      <Grid ColumnDefinitions="2*,100" ColumnSpacing="10">
+                        <StackPanel Grid.Column="0"><TextBlock Classes="label" Text="Mail Server"/><TextBox Text="{Binding SmtpHost}" Watermark="e.g., smtp.gmail.com"/></StackPanel>
+                        <StackPanel Grid.Column="1"><TextBlock Classes="label" Text="Port"/><TextBox Text="{Binding SmtpPort}"/></StackPanel>
+                      </Grid>
+                      <CheckBox Content="Use secure connection (recommended)" IsChecked="{Binding SmtpSecure}"/>
+                      <StackPanel><TextBlock Classes="label" Text="Reply-To Email (optional)"/><TextBox Text="{Binding SmtpReplyTo}"/></StackPanel>
+                    </StackPanel>
+                  </Expander>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="8">
                   <TextBox Width="240" Watermark="Test recipient email..." Text="{Binding TestEmailTo}"/>
@@ -120,21 +124,21 @@
                   <ComboBox ItemsSource="{Binding WaModes}" SelectedItem="{Binding SelectedWaMode}" HorizontalAlignment="Stretch"/>
                 </StackPanel>
                 <StackPanel Spacing="10" IsVisible="{Binding ShowWaMetaFields}">
-                  <Grid ColumnDefinitions="*,120" ColumnSpacing="10">
-                    <StackPanel Grid.Column="0"><TextBlock Classes="label" Text="Business Phone Number ID"/><TextBox Text="{Binding WaPhoneNumberId}"/></StackPanel>
-                    <StackPanel Grid.Column="1"><TextBlock Classes="label" Text="API Version"/><TextBox Text="{Binding WaApiVersion}"/></StackPanel>
-                  </Grid>
+                  <StackPanel><TextBlock Classes="label" Text="Business Phone Number ID"/><TextBox Text="{Binding WaPhoneNumberId}"/></StackPanel>
                   <TextBlock Classes="label" Text="Access Token"/>
                   <TextBox Text="{Binding WaAccessToken}" PasswordChar="•"/>
-                  <Expander Header="Advanced: Custom Message Template Names" HorizontalAlignment="Stretch">
-                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="8" Margin="0,8,0,0">
-                      <StackPanel Grid.Row="0" Grid.Column="0"><TextBlock Classes="label" Text="Appointment Booked"/><TextBox Text="{Binding WaTemplateBooked}" Watermark="appt_booked"/></StackPanel>
-                      <StackPanel Grid.Row="0" Grid.Column="1"><TextBlock Classes="label" Text="Appointment Confirmed"/><TextBox Text="{Binding WaTemplateConfirmed}" Watermark="appt_confirmed"/></StackPanel>
-                      <StackPanel Grid.Row="1" Grid.Column="0"><TextBlock Classes="label" Text="Appointment Rescheduled"/><TextBox Text="{Binding WaTemplateRescheduled}" Watermark="appt_rescheduled"/></StackPanel>
-                      <StackPanel Grid.Row="1" Grid.Column="1"><TextBlock Classes="label" Text="Appointment Cancelled"/><TextBox Text="{Binding WaTemplateCancelled}" Watermark="appt_cancelled"/></StackPanel>
-                      <StackPanel Grid.Row="2" Grid.Column="0"><TextBlock Classes="label" Text="Appointment Reminder"/><TextBox Text="{Binding WaTemplateReminder}" Watermark="appt_reminder"/></StackPanel>
-                      <StackPanel Grid.Row="2" Grid.Column="1"><TextBlock Classes="label" Text="Visit Report PDF"/><TextBox Text="{Binding WaTemplateReportPdf}" Watermark="report_pdf"/></StackPanel>
-                    </Grid>
+                  <Expander Header="Advanced: API Version &amp; Custom Message Templates" HorizontalAlignment="Stretch">
+                    <StackPanel Spacing="10" Margin="0,8,0,0">
+                      <StackPanel Width="180" HorizontalAlignment="Left"><TextBlock Classes="label" Text="API Version"/><TextBox Text="{Binding WaApiVersion}"/></StackPanel>
+                      <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="8">
+                        <StackPanel Grid.Row="0" Grid.Column="0"><TextBlock Classes="label" Text="Appointment Booked"/><TextBox Text="{Binding WaTemplateBooked}" Watermark="appt_booked"/></StackPanel>
+                        <StackPanel Grid.Row="0" Grid.Column="1"><TextBlock Classes="label" Text="Appointment Confirmed"/><TextBox Text="{Binding WaTemplateConfirmed}" Watermark="appt_confirmed"/></StackPanel>
+                        <StackPanel Grid.Row="1" Grid.Column="0"><TextBlock Classes="label" Text="Appointment Rescheduled"/><TextBox Text="{Binding WaTemplateRescheduled}" Watermark="appt_rescheduled"/></StackPanel>
+                        <StackPanel Grid.Row="1" Grid.Column="1"><TextBlock Classes="label" Text="Appointment Cancelled"/><TextBox Text="{Binding WaTemplateCancelled}" Watermark="appt_cancelled"/></StackPanel>
+                        <StackPanel Grid.Row="2" Grid.Column="0"><TextBlock Classes="label" Text="Appointment Reminder"/><TextBox Text="{Binding WaTemplateReminder}" Watermark="appt_reminder"/></StackPanel>
+                        <StackPanel Grid.Row="2" Grid.Column="1"><TextBlock Classes="label" Text="Visit Report PDF"/><TextBox Text="{Binding WaTemplateReportPdf}" Watermark="report_pdf"/></StackPanel>
+                      </Grid>
+                    </StackPanel>
                   </Expander>
                 </StackPanel>
                 <StackPanel Orientation="Horizontal" Spacing="8">
@@ -150,12 +154,17 @@
         <TabItem Header="Message History &amp; Help">
           <Border Classes="card" Margin="0,12,0,0">
             <StackPanel Spacing="10">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Classes="secondary" Content="Refresh" Command="{Binding LoadOutboxCommand}"/>
-                <Button Classes="secondary" Content="Open Logs Folder" Command="{Binding OpenLogsFolderCommand}"/>
-                <Button Classes="primary" Content="Export Support Bundle" Command="{Binding ExportSupportBundleCommand}"
-                        ToolTip.Tip="Save recent logs and system info as a .zip (no patient data included)"/>
-              </StackPanel>
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Classes="secondary" Content="Refresh" Command="{Binding LoadOutboxCommand}"/>
+                <TextBlock Classes="h2" Text="Message History" VerticalAlignment="Center"/>
+              </DockPanel>
+              <Expander Header="Advanced: Logs &amp; Technical Support" HorizontalAlignment="Stretch">
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+                  <Button Classes="secondary" Content="Open Logs Folder" Command="{Binding OpenLogsFolderCommand}"/>
+                  <Button Classes="secondary" Content="Export Support Bundle" Command="{Binding ExportSupportBundleCommand}"
+                          ToolTip.Tip="Save recent logs and system info as a .zip (no patient data included)"/>
+                </StackPanel>
+              </Expander>
               <ItemsControl ItemsSource="{Binding OutboxItems}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:OutboxRowVm">
@@ -167,10 +176,10 @@
                           <TextBlock Grid.Column="2" Text="{Binding Recipient}" FontSize="12" Foreground="{DynamicResource MlForegroundSecondary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                           <Border Grid.Column="3" CornerRadius="999" Padding="8,2" VerticalAlignment="Center"
                                   conv:StatusBadge.Bg="{Binding Status}">
-                            <TextBlock Text="{Binding StatusLabel}" FontSize="10" FontWeight="Bold"
+                            <TextBlock Text="{Binding StatusLabel}" FontSize="11.5" FontWeight="Bold"
                                        conv:StatusBadge.Fg="{Binding Status}"/>
                           </Border>
-                          <Button Grid.Column="4" Classes="secondary" Content="Retry" Padding="8,3" FontSize="11"
+                          <Button Grid.Column="4" Classes="secondary" Content="Retry" Padding="8,3" FontSize="11.5"
                                   IsVisible="{Binding CanRetry}"
                                   Command="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).RetryOutboxItemCommand}"
                                   CommandParameter="{Binding}"/>

@@ -145,6 +145,7 @@ public partial class PatientsViewModel : ViewModelBase
     public string CountSummary => TotalPatients == 1 ? "1 patient" : $"{TotalPatients} patients";
     public bool HasPatients => Patients.Count > 0;
     public bool IsEmptyStateVisible => !IsEditorOpen && !HasSelectedPatient;
+    public string ArchiveActionLabel => SelectedPatient?.IsActive == false ? "Restore" : "Archive";
     partial void OnHasSelectedPatientChanged(bool value) => OnPropertyChanged(nameof(IsEmptyStateVisible));
     partial void OnIsEditorOpenChanged(bool value) => OnPropertyChanged(nameof(IsEmptyStateVisible));
     partial void OnUnpaidCountChanged(int value)
@@ -225,7 +226,7 @@ public partial class PatientsViewModel : ViewModelBase
                 if (hasUnpaid) unpaid++;
                 Patients.Add(new PatientRow(
                     p.Id, p.PatientCode, p.FullName, p.PhoneE164,
-                    p.IsActive, p.IsActive ? "ACTIVE" : "ARCHIVED", hasUnpaid));
+                    p.IsActive, p.IsActive ? "Active" : "Archived", hasUnpaid));
             }
 
             TotalPatients = Patients.Count;
@@ -246,6 +247,7 @@ public partial class PatientsViewModel : ViewModelBase
     partial void OnSelectedPatientChanged(PatientRow? value)
     {
         HasSelectedPatient = value != null;
+        OnPropertyChanged(nameof(ArchiveActionLabel));
         if (value != null)
         {
             IsEditorOpen = false;

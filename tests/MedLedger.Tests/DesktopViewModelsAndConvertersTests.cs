@@ -56,6 +56,26 @@ public class DesktopViewModelsAndConvertersTests
     }
 
     [Fact]
+    public void DisplayLabel_StockTier_And_YesNo_Converters_Work()
+    {
+        var ci = CultureInfo.InvariantCulture;
+
+        Assert.Equal("Yes", YesNoConverter.Instance.Convert(true, typeof(string), null, ci));
+        Assert.Equal("No", YesNoConverter.Instance.Convert(false, typeof(string), null, ci));
+
+        Assert.Equal("In Stock", DisplayLabelConverter.Instance.Convert("IN_STOCK", typeof(string), null, ci));
+        Assert.Equal("Low Stock", DisplayLabelConverter.Instance.Convert("LOW STOCK", typeof(string), null, ci));
+        Assert.Equal("Out of Stock", DisplayLabelConverter.Instance.Convert("OUT_OF_STOCK", typeof(string), null, ci));
+        Assert.Equal("Checked In", DisplayLabelConverter.Instance.Convert("CHECKED_IN", typeof(string), null, ci));
+        Assert.Equal("Unpaid", DisplayLabelConverter.Instance.Convert("UNPAID", typeof(string), null, ci));
+
+        Assert.Equal("Most Used", StockTierLabelConverter.Instance.Convert("MOST", typeof(string), null, ci));
+        Assert.Equal("Occasional", StockTierLabelConverter.Instance.Convert("MODERATE", typeof(string), null, ci));
+        Assert.Equal("Rare", StockTierLabelConverter.Instance.Convert("LEAST", typeof(string), null, ci));
+        Assert.Equal("Not Used", StockTierLabelConverter.Instance.Convert("DORMANT", typeof(string), null, ci));
+    }
+
+    [Fact]
     public void SafeDecimal_SafeInt_And_EmptyFallback_Converters_Work()
     {
         var ci = CultureInfo.InvariantCulture;

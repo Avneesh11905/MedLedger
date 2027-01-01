@@ -21,6 +21,9 @@
           <SolidColorBrush x:Key="MlForegroundSecondary" Color="#334155"/>
           <SolidColorBrush x:Key="MlMuted" Color="#64748B"/>
           <SolidColorBrush x:Key="MlPlaceholder" Color="#94A3B8"/>
+          <SolidColorBrush x:Key="MlDisabledBg" Color="#E2E8F0"/>
+          <SolidColorBrush x:Key="MlDisabledBorder" Color="#CBD5E1"/>
+          <SolidColorBrush x:Key="MlDisabledFg" Color="#475569"/>
           <SolidColorBrush x:Key="MlDividerSubtle" Color="#1E293B"/>
           <SolidColorBrush x:Key="MlNavText" Color="#CBD5E1"/>
           <SolidColorBrush x:Key="MlNavTextMuted" Color="#94A3B8"/>
@@ -169,6 +172,9 @@
           <SolidColorBrush x:Key="MlForegroundSecondary" Color="#CBD5E1"/>
           <SolidColorBrush x:Key="MlMuted" Color="#94A3B8"/>
           <SolidColorBrush x:Key="MlPlaceholder" Color="#64748B"/>
+          <SolidColorBrush x:Key="MlDisabledBg" Color="#0A101D"/>
+          <SolidColorBrush x:Key="MlDisabledBorder" Color="#1A2740"/>
+          <SolidColorBrush x:Key="MlDisabledFg" Color="#94A3B8"/>
           <SolidColorBrush x:Key="MlDividerSubtle" Color="#1E2D45"/>
           <SolidColorBrush x:Key="MlNavText" Color="#94A3B8"/>
           <SolidColorBrush x:Key="MlNavTextMuted" Color="#64748B"/>
@@ -573,11 +579,12 @@
       <Setter Property="BorderThickness" Value="1.5"/>
     </Style>
     <Style Selector="TextBox:disabled /template/ Border#PART_BorderElement">
-      <Setter Property="Background" Value="{DynamicResource MlSurfaceAlt}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource MlBorderStrong}"/>
+      <Setter Property="Background" Value="{DynamicResource MlDisabledBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlDisabledBorder}"/>
     </Style>
     <Style Selector="TextBox:disabled">
-      <Setter Property="Opacity" Value="0.7"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlDisabledFg}"/>
+      <Setter Property="Opacity" Value="0.95"/>
     </Style>
 
     <!-- ComboBox -->
@@ -613,11 +620,12 @@
       <Setter Property="BorderThickness" Value="1.5"/>
     </Style>
     <Style Selector="ComboBox:disabled /template/ Border#Background">
-      <Setter Property="Background" Value="{DynamicResource MlSurfaceAlt}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource MlBorderStrong}"/>
+      <Setter Property="Background" Value="{DynamicResource MlDisabledBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlDisabledBorder}"/>
     </Style>
     <Style Selector="ComboBox:disabled">
-      <Setter Property="Opacity" Value="0.7"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlDisabledFg}"/>
+      <Setter Property="Opacity" Value="0.95"/>
     </Style>
     <Style Selector="ComboBox /template/ TextBlock#PlaceholderTextBlock">
       <Setter Property="Foreground" Value="{DynamicResource MlPlaceholder}"/>
@@ -792,11 +800,12 @@
       <Setter Property="BorderThickness" Value="0"/>
     </Style>
     <Style Selector="NumericUpDown:disabled /template/ Border#PART_Border">
-      <Setter Property="Background" Value="{DynamicResource MlSurfaceAlt}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource MlBorderStrong}"/>
+      <Setter Property="Background" Value="{DynamicResource MlDisabledBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlDisabledBorder}"/>
     </Style>
     <Style Selector="NumericUpDown:disabled">
-      <Setter Property="Opacity" Value="0.7"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlDisabledFg}"/>
+      <Setter Property="Opacity" Value="0.95"/>
     </Style>
 
     <!-- CalendarDatePicker & Calendar -->
@@ -911,11 +920,12 @@
       <Setter Property="Foreground" Value="{DynamicResource MlBorderFocus}"/>
     </Style>
     <Style Selector="CalendarDatePicker:disabled /template/ Border#PART_Border">
-      <Setter Property="Background" Value="{DynamicResource MlSurfaceAlt}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource MlBorderStrong}"/>
+      <Setter Property="Background" Value="{DynamicResource MlDisabledBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlDisabledBorder}"/>
     </Style>
     <Style Selector="CalendarDatePicker:disabled">
-      <Setter Property="Opacity" Value="0.7"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlDisabledFg}"/>
+      <Setter Property="Opacity" Value="0.95"/>
     </Style>
 
     <!-- TimePicker -->
@@ -1032,11 +1042,12 @@
       <Setter Property="BorderThickness" Value="1.5"/>
     </Style>
     <Style Selector="TimePicker:disabled /template/ Button#PART_FlyoutButton">
-      <Setter Property="Background" Value="{DynamicResource MlSurfaceAlt}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource MlBorderStrong}"/>
+      <Setter Property="Background" Value="{DynamicResource MlDisabledBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlDisabledBorder}"/>
     </Style>
     <Style Selector="TimePicker:disabled">
-      <Setter Property="Opacity" Value="0.7"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlDisabledFg}"/>
+      <Setter Property="Opacity" Value="0.95"/>
     </Style>
 
     <!-- TimePickerPresenter Flyout -->
@@ -1302,11 +1313,13 @@
       <Setter Property="Background" Value="{DynamicResource MlPrimarySoftBg}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource MlBorderFocus}"/>
       <Setter Property="BorderThickness" Value="3,0,0,1"/>
+      <Setter Property="Padding" Value="9,10,12,10"/>
     </Style>
     <Style Selector="ListBox.data-table ListBoxItem:selected:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="{DynamicResource MlPrimaryTintBg}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource MlBorderFocus}"/>
       <Setter Property="BorderThickness" Value="3,0,0,1"/>
+      <Setter Property="Padding" Value="9,10,12,10"/>
     </Style>
 
     <!-- Global Sleek ScrollBar -->

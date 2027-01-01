@@ -80,15 +80,15 @@
                     CornerRadius="999" Padding="10,3" VerticalAlignment="Center">
               <TextBlock Text="{Binding CountSummary}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MlForegroundSecondary}"/>
             </Border>
-            <TextBlock Text="DIRECTORY" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource MlLink}" VerticalAlignment="Center"/>
+            <TextBlock Text="Directory" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource MlLink}" VerticalAlignment="Center"/>
           </DockPanel>
 
           <Border Grid.Row="1" Background="{DynamicResource MlSurfaceAlt}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="0,1,0,1" Padding="12,10">
             <Grid ColumnDefinitions="*,128,72,108" ColumnSpacing="10">
-              <TextBlock Grid.Column="0" Text="SUPPLIER" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
-              <TextBlock Grid.Column="1" Text="PHONE" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
-              <TextBlock Grid.Column="2" Text="ORDERS" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}" HorizontalAlignment="Right"/>
-              <TextBlock Grid.Column="3" Text="STATUS" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}" HorizontalAlignment="Right"/>
+              <TextBlock Grid.Column="0" Text="Supplier" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
+              <TextBlock Grid.Column="1" Text="Phone" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
+              <TextBlock Grid.Column="2" Text="Orders" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}" HorizontalAlignment="Right"/>
+              <TextBlock Grid.Column="3" Text="Status" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}" HorizontalAlignment="Right"/>
             </Grid>
           </Border>
 
@@ -105,7 +105,7 @@
                              HorizontalAlignment="Right" VerticalAlignment="Center"/>
                   <Border Grid.Column="3" CornerRadius="999" Padding="9,3" HorizontalAlignment="Right" VerticalAlignment="Center"
                           conv:StatusBadge.Bg="{Binding StatusBadgeKey}">
-                    <TextBlock Text="{Binding StatusBadgeText}" FontSize="11" FontWeight="Bold"
+                    <TextBlock Text="{Binding StatusBadgeText}" FontSize="11.5" FontWeight="Bold"
                                conv:StatusBadge.Fg="{Binding StatusBadgeKey}"/>
                   </Border>
                 </Grid>
@@ -143,7 +143,7 @@
           <ScrollViewer IsVisible="{Binding IsEditorOpen}" Padding="0,0,10,0">
             <StackPanel Spacing="12">
               <StackPanel Spacing="2">
-                <TextBlock Text="SUPPLIER PROFILE" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
+                <TextBlock Text="Supplier Profile" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
                 <TextBlock Classes="h2" Text="{Binding EditorTitle}"/>
               </StackPanel>
               <Separator Background="{DynamicResource MlBorder}"/>
@@ -188,7 +188,7 @@
                       <Button Classes="secondary" Content="More ▾" Padding="10,5" FontSize="12">
                         <Button.Flyout>
                           <MenuFlyout Placement="BottomEdgeAlignedRight">
-                            <MenuItem Header="Archive / Restore" Command="{Binding ToggleArchiveCommand}"/>
+                            <MenuItem Header="{Binding ArchiveActionLabel}" Command="{Binding ToggleArchiveCommand}"/>
                             <Separator/>
                             <MenuItem Classes="danger" Header="Delete" Command="{Binding DeleteSupplierCommand}"/>
                           </MenuFlyout>
@@ -214,19 +214,19 @@
                   <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
                     <Border Grid.Column="0" Background="{DynamicResource MlCard}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="1" CornerRadius="8" Padding="12,8">
                       <StackPanel Spacing="1">
-                        <TextBlock Text="ORDERS" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource MlMuted}"/>
+                        <TextBlock Text="Orders" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlMuted}"/>
                         <TextBlock Text="{Binding SelectedSupplier.RestockCount}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource MlForeground}"/>
                       </StackPanel>
                     </Border>
                     <Border Grid.Column="1" Background="{DynamicResource MlCard}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="1" CornerRadius="8" Padding="12,8">
                       <StackPanel Spacing="1">
-                        <TextBlock Text="TOTAL PAID" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource MlMuted}"/>
+                        <TextBlock Text="Total Paid" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlMuted}"/>
                         <TextBlock Text="{Binding SelectedSupplier.PaidText}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
                       </StackPanel>
                     </Border>
                     <Border Grid.Column="2" Background="{DynamicResource MlCard}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="1" CornerRadius="8" Padding="12,8">
                       <StackPanel Spacing="1">
-                        <TextBlock Text="UNPAID DUE" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource MlMuted}"/>
+                        <TextBlock Text="Unpaid Due" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlMuted}"/>
                         <TextBlock Text="{Binding SelectedSupplier.UnpaidText}" FontSize="18" FontWeight="Bold"
                                    Classes="unpaid-value" Classes.has-unpaid="{Binding SelectedSupplier.HasUnpaid}"/>
                       </StackPanel>
@@ -238,7 +238,7 @@
               <!-- Purchase Ledger -->
               <DockPanel>
                 <CheckBox DockPanel.Dock="Right" Content="Unpaid only" IsChecked="{Binding OnlyUnpaidTxs}" FontSize="11.5" VerticalAlignment="Center"/>
-                <TextBlock Text="PURCHASE LEDGER" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}" VerticalAlignment="Center"/>
+                <TextBlock Text="Purchase History" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}" VerticalAlignment="Center"/>
               </DockPanel>
 
               <ItemsControl ItemsSource="{Binding Transactions}">
@@ -258,12 +258,12 @@
                           <TextBlock Text="{Binding CostText}" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource MlForeground}" HorizontalAlignment="Right"/>
                           <Border IsVisible="{Binding HasPaymentStatus}" CornerRadius="999" Padding="8,2" HorizontalAlignment="Right"
                                   conv:StatusBadge.Bg="{Binding PaymentStatus}">
-                            <TextBlock Text="{Binding PaymentStatus}" FontSize="9.5" FontWeight="Bold"
+                            <TextBlock Text="{Binding PaymentStatus, Converter={x:Static conv:DisplayLabelConverter.Instance}}" FontSize="11.5" FontWeight="Bold"
                                        conv:StatusBadge.Fg="{Binding PaymentStatus}"/>
                           </Border>
                         </StackPanel>
                         <Button Grid.Column="2" IsVisible="{Binding CanMarkPaid}" Classes="secondary" Content="Mark Paid"
-                                Padding="10,4" FontSize="11" VerticalAlignment="Center"
+                                Padding="10,4" FontSize="11.5" VerticalAlignment="Center"
                                 Command="{Binding $parent[UserControl].((vm:SuppliersViewModel)DataContext).MarkTxPaidCommand}"
                                 CommandParameter="{Binding}"/>
                       </Grid>
