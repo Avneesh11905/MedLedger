@@ -36,6 +36,25 @@ public class DesktopViewModelsAndConvertersTests
         Assert.Equal(Color.Parse(expectedFg), fg.Color);
     }
 
+    [Theory]
+    [InlineData("IN_STOCK", "#052E16", "#4ADE80")]
+    [InlineData("PAID", "#052E16", "#4ADE80")]
+    [InlineData("LOW_STOCK", "#3B2B08", "#FDE047")]
+    [InlineData("SCHEDULED", "#3B2B08", "#FDE047")]
+    [InlineData("CRITICAL", "#431407", "#FDBA74")]
+    [InlineData("UNPAID", "#431407", "#FDBA74")]
+    [InlineData("OUT_OF_STOCK", "#3B1219", "#FCA5A5")]
+    [InlineData("DEAD_LETTER", "#3B1219", "#FCA5A5")]
+    [InlineData("CONFIRMED", "#082F49", "#7DD3FC")]
+    [InlineData("MODERATE", "#2E1065", "#C4B5FD")]
+    [InlineData("UNKNOWN", "#1E293B", "#CBD5E1")]
+    public void ThemeManager_Dark_StatusColors_Match_Spec(string status, string expectedBg, string expectedFg)
+    {
+        var (bg, fg) = ThemeManager.ResolveStatusColors(status, isDark: true);
+        Assert.Equal(expectedBg, bg);
+        Assert.Equal(expectedFg, fg);
+    }
+
     [Fact]
     public void SafeDecimal_SafeInt_And_EmptyFallback_Converters_Work()
     {
@@ -147,6 +166,49 @@ public class DesktopViewModelsAndConvertersTests
         Assert.Equal("Save Changes", vm.SaveButtonLabel);
         vm.Cancel();
         Assert.Null(await cancelTask);
+    }
+
+    [Fact]
+    public async Task MedicineEntryDialogViewModel_Selecting_Bottle_Resets_Leftover_Tablet_Qty_To_One()
+    {
+        var vm = new MedicineEntryDialogViewModel();
+        var draft = new PrescriptionLineVm
+        {
+            MedicineName = "",
+            Unit = "TABLET",
+            DispensingSource = "IN_CLINIC",
+            Frequency = "Morning & Night (1-0-1)",
+            Duration = "5 days",
+            QuantityPrescribed = 1m,
+            QuantityDispensed = 1m
+        };
+        draft.RecalculateEstimatedQuantity();
+        Assert.Equal(10m, draft.QuantityPrescribed);
+
+        var bottle = new MedicinePickerOption(Guid.NewGuid(), "Honicof [IN STOCK: 19 btls]", "Honicof", "BOTTLE", 85m, "IN_STOCK");
+        var tablet = new MedicinePickerOption(Guid.NewGuid(), "Crocin [IN STOCK: 50 tabs]", "Crocin", "TABLET", 5m, "IN_STOCK");
+        var task = vm.ShowAsync("Add Medicine", draft, isEditing: false, catalog: [bottle, tablet]);
+
+        vm.SelectedMedicineChoice = vm.AllMedicineChoices.Single(x => x.Name == "Honicof");
+        Assert.Equal("BOTTLE", draft.Unit);
+        Assert.Equal(1m, draft.QuantityPrescribed);
+        Assert.Equal(1m, draft.QuantityDispensed);
+
+        vm.SelectedMedicineChoice = vm.AllMedicineChoices.Single(x => x.Name == "Crocin");
+        Assert.Equal("TABLET", draft.Unit);
+        Assert.Equal(10m, draft.QuantityPrescribed);
+        Assert.Equal(10m, draft.QuantityDispensed);
+
+        // Switching back from TABLET (10) to BOTTLE resets to 1
+        vm.SelectedMedicineChoice = vm.AllMedicineChoices.Single(x => x.Name == "Honicof");
+        Assert.Equal(1m, draft.QuantityPrescribed);
+        Assert.Equal(1m, draft.QuantityDispensed);
+
+        vm.Save();
+        var saved = await task;
+        Assert.NotNull(saved);
+        Assert.Equal(1m, saved!.QuantityPrescribed);
+        Assert.Equal(1m, saved.QuantityDispensed);
     }
 
     [Fact]
@@ -301,8 +363,11 @@ public class DesktopViewModelsAndConvertersTests
         await fx.Inventory.RestockAsync(mLow.Id, new RestockCommand(5m, "TABLET", "B1", null, null));
         await fx.Inventory.RestockAsync(mCrit.Id, new RestockCommand(2m, "TABLET", "B1", null, null));
 
-        var a1 = (await fx.Appointments.BookAsync(new BookAppointmentCommand(p.Id, DateTimeOffset.UtcNow, 15, "Headache", null, true, false))).Value!;
-        var a2 = (await fx.Appointments.BookAsync(new BookAppointmentCommand(p.Id, DateTimeOffset.UtcNow.AddMinutes(30), 15, "Fever", null, false, false))).Value!;
+        var localDay = DateOnly.FromDateTime(DateTime.Now);
+        var slot1 = new DateTimeOffset(localDay.ToDateTime(new TimeOnly(10, 0), DateTimeKind.Local)).ToUniversalTime();
+        var slot2 = slot1.AddMinutes(30);
+        var a1 = (await fx.Appointments.BookAsync(new BookAppointmentCommand(p.Id, slot1, 15, "Headache", null, true, false))).Value!;
+        var a2 = (await fx.Appointments.BookAsync(new BookAppointmentCommand(p.Id, slot2, 15, "Fever", null, false, false))).Value!;
 
         var vm = new DashboardViewModel(fx.Appointments, fx.Inventory, fx.Patients);
         Guid? openedId = null;

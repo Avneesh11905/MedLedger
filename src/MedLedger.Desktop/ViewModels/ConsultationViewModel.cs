@@ -134,8 +134,8 @@ public partial class ConsultationViewModel : ViewModelBase
     public bool IsMedicineChargeEditable => HasClinicMedicines && !WaiveMedicineCharge;
     public string ConsultationFeeText => $"{ScaledMath.CurrencySymbol(CurrencyCode)}{EffectiveConsultationFee:N2}";
     public string ConsultationFeeBillLabel => WaiveConsultationFee ? "Consultation Fee (waived)" : "Consultation Fee";
-    public string ConsultationFeeLabelColor => WaiveConsultationFee ? "#94A3B8" : "#475569";
-    public string ConsultationFeeAmountColor => WaiveConsultationFee ? "#94A3B8" : "#0F172A";
+    public string ConsultationFeeLabelColor => WaiveConsultationFee ? ThemeManager.Pick("#94A3B8", "#64748B") : ThemeManager.Pick("#475569", "#94A3B8");
+    public string ConsultationFeeAmountColor => WaiveConsultationFee ? ThemeManager.Pick("#94A3B8", "#64748B") : ThemeManager.Pick("#0F172A", "#E2E8F0");
     public string ConsultationFeeHintText => WaiveConsultationFee
         ? (_previousConsultationFee > 0m ? $"Waived ({ScaledMath.CurrencySymbol(CurrencyCode)}{_previousConsultationFee:N2})" : "Waived")
         : "";
@@ -210,7 +210,7 @@ public partial class ConsultationViewModel : ViewModelBase
     public string SubtotalText => $"{ScaledMath.CurrencySymbol(CurrencyCode)}{GrossSubtotal:N2}";
     public string DiscountLabel => DiscountPercent > 0 ? $"Discount ({DiscountPercent}%)" : "Discount";
     public string DiscountAmountText => DiscountAmount > 0m ? $"-{ScaledMath.CurrencySymbol(CurrencyCode)}{DiscountAmount:N2}" : $"{ScaledMath.CurrencySymbol(CurrencyCode)}0.00";
-    public string DiscountAmountColor => DiscountAmount > 0m ? "#B45309" : "#64748B";
+    public string DiscountAmountColor => DiscountAmount > 0m ? ThemeManager.Pick("#B45309", "#FCD34D") : ThemeManager.Pick("#64748B", "#94A3B8");
     public string DiscountHintText => DiscountPercent > 0
         ? $"Saves {ScaledMath.CurrencySymbol(CurrencyCode)}{DiscountAmount:N2} off subtotal."
         : "Whole % (0–100%).";

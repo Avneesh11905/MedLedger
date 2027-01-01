@@ -25,19 +25,19 @@
       <Border Classes="kpi" Margin="6,0">
         <StackPanel Spacing="2">
           <TextBlock Classes="muted" Text="Suppliers" FontSize="11.5"/>
-          <TextBlock Text="{Binding TotalSuppliers}" FontSize="22" FontWeight="Bold" Foreground="#0F172A"/>
+          <TextBlock Text="{Binding TotalSuppliers}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource MlForeground}"/>
         </StackPanel>
       </Border>
       <Border Classes="kpi" Margin="6,0">
         <StackPanel Spacing="2">
           <TextBlock Classes="muted" Text="Total Orders" FontSize="11.5"/>
-          <TextBlock Text="{Binding TotalOrders}" FontSize="22" FontWeight="Bold" Foreground="#0F172A"/>
+          <TextBlock Text="{Binding TotalOrders}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource MlForeground}"/>
         </StackPanel>
       </Border>
       <Border Classes="kpi" Margin="6,0">
         <StackPanel Spacing="2">
           <TextBlock Classes="muted" Text="Total Paid" FontSize="11.5"/>
-          <TextBlock Text="{Binding TotalPaidText}" FontSize="22" FontWeight="Bold" Foreground="#0F766E"/>
+          <TextBlock Text="{Binding TotalPaidText}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
         </StackPanel>
       </Border>
       <Border Classes="kpi" Margin="6,0">
@@ -60,19 +60,19 @@
       <Border Grid.Column="0" Classes="card" Padding="0" ClipToBounds="True">
         <Grid RowDefinitions="Auto,Auto,*">
           <DockPanel Grid.Row="0" Margin="12,10">
-            <Border DockPanel.Dock="Right" Background="#F1F5F9" BorderBrush="#E2E8F0" BorderThickness="1"
+            <Border DockPanel.Dock="Right" Background="{DynamicResource MlSurfaceAlt}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="1"
                     CornerRadius="999" Padding="10,3" VerticalAlignment="Center">
-              <TextBlock Text="{Binding CountSummary}" FontSize="12" FontWeight="SemiBold" Foreground="#475569"/>
+              <TextBlock Text="{Binding CountSummary}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MlForegroundSecondary}"/>
             </Border>
-            <TextBlock Text="DIRECTORY" FontSize="12" FontWeight="Bold" Foreground="#0F766E" VerticalAlignment="Center"/>
+            <TextBlock Text="DIRECTORY" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource MlLink}" VerticalAlignment="Center"/>
           </DockPanel>
 
-          <Border Grid.Row="1" Background="#F1F5F9" BorderBrush="#E2E8F0" BorderThickness="0,1,0,1" Padding="12,10">
+          <Border Grid.Row="1" Background="{DynamicResource MlSurfaceAlt}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="0,1,0,1" Padding="12,10">
             <Grid ColumnDefinitions="*,128,72,108" ColumnSpacing="10">
-              <TextBlock Grid.Column="0" Text="SUPPLIER" FontSize="11.5" FontWeight="Bold" Foreground="#475569"/>
-              <TextBlock Grid.Column="1" Text="PHONE" FontSize="11.5" FontWeight="Bold" Foreground="#475569"/>
-              <TextBlock Grid.Column="2" Text="ORDERS" FontSize="11.5" FontWeight="Bold" Foreground="#475569" HorizontalAlignment="Right"/>
-              <TextBlock Grid.Column="3" Text="STATUS" FontSize="11.5" FontWeight="Bold" Foreground="#475569" HorizontalAlignment="Right"/>
+              <TextBlock Grid.Column="0" Text="SUPPLIER" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
+              <TextBlock Grid.Column="1" Text="PHONE" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
+              <TextBlock Grid.Column="2" Text="ORDERS" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}" HorizontalAlignment="Right"/>
+              <TextBlock Grid.Column="3" Text="STATUS" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}" HorizontalAlignment="Right"/>
             </Grid>
           </Border>
 
@@ -81,11 +81,11 @@
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:SupplierRow">
                 <Grid ColumnDefinitions="*,128,72,108" ColumnSpacing="10">
-                  <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="14.5" FontWeight="SemiBold" Foreground="#0F172A"
+                  <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}"
                              TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                  <TextBlock Grid.Column="1" Text="{Binding PhoneText}" FontSize="13.5" Foreground="#475569"
+                  <TextBlock Grid.Column="1" Text="{Binding PhoneText}" FontSize="13.5" Foreground="{DynamicResource MlForegroundSecondary}"
                              TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                  <TextBlock Grid.Column="2" Text="{Binding RestockCount}" FontSize="13.5" FontWeight="Medium" Foreground="#334155"
+                  <TextBlock Grid.Column="2" Text="{Binding RestockCount}" FontSize="13.5" FontWeight="Medium" Foreground="{DynamicResource MlForegroundSecondary}"
                              HorizontalAlignment="Right" VerticalAlignment="Center"/>
                   <Border Grid.Column="3" CornerRadius="999" Padding="9,3" HorizontalAlignment="Right" VerticalAlignment="Center"
                           Background="{Binding StatusBadgeBg}">
@@ -99,8 +99,8 @@
 
           <StackPanel Grid.Row="2" IsVisible="{Binding !HasSuppliers}"
                       VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6" Margin="16">
-            <TextBlock Text="No matching suppliers" FontSize="13.5" FontWeight="SemiBold" Foreground="#475569" HorizontalAlignment="Center"/>
-            <TextBlock Text="Try a different search or add a new supplier." FontSize="12" Foreground="#94A3B8" HorizontalAlignment="Center" TextAlignment="Center"/>
+            <TextBlock Text="No matching suppliers" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource MlForegroundSecondary}" HorizontalAlignment="Center"/>
+            <TextBlock Text="Try a different search or add a new supplier." FontSize="12" Foreground="{DynamicResource MlPlaceholder}" HorizontalAlignment="Center" TextAlignment="Center"/>
           </StackPanel>
         </Grid>
       </Border>
@@ -111,26 +111,26 @@
           <!-- Centered Empty State -->
           <StackPanel IsVisible="{Binding IsEmptyStateVisible}"
                       VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" MaxWidth="320">
-            <Border Width="52" Height="52" CornerRadius="26" Background="#F0FDFA" BorderBrush="#99F6E4" BorderThickness="1"
+            <Border Width="52" Height="52" CornerRadius="26" Background="{DynamicResource MlPrimarySoftBg}" BorderBrush="{DynamicResource MlPrimarySoftBorder}" BorderThickness="1"
                     HorizontalAlignment="Center">
               <Canvas Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <Path Data="M 3,10 L 5,4 H 19 L 21,10 M 4,10 V 20 H 20 V 10 M 9,20 V 14 H 15 V 20"
-                      Stroke="#0D9488" StrokeThickness="1.7" StrokeLineCap="Round" StrokeJoin="Round"/>
+                      Stroke="{DynamicResource MlLink}" StrokeThickness="1.7" StrokeLineCap="Round" StrokeJoin="Round"/>
               </Canvas>
             </Border>
-            <TextBlock Text="Select a supplier" FontSize="15" FontWeight="SemiBold" Foreground="#0F172A" HorizontalAlignment="Center"/>
+            <TextBlock Text="Select a supplier" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}" HorizontalAlignment="Center"/>
             <TextBlock Text="Choose a distributor from the directory to inspect orders, GSTIN, and unpaid payables."
-                       FontSize="12.5" Foreground="#64748B" TextAlignment="Center" TextWrapping="Wrap"/>
+                       FontSize="12.5" Foreground="{DynamicResource MlMuted}" TextAlignment="Center" TextWrapping="Wrap"/>
           </StackPanel>
 
           <!-- Editor -->
           <ScrollViewer IsVisible="{Binding IsEditorOpen}" Padding="0,0,10,0">
             <StackPanel Spacing="12">
               <StackPanel Spacing="2">
-                <TextBlock Text="SUPPLIER PROFILE" FontSize="10.5" FontWeight="Bold" Foreground="#0F766E"/>
+                <TextBlock Text="SUPPLIER PROFILE" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
                 <TextBlock Classes="h2" Text="{Binding EditorTitle}"/>
               </StackPanel>
-              <Separator Background="#E2E8F0"/>
+              <Separator Background="{DynamicResource MlBorder}"/>
               <StackPanel>
                 <TextBlock Classes="label" Text="Supplier Name *"/>
                 <TextBox Text="{Binding Name}" Watermark="e.g., Apollo Distributors"/>
@@ -164,7 +164,7 @@
           <ScrollViewer IsVisible="{Binding IsDetailVisible}" Padding="0,0,10,0">
             <StackPanel Spacing="14">
               <!-- Supplier Header Card -->
-              <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="14,12">
+              <Border Background="{DynamicResource MlBackground}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="1" CornerRadius="10" Padding="14,12">
                 <StackPanel Spacing="12">
                   <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
@@ -173,13 +173,13 @@
                       <Button Classes="danger" Content="Delete" Padding="10,4" FontSize="11.5" Command="{Binding DeleteSupplierCommand}"/>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-                      <Border Width="42" Height="42" CornerRadius="21" Background="#CCFBF1" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding SelectedSupplier.Initials}" FontSize="14" FontWeight="Bold" Foreground="#0F766E"
+                      <Border Width="42" Height="42" CornerRadius="21" Background="{DynamicResource MlPrimaryTintBg}" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding SelectedSupplier.Initials}" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource MlLink}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                       </Border>
                       <StackPanel Spacing="2" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding SelectedSupplier.Name}" FontSize="17" FontWeight="Bold" Foreground="#0F172A"/>
-                        <TextBlock FontSize="12" Foreground="#64748B">
+                        <TextBlock Text="{Binding SelectedSupplier.Name}" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource MlForeground}"/>
+                        <TextBlock FontSize="12" Foreground="{DynamicResource MlMuted}">
                           <Run Text="{Binding SelectedSupplier.PhoneText}"/>
                           <Run Text="  •  GSTIN: "/>
                           <Run Text="{Binding SelectedSupplier.GstText}"/>
@@ -189,22 +189,22 @@
                   </DockPanel>
 
                   <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
-                    <Border Grid.Column="0" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="12,8">
+                    <Border Grid.Column="0" Background="{DynamicResource MlCard}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="1" CornerRadius="8" Padding="12,8">
                       <StackPanel Spacing="1">
-                        <TextBlock Text="ORDERS" FontSize="9.5" FontWeight="Bold" Foreground="#64748B"/>
-                        <TextBlock Text="{Binding SelectedSupplier.RestockCount}" FontSize="18" FontWeight="Bold" Foreground="#0F172A"/>
+                        <TextBlock Text="ORDERS" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource MlMuted}"/>
+                        <TextBlock Text="{Binding SelectedSupplier.RestockCount}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource MlForeground}"/>
                       </StackPanel>
                     </Border>
-                    <Border Grid.Column="1" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="12,8">
+                    <Border Grid.Column="1" Background="{DynamicResource MlCard}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="1" CornerRadius="8" Padding="12,8">
                       <StackPanel Spacing="1">
-                        <TextBlock Text="TOTAL PAID" FontSize="9.5" FontWeight="Bold" Foreground="#64748B"/>
-                        <TextBlock Text="{Binding SelectedSupplier.PaidText}" FontSize="18" FontWeight="Bold" Foreground="#0F766E"/>
+                        <TextBlock Text="TOTAL PAID" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource MlMuted}"/>
+                        <TextBlock Text="{Binding SelectedSupplier.PaidText}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
                       </StackPanel>
                     </Border>
-                    <Border Grid.Column="2" Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="12,8">
+                    <Border Grid.Column="2" Background="{DynamicResource MlCard}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="1" CornerRadius="8" Padding="12,8">
                       <StackPanel Spacing="1">
-                        <TextBlock Text="UNPAID DUE" FontSize="9.5" FontWeight="Bold" Foreground="#64748B"/>
-                        <TextBlock Text="{Binding SelectedSupplier.UnpaidText}" FontSize="18" FontWeight="Bold" Foreground="#9A3412"/>
+                        <TextBlock Text="UNPAID DUE" FontSize="9.5" FontWeight="Bold" Foreground="{DynamicResource MlMuted}"/>
+                        <TextBlock Text="{Binding SelectedSupplier.UnpaidText}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource MlStatusOrangeFg}"/>
                       </StackPanel>
                     </Border>
                   </Grid>
@@ -214,28 +214,28 @@
               <!-- Purchase Ledger -->
               <DockPanel>
                 <CheckBox DockPanel.Dock="Right" Content="Unpaid only" IsChecked="{Binding OnlyUnpaidTxs}" FontSize="11.5" VerticalAlignment="Center"/>
-                <TextBlock Text="PURCHASE LEDGER" FontSize="10.5" FontWeight="Bold" Foreground="#0F766E" VerticalAlignment="Center"/>
+                <TextBlock Text="PURCHASE LEDGER" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}" VerticalAlignment="Center"/>
               </DockPanel>
 
               <ItemsControl ItemsSource="{Binding Transactions}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:SupplierTxRow">
-                    <Border Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,0,0,8">
+                    <Border Background="{DynamicResource MlCard}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,0,0,8">
                       <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
                         <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                          <TextBlock Text="{Binding MedicineName}" FontSize="13" FontWeight="SemiBold" Foreground="#0F172A"/>
-                          <TextBlock FontSize="11.5" Foreground="#64748B">
+                          <TextBlock Text="{Binding MedicineName}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}"/>
+                          <TextBlock FontSize="11.5" Foreground="{DynamicResource MlMuted}">
                             <Run Text="{Binding DateLocal}"/>
                             <Run Text="  •  "/>
                             <Run Text="{Binding QtyText}"/>
                           </TextBlock>
                         </StackPanel>
                         <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="2">
-                          <TextBlock Text="{Binding CostText}" FontSize="13" FontWeight="Bold" Foreground="#0F172A" HorizontalAlignment="Right"/>
+                          <TextBlock Text="{Binding CostText}" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource MlForeground}" HorizontalAlignment="Right"/>
                           <Border IsVisible="{Binding HasPaymentStatus}" CornerRadius="999" Padding="8,2" HorizontalAlignment="Right"
-                                  Background="{Binding PaymentStatus, Converter={x:Static conv:StatusBadgeBackgroundConverter.Instance}}">
+                                  conv:StatusBadge.Bg="{Binding PaymentStatus}">
                             <TextBlock Text="{Binding PaymentStatus}" FontSize="9.5" FontWeight="Bold"
-                                       Foreground="{Binding PaymentStatus, Converter={x:Static conv:StatusBadgeForegroundConverter.Instance}}"/>
+                                       conv:StatusBadge.Fg="{Binding PaymentStatus}"/>
                           </Border>
                         </StackPanel>
                         <Button Grid.Column="2" IsVisible="{Binding CanMarkPaid}" Classes="warning" Content="Mark Paid"
@@ -247,7 +247,7 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-              <Border IsVisible="{Binding !Transactions.Count}" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1"
+              <Border IsVisible="{Binding !Transactions.Count}" Background="{DynamicResource MlBackground}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="1"
                       CornerRadius="8" Padding="18">
                 <TextBlock Classes="muted" HorizontalAlignment="Center" Text="No restock purchases recorded for this supplier yet."/>
               </Border>

@@ -1,3 +1,4 @@
+using MedLedger.Desktop.Helpers;
 using CommunityToolkit.Mvvm.ComponentModel;
 using MedLedger.SharedKernel;
 
@@ -45,8 +46,8 @@ public partial class PrescriptionLineVm : ObservableObject
     public bool CanReturnStock => StockDeducted && !HasReturnReversal;
     public bool IsInClinic => DispensingSource == "IN_CLINIC";
     public string SourceShortLabel => IsInClinic ? "In Clinic" : "Pharmacy";
-    public string SourceBadgeBg => IsInClinic ? "#F0FDFA" : "#EFF6FF";
-    public string SourceBadgeFg => IsInClinic ? "#0F766E" : "#1D4ED8";
+    public string SourceBadgeBg => IsInClinic ? ThemeManager.Pick("#F0FDFA", "#0A2929") : ThemeManager.Pick("#EFF6FF", "#0F2540");
+    public string SourceBadgeFg => IsInClinic ? ThemeManager.Pick("#0F766E", "#5EEAD4") : ThemeManager.Pick("#1D4ED8", "#93C5FD");
     public string DoseRouteSummary => string.Join(" • ", new[]
     {
         string.IsNullOrWhiteSpace(Dosage) ? null : Dosage.Trim(),
@@ -295,8 +296,8 @@ public partial class PrescriptionLineVm : ObservableObject
 
 public sealed record BillLineVm(string Label, string AmountText, bool IsMuted = false)
 {
-    public string LabelColor => IsMuted ? "#94A3B8" : "#475569";
-    public string AmountColor => IsMuted ? "#94A3B8" : "#0F172A";
+    public string LabelColor => IsMuted ? ThemeManager.Pick("#94A3B8", "#64748B") : ThemeManager.Pick("#475569", "#94A3B8");
+    public string AmountColor => IsMuted ? ThemeManager.Pick("#94A3B8", "#64748B") : ThemeManager.Pick("#0F172A", "#E2E8F0");
 }
 
 public sealed record MedicinePickerOption(Guid Id, string Display, string GenericName, string BaseUnit, decimal UnitPrice, string StockStatus)

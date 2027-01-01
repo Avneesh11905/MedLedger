@@ -29,8 +29,14 @@ public sealed record SupplierRow(
         }
     }
     public string StatusBadgeText => !IsActive ? "ARCHIVED" : (HasUnpaid ? $"DUE {UnpaidText}" : (RestockCount > 0 ? "SETTLED" : "NEW"));
-    public string StatusBadgeBg => !IsActive ? "#F1F5F9" : (HasUnpaid ? "#FFEDD5" : (RestockCount > 0 ? "#DCFCE7" : "#E0F2FE"));
-    public string StatusBadgeFg => !IsActive ? "#64748B" : (HasUnpaid ? "#9A3412" : (RestockCount > 0 ? "#166534" : "#0369A1"));
+    public string StatusBadgeBg => !IsActive
+        ? ThemeManager.Pick("#F1F5F9", "#1E293B")
+        : (HasUnpaid ? ThemeManager.Pick("#FFEDD5", "#431407")
+            : (RestockCount > 0 ? ThemeManager.Pick("#DCFCE7", "#052E16") : ThemeManager.Pick("#E0F2FE", "#082F49")));
+    public string StatusBadgeFg => !IsActive
+        ? ThemeManager.Pick("#475569", "#CBD5E1")
+        : (HasUnpaid ? ThemeManager.Pick("#9A3412", "#FDBA74")
+            : (RestockCount > 0 ? ThemeManager.Pick("#166534", "#4ADE80") : ThemeManager.Pick("#075985", "#7DD3FC")));
 }
 
 public sealed record SupplierTxRow(
@@ -79,7 +85,7 @@ public partial class SuppliersViewModel : ViewModelBase
     [ObservableProperty] private string _totalPaidText = "₹0.00";
     [ObservableProperty] private string _totalUnpaidText = "₹0.00";
     [ObservableProperty] private bool _hasAnyUnpaid;
-    public string UnpaidSummaryColor => HasAnyUnpaid ? "#9A3412" : "#64748B";
+    public string UnpaidSummaryColor => HasAnyUnpaid ? ThemeManager.Pick("#9A3412", "#FDBA74") : ThemeManager.Pick("#64748B", "#94A3B8");
     public string CountSummary => TotalSuppliers == 1 ? "1 supplier" : $"{TotalSuppliers} suppliers";
     public bool HasSuppliers => Suppliers.Count > 0;
 

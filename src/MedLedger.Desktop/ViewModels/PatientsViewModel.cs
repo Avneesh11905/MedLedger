@@ -16,8 +16,8 @@ public sealed record PatientPrescriptionSummary(string MedicineName, string Dosa
 {
     public bool IsExternal => string.Equals(SourceBadge, "EXTERNAL", StringComparison.OrdinalIgnoreCase);
     public string SourceDisplayLabel => IsExternal ? "Buy outside" : "Given at clinic";
-    public string SourceBg => IsExternal ? "#DBEAFE" : "#CCFBF1";
-    public string SourceFg => IsExternal ? "#1D4ED8" : "#0F766E";
+    public string SourceBg => IsExternal ? ThemeManager.Pick("#EFF6FF", "#0F2540") : ThemeManager.Pick("#CCFBF1", "#134E4A");
+    public string SourceFg => IsExternal ? ThemeManager.Pick("#1D4ED8", "#93C5FD") : ThemeManager.Pick("#0F766E", "#CCFBF1");
     public string DetailsLine => string.Join("  •  ", new[]
     {
         string.IsNullOrWhiteSpace(DosageLine) ? null : DosageLine,
@@ -56,7 +56,7 @@ public sealed record PatientConsultationDetailVm(
     public bool HasTreatments => !string.IsNullOrWhiteSpace(TreatmentsSummary);
     public bool HasPrescriptions => Prescriptions.Count > 0;
     public bool IsUnpaid => string.Equals(PaymentStatus, "UNPAID", StringComparison.OrdinalIgnoreCase);
-    public string AccentColor => IsUnpaid ? "#D97706" : "#0D9488";
+    public string AccentColor => IsUnpaid ? ThemeManager.Pick("#D97706", "#F59E0B") : ThemeManager.Pick("#0F766E", "#2DD4BF");
     public string OpenLabel => IsUnpaid ? "Settle →" : "Open →";
 }
 
@@ -140,7 +140,7 @@ public partial class PatientsViewModel : ViewModelBase
     [ObservableProperty] private int _unpaidCount;
     [ObservableProperty] private int _archivedCount;
     public bool HasAnyUnpaid => UnpaidCount > 0;
-    public string UnpaidSummaryColor => HasAnyUnpaid ? "#9A3412" : "#64748B";
+    public string UnpaidSummaryColor => HasAnyUnpaid ? ThemeManager.Pick("#9A3412", "#FDBA74") : ThemeManager.Pick("#64748B", "#94A3B8");
     public string CountSummary => TotalPatients == 1 ? "1 patient" : $"{TotalPatients} patients";
     public bool HasPatients => Patients.Count > 0;
     public bool IsEmptyStateVisible => !IsEditorOpen && !HasSelectedPatient;

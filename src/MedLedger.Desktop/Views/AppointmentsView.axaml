@@ -6,9 +6,9 @@
              x:DataType="vm:AppointmentsViewModel">
   <UserControl.Styles>
     <Style Selector="Button.overdue-action">
-      <Setter Property="Background" Value="#FFEDD5"/>
-      <Setter Property="Foreground" Value="#9A3412"/>
-      <Setter Property="BorderBrush" Value="#FDBA74"/>
+      <Setter Property="Background" Value="{DynamicResource MlStatusOrangeBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlStatusOrangeFg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlStatusOrangeBorder}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
   </UserControl.Styles>
@@ -35,24 +35,24 @@
             <ItemsControl ItemsSource="{Binding Schedule}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:AppointmentRow">
-                  <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,10">
+                  <Border Background="{DynamicResource MlBackground}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,10">
                     <StackPanel Spacing="10">
                       <Grid ColumnDefinitions="110,*,Auto" ColumnSpacing="10">
-                        <TextBlock Grid.Column="0" Text="{Binding TimeRange}" FontSize="13" FontWeight="Bold" Foreground="#0F172A" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="0" Text="{Binding TimeRange}" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource MlForeground}" VerticalAlignment="Center"/>
                         <StackPanel Grid.Column="1" Spacing="2">
-                          <TextBlock Text="{Binding PatientName}" FontSize="14" FontWeight="SemiBold" Foreground="#0F172A"/>
-                          <TextBlock Text="{Binding ChiefComplaint}" FontSize="12" Foreground="#64748B"/>
+                          <TextBlock Text="{Binding PatientName}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}"/>
+                          <TextBlock Text="{Binding ChiefComplaint}" FontSize="12" Foreground="{DynamicResource MlMuted}"/>
                         </StackPanel>
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                           <Border CornerRadius="999" Padding="9,3"
                                   IsVisible="{Binding IsOverdue}"
-                                  Background="#FFEDD5" BorderBrush="#FDBA74" BorderThickness="1">
-                            <TextBlock Text="{Binding OverdueLabel}" FontSize="10" FontWeight="Bold" Foreground="#9A3412"/>
+                                  Background="{DynamicResource MlStatusOrangeBg}" BorderBrush="{DynamicResource MlStatusOrangeBorder}" BorderThickness="1">
+                            <TextBlock Text="{Binding OverdueLabel}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource MlStatusOrangeFg}"/>
                           </Border>
                           <Border CornerRadius="999" Padding="10,3"
-                                  Background="{Binding Status, Converter={x:Static conv:StatusBadgeBackgroundConverter.Instance}}">
+                                  conv:StatusBadge.Bg="{Binding Status}">
                             <TextBlock Text="{Binding Status}" FontSize="11" FontWeight="Bold"
-                                       Foreground="{Binding Status, Converter={x:Static conv:StatusBadgeForegroundConverter.Instance}}"/>
+                                       conv:StatusBadge.Fg="{Binding Status}"/>
                           </Border>
                         </StackPanel>
                       </Grid>
@@ -75,7 +75,7 @@
                           <Button Classes="info" Content="Reschedule" Padding="12,6" FontSize="12"
                                   IsVisible="{Binding CanReschedule}"
                                   Command="{Binding $parent[UserControl].((vm:AppointmentsViewModel)DataContext).OpenRescheduleCommand}" CommandParameter="{Binding}"/>
-                          <Border Width="1" Background="#CBD5E1" Margin="4,4" IsVisible="{Binding ShowDivider}"/>
+                          <Border Width="1" Background="{DynamicResource MlBorderStrong}" Margin="4,4" IsVisible="{Binding ShowDivider}"/>
                           <Button Classes="secondary" Classes.overdue-action="{Binding IsOverdue}" Content="No Show" Padding="12,6" FontSize="12"
                                   IsVisible="{Binding CanNoShow}"
                                   Command="{Binding $parent[UserControl].((vm:AppointmentsViewModel)DataContext).NoShowCommand}" CommandParameter="{Binding}"/>
@@ -108,11 +108,11 @@
             <ItemsControl ItemsSource="{Binding Reminders}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:ReminderRow">
-                  <Border BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="0,9">
+                  <Border BorderBrush="{DynamicResource MlBorder}" BorderThickness="0,0,0,1" Padding="0,9">
                     <Grid ColumnDefinitions="*,Auto">
                       <StackPanel Grid.Column="0" Spacing="2">
                         <TextBlock Text="{Binding Recipient}" FontWeight="SemiBold"/>
-                        <TextBlock Text="{Binding Summary}" FontSize="11" Foreground="#64748B"/>
+                        <TextBlock Text="{Binding Summary}" FontSize="11" Foreground="{DynamicResource MlMuted}"/>
                       </StackPanel>
                       <Button Grid.Column="1" Classes="primary" Content="Open wa.me" Padding="10,5" FontSize="11"
                               Command="{Binding $parent[UserControl].((vm:AppointmentsViewModel)DataContext).SendWhatsAppReminderCommand}"

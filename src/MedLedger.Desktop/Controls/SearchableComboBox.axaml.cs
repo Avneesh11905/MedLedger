@@ -8,6 +8,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MedLedger.Desktop.Helpers;
 
 namespace MedLedger.Desktop.Controls;
 
@@ -98,6 +99,21 @@ public partial class SearchableComboBox : UserControl
         OptionsScrollViewer.MaxHeight = MaxDropDownHeight;
     }
 
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        ThemeManager.ThemeChanged += OnThemeChanged;
+        UpdateDisplay();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        ThemeManager.ThemeChanged -= OnThemeChanged;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs e) => UpdateDisplay();
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -155,12 +171,12 @@ public partial class SearchableComboBox : UserControl
         if (string.IsNullOrWhiteSpace(display))
         {
             DisplayTextBlock.Text = Watermark;
-            DisplayTextBlock.Foreground = SolidColorBrush.Parse("#94A3B8");
+            DisplayTextBlock.Foreground = ThemeManager.ResolveBrush(DisplayTextBlock, "MlPlaceholder", "#94A3B8");
         }
         else
         {
             DisplayTextBlock.Text = display;
-            DisplayTextBlock.Foreground = SolidColorBrush.Parse("#0F172A");
+            DisplayTextBlock.Foreground = ThemeManager.ResolveBrush(DisplayTextBlock, "MlForeground", "#0F172A");
         }
     }
 

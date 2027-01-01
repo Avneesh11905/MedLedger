@@ -24,13 +24,13 @@
       <Border Classes="kpi" Margin="6,0">
         <StackPanel Spacing="2">
           <TextBlock Classes="muted" Text="Patients" FontSize="11.5"/>
-          <TextBlock Text="{Binding TotalPatients}" FontSize="22" FontWeight="Bold" Foreground="#0F172A"/>
+          <TextBlock Text="{Binding TotalPatients}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource MlForeground}"/>
         </StackPanel>
       </Border>
       <Border Classes="kpi" Margin="6,0">
         <StackPanel Spacing="2">
           <TextBlock Classes="muted" Text="Active" FontSize="11.5"/>
-          <TextBlock Text="{Binding ActiveCount}" FontSize="22" FontWeight="Bold" Foreground="#0F766E"/>
+          <TextBlock Text="{Binding ActiveCount}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
         </StackPanel>
       </Border>
       <Border Classes="kpi" Margin="6,0">
@@ -42,7 +42,7 @@
       <Border Classes="kpi" Margin="6,0">
         <StackPanel Spacing="2">
           <TextBlock Classes="muted" Text="Archived" FontSize="11.5"/>
-          <TextBlock Text="{Binding ArchivedCount}" FontSize="22" FontWeight="Bold" Foreground="#64748B"/>
+          <TextBlock Text="{Binding ArchivedCount}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource MlMuted}"/>
         </StackPanel>
       </Border>
     </UniformGrid>
@@ -60,18 +60,18 @@
       <Border Grid.Column="0" Classes="card" Padding="0" ClipToBounds="True">
         <Grid RowDefinitions="Auto,Auto,*">
           <DockPanel Grid.Row="0" Margin="12,10">
-            <Border DockPanel.Dock="Right" Background="#F1F5F9" BorderBrush="#E2E8F0" BorderThickness="1"
+            <Border DockPanel.Dock="Right" Background="{DynamicResource MlSurfaceAlt}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="1"
                     CornerRadius="999" Padding="10,3" VerticalAlignment="Center">
-              <TextBlock Text="{Binding CountSummary}" FontSize="12" FontWeight="SemiBold" Foreground="#475569"/>
+              <TextBlock Text="{Binding CountSummary}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MlForegroundSecondary}"/>
             </Border>
-            <TextBlock Text="DIRECTORY" FontSize="12" FontWeight="Bold" Foreground="#0F766E" VerticalAlignment="Center"/>
+            <TextBlock Text="DIRECTORY" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource MlLink}" VerticalAlignment="Center"/>
           </DockPanel>
-          <Border Grid.Row="1" Background="#F1F5F9" BorderBrush="#E2E8F0" BorderThickness="0,1,0,1" Padding="12,10">
+          <Border Grid.Row="1" Background="{DynamicResource MlSurfaceAlt}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="0,1,0,1" Padding="12,10">
             <Grid ColumnDefinitions="102,*,136,96" ColumnSpacing="10">
-              <TextBlock Grid.Column="0" Text="ID" FontSize="11.5" FontWeight="Bold" Foreground="#475569"/>
-              <TextBlock Grid.Column="1" Text="PATIENT" FontSize="11.5" FontWeight="Bold" Foreground="#475569"/>
-              <TextBlock Grid.Column="2" Text="PHONE" FontSize="11.5" FontWeight="Bold" Foreground="#475569"/>
-              <TextBlock Grid.Column="3" Text="STATUS" FontSize="11.5" FontWeight="Bold" Foreground="#475569" HorizontalAlignment="Right"/>
+              <TextBlock Grid.Column="0" Text="ID" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
+              <TextBlock Grid.Column="1" Text="PATIENT" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
+              <TextBlock Grid.Column="2" Text="PHONE" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
+              <TextBlock Grid.Column="3" Text="STATUS" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}" HorizontalAlignment="Right"/>
             </Grid>
           </Border>
           <ListBox Grid.Row="2" Classes="data-table" IsVisible="{Binding HasPatients}"
@@ -79,15 +79,15 @@
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:PatientRow">
                 <Grid ColumnDefinitions="102,*,136,96" ColumnSpacing="10">
-                  <TextBlock Grid.Column="0" Text="{Binding PatientCode}" FontSize="13.5" FontWeight="SemiBold" Foreground="#0D9488" VerticalAlignment="Center"/>
-                  <TextBlock Grid.Column="1" Text="{Binding FullName}" FontSize="14.5" FontWeight="SemiBold" Foreground="#0F172A" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                  <TextBlock Grid.Column="2" Text="{Binding Phone}" FontSize="13.5" Foreground="#475569" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="0" Text="{Binding PatientCode}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource MlLink}" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="1" Text="{Binding FullName}" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="2" Text="{Binding Phone}" FontSize="13.5" Foreground="{DynamicResource MlForegroundSecondary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                   <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <Border IsVisible="{Binding HasUnpaid}" CornerRadius="999" Padding="9,3" Background="#FFEDD5">
-                      <TextBlock Text="UNPAID" FontSize="11" FontWeight="Bold" Foreground="#9A3412"/>
+                    <Border IsVisible="{Binding HasUnpaid}" CornerRadius="999" Padding="9,3" Background="{DynamicResource MlStatusOrangeBg}">
+                      <TextBlock Text="UNPAID" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource MlStatusOrangeFg}"/>
                     </Border>
-                    <Border IsVisible="{Binding !HasUnpaid}" CornerRadius="999" Padding="9,3" Background="#F1F5F9">
-                      <TextBlock Text="{Binding StatusLabel}" FontSize="11" FontWeight="Bold" Foreground="#475569"/>
+                    <Border IsVisible="{Binding !HasUnpaid}" CornerRadius="999" Padding="9,3" Background="{DynamicResource MlSurfaceAlt}">
+                      <TextBlock Text="{Binding StatusLabel}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
                     </Border>
                   </StackPanel>
                 </Grid>
@@ -96,8 +96,8 @@
           </ListBox>
           <StackPanel Grid.Row="2" IsVisible="{Binding !HasPatients}"
                       VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6" Margin="16">
-            <TextBlock Text="No matching patients" FontSize="13.5" FontWeight="SemiBold" Foreground="#475569" HorizontalAlignment="Center"/>
-            <TextBlock Text="Try a different search or filter." FontSize="12" Foreground="#94A3B8" HorizontalAlignment="Center"/>
+            <TextBlock Text="No matching patients" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource MlForegroundSecondary}" HorizontalAlignment="Center"/>
+            <TextBlock Text="Try a different search or filter." FontSize="12" Foreground="{DynamicResource MlPlaceholder}" HorizontalAlignment="Center"/>
           </StackPanel>
         </Grid>
       </Border>
@@ -108,17 +108,17 @@
           <!-- Centered Empty State (matches Suppliers) -->
           <StackPanel IsVisible="{Binding IsEmptyStateVisible}"
                       VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" MaxWidth="320">
-            <Border Width="52" Height="52" CornerRadius="26" Background="#F0FDFA" BorderBrush="#99F6E4" BorderThickness="1"
+            <Border Width="52" Height="52" CornerRadius="26" Background="{DynamicResource MlPrimarySoftBg}" BorderBrush="{DynamicResource MlPrimarySoftBorder}" BorderThickness="1"
                     HorizontalAlignment="Center">
               <Canvas Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center">
-                <Ellipse Canvas.Left="7.5" Canvas.Top="4" Width="9" Height="9" Stroke="#0D9488" StrokeThickness="1.7"/>
+                <Ellipse Canvas.Left="7.5" Canvas.Top="4" Width="9" Height="9" Stroke="{DynamicResource MlLink}" StrokeThickness="1.7"/>
                 <Path Data="M 4.5,20 C 4.5,15.8 7.8,14 12,14 C 16.2,14 19.5,15.8 19.5,20"
-                      Stroke="#0D9488" StrokeThickness="1.7" StrokeLineCap="Round"/>
+                      Stroke="{DynamicResource MlLink}" StrokeThickness="1.7" StrokeLineCap="Round"/>
               </Canvas>
             </Border>
-            <TextBlock Text="Select a patient" FontSize="15" FontWeight="SemiBold" Foreground="#0F172A" HorizontalAlignment="Center"/>
+            <TextBlock Text="Select a patient" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}" HorizontalAlignment="Center"/>
             <TextBlock Text="Choose a patient from the directory to view their profile, consultation history, and appointments."
-                       FontSize="12.5" Foreground="#64748B" TextAlignment="Center" TextWrapping="Wrap"/>
+                       FontSize="12.5" Foreground="{DynamicResource MlMuted}" TextAlignment="Center" TextWrapping="Wrap"/>
           </StackPanel>
 
           <ScrollViewer IsVisible="{Binding !IsEmptyStateVisible}" Padding="0,0,10,0">
@@ -126,10 +126,10 @@
             <!-- Editor Mode -->
             <StackPanel IsVisible="{Binding IsEditorOpen}" Spacing="8">
               <StackPanel Spacing="2">
-                <TextBlock Text="PATIENT PROFILE" FontSize="10.5" FontWeight="Bold" Foreground="#0F766E"/>
+                <TextBlock Text="PATIENT PROFILE" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
                 <TextBlock Classes="h2" Text="Patient Details"/>
               </StackPanel>
-              <Separator Background="#E2E8F0"/>
+              <Separator Background="{DynamicResource MlBorder}"/>
               <TextBlock Classes="label" Text="Full Name *"/>
               <TextBox Text="{Binding FullName}"/>
               <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
@@ -186,22 +186,22 @@
             <StackPanel IsVisible="{Binding !IsEditorOpen}" Spacing="10">
               <StackPanel IsVisible="{Binding HasSelectedPatient}" Spacing="10">
                 <!-- Header -->
-                <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="10" Padding="14,12">
+                <Border Background="{DynamicResource MlBackground}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="1" CornerRadius="10" Padding="14,12">
                   <StackPanel Spacing="10">
                     <DockPanel>
                       <Border DockPanel.Dock="Right" CornerRadius="999" Padding="9,3" VerticalAlignment="Center"
-                              Background="#E0F2FE">
+                              Background="{DynamicResource MlStatusBlueBg}">
                         <TextBlock Text="{Binding SelectedPatientDetail.BloodGroup, Converter={x:Static conv:EmptyFallbackConverter.Instance}, ConverterParameter='—'}"
-                                   FontSize="12" FontWeight="Bold" Foreground="#075985"/>
+                                   FontSize="12" FontWeight="Bold" Foreground="{DynamicResource MlStatusBlueFg}"/>
                       </Border>
                       <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
-                        <Border Width="42" Height="42" CornerRadius="21" Background="#CCFBF1" VerticalAlignment="Center">
-                          <TextBlock Text="{Binding SelectedPatientInitials}" FontSize="14" FontWeight="Bold" Foreground="#0F766E"
+                        <Border Width="42" Height="42" CornerRadius="21" Background="{DynamicResource MlPrimaryTintBg}" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding SelectedPatientInitials}" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource MlLink}"
                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <StackPanel Spacing="2" VerticalAlignment="Center">
-                          <TextBlock Text="{Binding SelectedPatientDetail.FullName}" FontSize="17" FontWeight="Bold" Foreground="#0F172A"/>
-                          <TextBlock FontSize="12" Foreground="#64748B">
+                          <TextBlock Text="{Binding SelectedPatientDetail.FullName}" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource MlForeground}"/>
+                          <TextBlock FontSize="12" Foreground="{DynamicResource MlMuted}">
                             <Run Text="{Binding SelectedPatientDetail.PatientCode}"/>
                             <Run Text=" • "/>
                             <Run Text="{Binding SelectedPatientDetail.Sex}"/>
@@ -243,7 +243,7 @@
                           <TextBlock Classes="label" Text="Address"/>
                           <TextBlock Text="{Binding SelectedPatientDetail.Address, Converter={x:Static conv:EmptyFallbackConverter.Instance}}" TextWrapping="Wrap" FontSize="13"/>
                           <TextBlock Classes="label" Text="Notification Consent" Margin="0,8,0,0"/>
-                          <TextBlock FontSize="12" Foreground="#475569">
+                          <TextBlock FontSize="12" Foreground="{DynamicResource MlForegroundSecondary}">
                             <Run Text="WA: "/>
                             <Run Text="{Binding SelectedPatientDetail.PreferredChannel}"/>
                             <Run Text=" • Email Opt-in: "/>
@@ -254,23 +254,23 @@
 
                       <Separator Margin="0,4"/>
 
-                      <Border Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="8" Padding="10,8">
+                      <Border Background="{DynamicResource MlAllergyBg}" BorderBrush="{DynamicResource MlStatusRedBorder}" BorderThickness="1" CornerRadius="8" Padding="10,8">
                         <StackPanel Spacing="2">
-                          <TextBlock Text="ALLERGIES" FontSize="10" FontWeight="Bold" Foreground="#991B1B"/>
-                          <TextBlock Text="{Binding SelectedPatientDetail.Allergies, Converter={x:Static conv:EmptyFallbackConverter.Instance}}" FontSize="13" Foreground="#7F1D1D" TextWrapping="Wrap"/>
+                          <TextBlock Text="ALLERGIES" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource MlStatusRedFg}"/>
+                          <TextBlock Text="{Binding SelectedPatientDetail.Allergies, Converter={x:Static conv:EmptyFallbackConverter.Instance}}" FontSize="13" Foreground="{DynamicResource MlAllergyBodyFg}" TextWrapping="Wrap"/>
                         </StackPanel>
                       </Border>
 
-                      <Border Background="#FFFBEB" BorderBrush="#FDE68A" BorderThickness="1" CornerRadius="8" Padding="10,8">
+                      <Border Background="{DynamicResource MlChronicBg}" BorderBrush="{DynamicResource MlChronicBorder}" BorderThickness="1" CornerRadius="8" Padding="10,8">
                         <StackPanel Spacing="2">
-                          <TextBlock Text="CHRONIC CONDITIONS" FontSize="10" FontWeight="Bold" Foreground="#92400E"/>
-                          <TextBlock Text="{Binding SelectedPatientDetail.ChronicConditions, Converter={x:Static conv:EmptyFallbackConverter.Instance}}" FontSize="13" Foreground="#78350F" TextWrapping="Wrap"/>
+                          <TextBlock Text="CHRONIC CONDITIONS" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource MlChronicTitleFg}"/>
+                          <TextBlock Text="{Binding SelectedPatientDetail.ChronicConditions, Converter={x:Static conv:EmptyFallbackConverter.Instance}}" FontSize="13" Foreground="{DynamicResource MlChronicBodyFg}" TextWrapping="Wrap"/>
                         </StackPanel>
                       </Border>
 
                       <StackPanel Spacing="2">
                         <TextBlock Classes="label" Text="Medical Notes"/>
-                        <TextBlock Text="{Binding SelectedPatientDetail.MedicalNotes, Converter={x:Static conv:EmptyFallbackConverter.Instance}}" FontSize="13" TextWrapping="Wrap" Foreground="#334155"/>
+                        <TextBlock Text="{Binding SelectedPatientDetail.MedicalNotes, Converter={x:Static conv:EmptyFallbackConverter.Instance}}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource MlForegroundSecondary}"/>
                       </StackPanel>
                     </StackPanel>
                   </TabItem>
@@ -281,18 +281,18 @@
                       <ItemsControl ItemsSource="{Binding SelectedHistory}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:PatientConsultationDetailVm">
-                            <Border BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="10" Margin="0,0,0,12" Background="#FFFFFF" ClipToBounds="True">
+                            <Border BorderBrush="{DynamicResource MlBorderStrong}" BorderThickness="1" CornerRadius="10" Margin="0,0,0,12" Background="{DynamicResource MlCard}" ClipToBounds="True">
                               <Grid ColumnDefinitions="4,*">
                                 <Border Grid.Column="0" Background="{Binding AccentColor}"/>
                                 <StackPanel Grid.Column="1" Spacing="0">
                                   <!-- Header Band -->
-                                  <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="14,10">
+                                  <Border Background="{DynamicResource MlBackground}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="0,0,0,1" Padding="14,10">
                                     <DockPanel LastChildFill="True">
                                       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="10,0,0,0">
                                         <Border CornerRadius="999" Padding="9,3" VerticalAlignment="Center"
-                                                Background="{Binding PaymentStatus, Converter={x:Static conv:StatusBadgeBackgroundConverter.Instance}}">
+                                                conv:StatusBadge.Bg="{Binding PaymentStatus}">
                                           <TextBlock Text="{Binding BillingSummary}" FontSize="10.5" FontWeight="Bold"
-                                                     Foreground="{Binding PaymentStatus, Converter={x:Static conv:StatusBadgeForegroundConverter.Instance}}"/>
+                                                     conv:StatusBadge.Fg="{Binding PaymentStatus}"/>
                                         </Border>
                                         <Button Classes="dark" Content="Print Invoice" Padding="10,4" FontSize="11"
                                                 IsVisible="{Binding CanPrintInvoice}"
@@ -304,8 +304,8 @@
                                                 CommandParameter="{Binding}"/>
                                       </StackPanel>
                                       <StackPanel Spacing="2" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding DisplayTitle}" FontSize="16" FontWeight="Bold" Foreground="#0F172A" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Text="{Binding VisitDateLocal}" FontSize="12.5" Foreground="#64748B"/>
+                                        <TextBlock Text="{Binding DisplayTitle}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource MlForeground}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding VisitDateLocal}" FontSize="12.5" Foreground="{DynamicResource MlMuted}"/>
                                       </StackPanel>
                                     </DockPanel>
                                   </Border>
@@ -315,39 +315,39 @@
                                     <!-- Metadata (only shown when recorded) -->
                                     <WrapPanel Orientation="Horizontal" IsVisible="{Binding HasAnyMetadata}">
                                       <StackPanel IsVisible="{Binding HasChiefComplaint}" Spacing="2" Margin="0,0,28,6">
-                                        <TextBlock Text="REASON FOR VISIT" FontSize="10.5" FontWeight="Bold" Foreground="#64748B"/>
-                                        <TextBlock Text="{Binding ChiefComplaint}" FontSize="13.5" Foreground="#0F172A" TextWrapping="Wrap"/>
+                                        <TextBlock Text="REASON FOR VISIT" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlMuted}"/>
+                                        <TextBlock Text="{Binding ChiefComplaint}" FontSize="13.5" Foreground="{DynamicResource MlForeground}" TextWrapping="Wrap"/>
                                       </StackPanel>
                                       <StackPanel IsVisible="{Binding HasFollowUp}" Spacing="2" Margin="0,0,28,6">
-                                        <TextBlock Text="FOLLOW-UP" FontSize="10.5" FontWeight="Bold" Foreground="#0F766E"/>
-                                        <TextBlock Text="{Binding FollowUpDateDisplay}" FontSize="13.5" FontWeight="SemiBold" Foreground="#0F172A"/>
+                                        <TextBlock Text="FOLLOW-UP" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
+                                        <TextBlock Text="{Binding FollowUpDateDisplay}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}"/>
                                       </StackPanel>
                                       <StackPanel IsVisible="{Binding HasVitals}" Spacing="2" Margin="0,0,28,6">
-                                        <TextBlock Text="VITALS" FontSize="10.5" FontWeight="Bold" Foreground="#64748B"/>
-                                        <TextBlock Text="{Binding VitalsText}" FontSize="13.5" Foreground="#1E293B" TextWrapping="Wrap"/>
+                                        <TextBlock Text="VITALS" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlMuted}"/>
+                                        <TextBlock Text="{Binding VitalsText}" FontSize="13.5" Foreground="{DynamicResource MlForeground}" TextWrapping="Wrap"/>
                                       </StackPanel>
                                       <StackPanel IsVisible="{Binding HasClinicalNotes}" Spacing="2" Margin="0,0,28,6">
-                                        <TextBlock Text="NOTES" FontSize="10.5" FontWeight="Bold" Foreground="#64748B"/>
-                                        <TextBlock Text="{Binding ClinicalNotes}" FontSize="13.5" Foreground="#1E293B" TextWrapping="Wrap"/>
+                                        <TextBlock Text="NOTES" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlMuted}"/>
+                                        <TextBlock Text="{Binding ClinicalNotes}" FontSize="13.5" Foreground="{DynamicResource MlForeground}" TextWrapping="Wrap"/>
                                       </StackPanel>
                                     </WrapPanel>
 
                                     <!-- Treatments -->
                                     <StackPanel IsVisible="{Binding HasTreatments}" Spacing="5">
-                                      <TextBlock Text="TREATMENTS" FontSize="10.5" FontWeight="Bold" Foreground="#0F766E"/>
-                                      <Border Background="#F0FDFA" BorderBrush="#99F6E4" BorderThickness="1" CornerRadius="6" Padding="12,8">
-                                        <TextBlock Text="{Binding TreatmentsSummary}" FontSize="13.5" FontWeight="SemiBold" Foreground="#134E4A" TextWrapping="Wrap"/>
+                                      <TextBlock Text="TREATMENTS" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
+                                      <Border Background="{DynamicResource MlPrimarySoftBg}" BorderBrush="{DynamicResource MlPrimarySoftBorder}" BorderThickness="1" CornerRadius="6" Padding="12,8">
+                                        <TextBlock Text="{Binding TreatmentsSummary}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource MlPrimaryDeepFg}" TextWrapping="Wrap"/>
                                       </Border>
                                     </StackPanel>
 
                                     <!-- Medicines -->
                                     <StackPanel IsVisible="{Binding HasPrescriptions}" Spacing="5">
-                                      <TextBlock Text="MEDICINES" FontSize="10.5" FontWeight="Bold" Foreground="#0F766E"/>
-                                      <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
+                                      <TextBlock Text="MEDICINES" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
+                                      <Border Background="{DynamicResource MlBackground}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
                                         <ItemsControl ItemsSource="{Binding Prescriptions}">
                                           <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vm:PatientPrescriptionSummary">
-                                              <Border BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="12,8" Background="#FFFFFF">
+                                              <Border BorderBrush="{DynamicResource MlBorder}" BorderThickness="0,0,0,1" Padding="12,8" Background="{DynamicResource MlCard}">
                                                 <StackPanel Spacing="3">
                                                   <DockPanel LastChildFill="True">
                                                     <Border DockPanel.Dock="Right" CornerRadius="999" Padding="9,3" VerticalAlignment="Center"
@@ -355,13 +355,13 @@
                                                       <TextBlock Text="{Binding SourceDisplayLabel}" FontSize="10.5" FontWeight="SemiBold" Foreground="{Binding SourceFg}"/>
                                                     </Border>
                                                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                                      <TextBlock Text="{Binding MedicineName}" FontSize="13.5" FontWeight="SemiBold" Foreground="#0F172A"/>
-                                                      <Border Background="#F1F5F9" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="4" Padding="6,1" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding QuantityText}" FontSize="11.5" FontWeight="SemiBold" Foreground="#334155"/>
+                                                      <TextBlock Text="{Binding MedicineName}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}"/>
+                                                      <Border Background="{DynamicResource MlSurfaceAlt}" BorderBrush="{DynamicResource MlBorderStrong}" BorderThickness="1" CornerRadius="4" Padding="6,1" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding QuantityText}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource MlForegroundSecondary}"/>
                                                       </Border>
                                                     </StackPanel>
                                                   </DockPanel>
-                                                  <TextBlock Text="{Binding DetailsLine}" FontSize="12.5" Foreground="#334155" TextWrapping="Wrap"/>
+                                                  <TextBlock Text="{Binding DetailsLine}" FontSize="12.5" Foreground="{DynamicResource MlForegroundSecondary}" TextWrapping="Wrap"/>
                                                 </StackPanel>
                                               </Border>
                                             </DataTemplate>
@@ -372,12 +372,12 @@
 
                                     <!-- Follow-up Notes -->
                                     <StackPanel IsVisible="{Binding Addendums.Count}" Spacing="4">
-                                      <TextBlock Text="FOLLOW-UP NOTES" FontSize="10.5" FontWeight="Bold" Foreground="#64748B"/>
+                                      <TextBlock Text="FOLLOW-UP NOTES" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlMuted}"/>
                                       <ItemsControl ItemsSource="{Binding Addendums}">
                                         <ItemsControl.ItemTemplate>
                                           <DataTemplate x:DataType="vm:PatientAddendumSummary">
-                                            <Border Background="#F8FAFC" BorderBrush="#94A3B8" BorderThickness="3,0,0,0" CornerRadius="0,4,4,0" Padding="10,6" Margin="0,2">
-                                              <TextBlock FontSize="12.5" Foreground="#334155" TextWrapping="Wrap">
+                                            <Border Background="{DynamicResource MlBackground}" BorderBrush="{DynamicResource MlMuted}" BorderThickness="3,0,0,0" CornerRadius="0,4,4,0" Padding="10,6" Margin="0,2">
+                                              <TextBlock FontSize="12.5" Foreground="{DynamicResource MlForegroundSecondary}" TextWrapping="Wrap">
                                                 <Run Text="{Binding CreatedAtLocal}" FontWeight="SemiBold"/>
                                                 <Run Text=" ("/>
                                                 <Run Text="{Binding AuthorName}"/>
@@ -406,20 +406,20 @@
                       <ItemsControl ItemsSource="{Binding SelectedAppointments}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:PatientAppointmentDetailVm">
-                            <Border BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="0,8">
+                            <Border BorderBrush="{DynamicResource MlBorder}" BorderThickness="0,0,0,1" Padding="0,8">
                               <Grid ColumnDefinitions="*,Auto">
                                 <StackPanel Grid.Column="0" Spacing="2">
                                   <TextBlock Text="{Binding DateTimeLocal}" FontSize="12" FontWeight="SemiBold"/>
-                                  <TextBlock FontSize="11" Foreground="#64748B">
+                                  <TextBlock FontSize="11" Foreground="{DynamicResource MlMuted}">
                                     <Run Text="{Binding WalkInLabel}"/>
                                     <Run Text=" • "/>
                                     <Run Text="{Binding ChiefComplaint}"/>
                                   </TextBlock>
                                 </StackPanel>
                                 <Border Grid.Column="1" CornerRadius="999" Padding="8,2" VerticalAlignment="Center"
-                                        Background="{Binding Status, Converter={x:Static conv:StatusBadgeBackgroundConverter.Instance}}">
+                                        conv:StatusBadge.Bg="{Binding Status}">
                                   <TextBlock Text="{Binding Status}" FontSize="10" FontWeight="Bold"
-                                             Foreground="{Binding Status, Converter={x:Static conv:StatusBadgeForegroundConverter.Instance}}"/>
+                                             conv:StatusBadge.Fg="{Binding Status}"/>
                                 </Border>
                               </Grid>
                             </Border>

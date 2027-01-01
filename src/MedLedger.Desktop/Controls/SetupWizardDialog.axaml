@@ -7,8 +7,8 @@
              IsVisible="{Binding IsOpen}">
   <UserControl.Styles>
     <Style Selector="Border.setup-card">
-      <Setter Property="Background" Value="#FFFFFF"/>
-      <Setter Property="BorderBrush" Value="#E2E8F0"/>
+      <Setter Property="Background" Value="{DynamicResource MlCard}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorder}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="12"/>
       <Setter Property="Width" Value="460"/>
@@ -17,23 +17,23 @@
     </Style>
   </UserControl.Styles>
 
-  <Panel Background="#660F172A">
+  <Panel Background="{DynamicResource MlBackdrop}">
     <Border Classes="setup-card"
             HorizontalAlignment="Center"
             VerticalAlignment="Center">
       <StackPanel Spacing="14">
         <StackPanel Spacing="3">
-          <TextBlock Text="Welcome to MedLedger" FontSize="20" FontWeight="Bold" Foreground="#0F172A"/>
+          <TextBlock Text="Welcome to MedLedger" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource MlForeground}"/>
           <TextBlock Classes="muted" Text="Set up your clinic branding once — you can change anything later in Settings."/>
         </StackPanel>
 
         <!-- Logo picker -->
         <StackPanel Orientation="Horizontal" Spacing="14">
           <Border Width="68" Height="68" CornerRadius="12" Background="{Binding LogoBadgeBackground}"
-                  BorderBrush="#CBD5E1" BorderThickness="1" ClipToBounds="True">
+                  BorderBrush="{DynamicResource MlBorderStrong}" BorderThickness="1" ClipToBounds="True">
             <Panel>
               <Image Source="{Binding LogoPreview}" Stretch="Uniform" Margin="6" IsVisible="{Binding HasLogoPreview}"/>
-              <TextBlock Text="Logo" FontSize="11" Foreground="#94A3B8"
+              <TextBlock Text="Logo" FontSize="11" Foreground="{DynamicResource MlPlaceholder}"
                          HorizontalAlignment="Center" VerticalAlignment="Center"
                          IsVisible="{Binding !HasLogoPreview}"/>
             </Panel>
@@ -68,8 +68,8 @@
         </Grid>
 
         <Border IsVisible="{Binding InlineError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="6" Padding="10,7">
-          <TextBlock Text="{Binding InlineError}" Foreground="#991B1B" FontSize="12" TextWrapping="Wrap"/>
+                Background="{DynamicResource MlAllergyBg}" BorderBrush="{DynamicResource MlStatusRedBorder}" BorderThickness="1" CornerRadius="6" Padding="10,7">
+          <TextBlock Text="{Binding InlineError}" Foreground="{DynamicResource MlStatusRedFg}" FontSize="12" TextWrapping="Wrap"/>
         </Border>
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,4,0,0">

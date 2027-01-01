@@ -46,6 +46,11 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty] private bool _isUpdateDownloading;
     [ObservableProperty] private bool _isUpdateReadyToRestart;
     [ObservableProperty] private double _zoomScale = 1.0;
+    [ObservableProperty] private bool _isDarkTheme;
+
+    public string ThemeToggleLabel => IsDarkTheme ? "Light Mode" : "Dark Mode";
+
+    partial void OnIsDarkThemeChanged(bool value) => OnPropertyChanged(nameof(ThemeToggleLabel));
 
     private const double MinZoom = 0.8;
     private const double MaxZoom = 1.5;
@@ -153,6 +158,10 @@ public partial class MainWindowViewModel : ViewModelBase
         if (double.TryParse(savedZoom, System.Globalization.CultureInfo.InvariantCulture, out var z))
             ZoomScale = Math.Clamp(Math.Round(z, 1), MinZoom, MaxZoom);
 
+        var savedTheme = ThemeManager.Normalize(await _settings.GetAsync(ThemeManager.SettingKey, ThemeManager.Light));
+        IsDarkTheme = savedTheme == ThemeManager.Dark;
+        ThemeManager.ApplyTheme(savedTheme);
+
         await RefreshHeaderAsync();
         await Dashboard.LoadAsync();
         await CheckFirstRunSetupAsync();
@@ -198,6 +207,19 @@ public partial class MainWindowViewModel : ViewModelBase
 
     [RelayCommand]
     public void ApplyUpdateAndRestart() => _updates.ApplyAndRestart();
+
+    [RelayCommand]
+    public async Task ToggleThemeAsync()
+    {
+        var nextMode = IsDarkTheme ? ThemeManager.Light : ThemeManager.Dark;
+        IsDarkTheme = nextMode == ThemeManager.Dark;
+        ThemeManager.ApplyTheme(nextMode);
+        CurrentView.RefreshThemeBindings();
+        await _settings.SaveAsync(new Dictionary<string, string>
+        {
+            [ThemeManager.SettingKey] = nextMode
+        });
+    }
 
     public async Task AdjustZoomAsync(double delta)
     {

@@ -7,14 +7,9 @@
              x:DataType="vm:InventoryViewModel">
   <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="14">
     <DockPanel Grid.Row="0" LastChildFill="True">
-      <WrapPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="12,0,0,0">
-        <Button Classes="info" Content="Stock-In" Margin="0,0,8,0" Command="{Binding OpenRestockCommand}"/>
-        <Button Classes="warning" Content="Adjust / Write-Off" Margin="0,0,8,0" Command="{Binding OpenAdjustCommand}"/>
-        <Button Classes="dark" Content="Edit" Margin="0,0,8,0" Command="{Binding StartEditMedicineCommand}"/>
-        <Button Classes="warning" Content="Archive / Restore" Margin="0,0,8,0" Command="{Binding ToggleArchiveCommand}"/>
-        <Button Classes="danger" Content="Delete" Margin="0,0,8,0" Command="{Binding DeleteMedicineCommand}"/>
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
         <Button Classes="primary" Content="+ New Medicine" Command="{Binding StartNewMedicineCommand}"/>
-      </WrapPanel>
+      </StackPanel>
       <StackPanel VerticalAlignment="Center" Spacing="2">
         <TextBlock Classes="h1" Text="Medicine Stock"/>
         <TextBlock Classes="muted" Text="Medicine directory, stock history, Excel import, and live stock status" TextWrapping="Wrap"/>
@@ -26,13 +21,13 @@
       <Border Classes="kpi" Margin="6,0">
         <StackPanel Spacing="2">
           <TextBlock Classes="muted" Text="Medicines" FontSize="11.5"/>
-          <TextBlock Text="{Binding TotalMedicines}" FontSize="22" FontWeight="Bold" Foreground="#0F172A"/>
+          <TextBlock Text="{Binding TotalMedicines}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource MlForeground}"/>
         </StackPanel>
       </Border>
       <Border Classes="kpi" Margin="6,0">
         <StackPanel Spacing="2">
           <TextBlock Classes="muted" Text="In Stock" FontSize="11.5"/>
-          <TextBlock Text="{Binding InStockCount}" FontSize="22" FontWeight="Bold" Foreground="#166534"/>
+          <TextBlock Text="{Binding InStockCount}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource MlStatusGreenFg}"/>
         </StackPanel>
       </Border>
       <Border Classes="kpi" Margin="6,0">
@@ -68,19 +63,19 @@
       <Border Grid.Column="0" Classes="card" Margin="8,0" Padding="0" ClipToBounds="True">
         <Grid RowDefinitions="Auto,Auto,*">
           <DockPanel Grid.Row="0" Margin="12,10">
-            <Border DockPanel.Dock="Right" Background="#F1F5F9" BorderBrush="#E2E8F0" BorderThickness="1"
+            <Border DockPanel.Dock="Right" Background="{DynamicResource MlSurfaceAlt}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="1"
                     CornerRadius="999" Padding="10,3" VerticalAlignment="Center">
-              <TextBlock Text="{Binding CountSummary}" FontSize="12" FontWeight="SemiBold" Foreground="#475569"/>
+              <TextBlock Text="{Binding CountSummary}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MlForegroundSecondary}"/>
             </Border>
-            <TextBlock Text="REGISTRY" FontSize="12" FontWeight="Bold" Foreground="#0F766E" VerticalAlignment="Center"/>
+            <TextBlock Text="REGISTRY" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource MlLink}" VerticalAlignment="Center"/>
           </DockPanel>
-          <Border Grid.Row="1" Background="#F1F5F9" BorderBrush="#E2E8F0" BorderThickness="0,1,0,1" Padding="12,10">
+          <Border Grid.Row="1" Background="{DynamicResource MlSurfaceAlt}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="0,1,0,1" Padding="12,10">
             <Grid ColumnDefinitions="64,*,92,88,108" ColumnSpacing="10">
-              <TextBlock Grid.Column="0" Text="CODE" FontSize="11.5" FontWeight="Bold" Foreground="#475569"/>
-              <TextBlock Grid.Column="1" Text="MEDICINE" FontSize="11.5" FontWeight="Bold" Foreground="#475569"/>
-              <TextBlock Grid.Column="2" Text="STOCK" FontSize="11.5" FontWeight="Bold" Foreground="#475569" HorizontalAlignment="Right"/>
-              <TextBlock Grid.Column="3" Text="PRICE" FontSize="11.5" FontWeight="Bold" Foreground="#475569" HorizontalAlignment="Right"/>
-              <TextBlock Grid.Column="4" Text="STATUS" FontSize="11.5" FontWeight="Bold" Foreground="#475569" HorizontalAlignment="Right"/>
+              <TextBlock Grid.Column="0" Text="CODE" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
+              <TextBlock Grid.Column="1" Text="MEDICINE" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
+              <TextBlock Grid.Column="2" Text="STOCK" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}" HorizontalAlignment="Right"/>
+              <TextBlock Grid.Column="3" Text="PRICE" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}" HorizontalAlignment="Right"/>
+              <TextBlock Grid.Column="4" Text="STATUS" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}" HorizontalAlignment="Right"/>
             </Grid>
           </Border>
           <ListBox Grid.Row="2" Classes="data-table" IsVisible="{Binding HasMedicines}"
@@ -88,14 +83,14 @@
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:MedicineRow">
                 <Grid ColumnDefinitions="64,*,92,88,108" ColumnSpacing="10">
-                  <TextBlock Grid.Column="0" Text="{Binding Sku}" FontSize="13.5" Foreground="#64748B" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                  <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="14.5" FontWeight="SemiBold" Foreground="#0F172A" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                  <TextBlock Grid.Column="2" Text="{Binding BalanceText}" FontSize="13.5" FontWeight="Medium" Foreground="#334155" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                  <TextBlock Grid.Column="3" Text="{Binding PriceText}" FontSize="13.5" FontWeight="SemiBold" Foreground="#0F766E" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="0" Text="{Binding Sku}" FontSize="13.5" Foreground="{DynamicResource MlMuted}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="2" Text="{Binding BalanceText}" FontSize="13.5" FontWeight="Medium" Foreground="{DynamicResource MlForegroundSecondary}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="3" Text="{Binding PriceText}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource MlLink}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                   <Border Grid.Column="4" CornerRadius="999" Padding="9,3" HorizontalAlignment="Right" VerticalAlignment="Center"
-                          Background="{Binding Status, Converter={x:Static conv:StatusBadgeBackgroundConverter.Instance}}">
+                          conv:StatusBadge.Bg="{Binding Status}">
                     <TextBlock Text="{Binding DisplayStatus}" FontSize="11" FontWeight="Bold"
-                               Foreground="{Binding Status, Converter={x:Static conv:StatusBadgeForegroundConverter.Instance}}"/>
+                               conv:StatusBadge.Fg="{Binding Status}"/>
                   </Border>
                 </Grid>
               </DataTemplate>
@@ -103,8 +98,8 @@
           </ListBox>
           <StackPanel Grid.Row="2" IsVisible="{Binding !HasMedicines}"
                       VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6" Margin="16">
-            <TextBlock Text="No matching medicines" FontSize="13.5" FontWeight="SemiBold" Foreground="#475569" HorizontalAlignment="Center"/>
-            <TextBlock Text="Try a different search or status filter." FontSize="12" Foreground="#94A3B8" HorizontalAlignment="Center"/>
+            <TextBlock Text="No matching medicines" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource MlForegroundSecondary}" HorizontalAlignment="Center"/>
+            <TextBlock Text="Try a different search or status filter." FontSize="12" Foreground="{DynamicResource MlPlaceholder}" HorizontalAlignment="Center"/>
           </StackPanel>
         </Grid>
       </Border>
@@ -115,16 +110,16 @@
           <!-- Centered Empty State (matches Suppliers) -->
           <StackPanel IsVisible="{Binding IsLedgerEmptyPrompt}"
                       VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" MaxWidth="320">
-            <Border Width="52" Height="52" CornerRadius="26" Background="#F0FDFA" BorderBrush="#99F6E4" BorderThickness="1"
+            <Border Width="52" Height="52" CornerRadius="26" Background="{DynamicResource MlPrimarySoftBg}" BorderBrush="{DynamicResource MlPrimarySoftBorder}" BorderThickness="1"
                     HorizontalAlignment="Center">
               <Canvas Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <Path Data="M 4,8 L 12,4 L 20,8 V 16 L 12,20 L 4,16 Z M 4,8 L 12,12 L 20,8 M 12,12 V 20"
-                      Stroke="#0D9488" StrokeThickness="1.7" StrokeLineCap="Round" StrokeJoin="Round"/>
+                      Stroke="{DynamicResource MlLink}" StrokeThickness="1.7" StrokeLineCap="Round" StrokeJoin="Round"/>
               </Canvas>
             </Border>
-            <TextBlock Text="Select a medicine" FontSize="15" FontWeight="SemiBold" Foreground="#0F172A" HorizontalAlignment="Center"/>
+            <TextBlock Text="Select a medicine" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}" HorizontalAlignment="Center"/>
             <TextBlock Text="Choose an item from the registry to inspect its stock ledger, batches, and supplier bills."
-                       FontSize="12.5" Foreground="#64748B" TextAlignment="Center" TextWrapping="Wrap"/>
+                       FontSize="12.5" Foreground="{DynamicResource MlMuted}" TextAlignment="Center" TextWrapping="Wrap"/>
           </StackPanel>
 
           <ScrollViewer IsVisible="{Binding !IsLedgerEmptyPrompt}" Padding="0,0,12,0">
@@ -132,10 +127,10 @@
             <!-- Medicine Editor -->
             <StackPanel IsVisible="{Binding IsEditorOpen}" Spacing="8">
               <StackPanel Spacing="2">
-                <TextBlock Text="MEDICINE PROFILE" FontSize="10.5" FontWeight="Bold" Foreground="#0F766E"/>
+                <TextBlock Text="MEDICINE PROFILE" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
                 <TextBlock Classes="h2" Text="Medicine Details"/>
               </StackPanel>
-              <Separator Background="#E2E8F0"/>
+              <Separator Background="{DynamicResource MlBorder}"/>
               <Grid ColumnDefinitions="*,*">
                 <StackPanel Grid.Column="0">
                   <TextBlock Classes="label" Text="Medicine ID / Code *"/>
@@ -341,38 +336,68 @@
 
             <!-- Transaction Ledger -->
             <StackPanel Spacing="10" IsVisible="{Binding HasSelectedMedicine}">
-              <StackPanel IsVisible="{Binding IsLedgerVisible}" Spacing="10">
+              <StackPanel IsVisible="{Binding IsLedgerVisible}" Spacing="12">
+                <!-- Selected Medicine Header + Actions -->
+                <StackPanel Spacing="10">
+                  <DockPanel LastChildFill="True">
+                    <Border DockPanel.Dock="Right" CornerRadius="999" Padding="9,3" VerticalAlignment="Top" Margin="10,0,0,0"
+                            conv:StatusBadge.Bg="{Binding SelectedMedicine.Status}">
+                      <TextBlock Text="{Binding SelectedMedicine.DisplayStatus}" FontSize="11" FontWeight="Bold"
+                                 conv:StatusBadge.Fg="{Binding SelectedMedicine.Status}"/>
+                    </Border>
+                    <StackPanel Spacing="2">
+                      <TextBlock Text="{Binding SelectedMedicine.Name}" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource MlForeground}" TextWrapping="Wrap"/>
+                      <TextBlock FontSize="12.5" Foreground="{DynamicResource MlMuted}">
+                        <Run Text="Code: "/>
+                        <Run Text="{Binding SelectedMedicine.Sku}"/>
+                        <Run Text="  •  Stock: "/>
+                        <Run Text="{Binding SelectedMedicine.BalanceText}" FontWeight="SemiBold" Foreground="{DynamicResource MlForegroundSecondary}"/>
+                        <Run Text="  •  Price: "/>
+                        <Run Text="{Binding SelectedMedicine.PriceText}" FontWeight="SemiBold" Foreground="{DynamicResource MlLink}"/>
+                      </TextBlock>
+                    </StackPanel>
+                  </DockPanel>
+                  <WrapPanel Orientation="Horizontal">
+                    <Button Classes="info" Content="Stock-In" Margin="0,0,6,6" Command="{Binding OpenRestockCommand}"/>
+                    <Button Classes="warning" Content="Adjust / Write-Off" Margin="0,0,6,6" Command="{Binding OpenAdjustCommand}"/>
+                    <Button Classes="dark" Content="Edit" Margin="0,0,6,6" Command="{Binding StartEditMedicineCommand}"/>
+                    <Button Classes="warning" Content="Archive / Restore" Margin="0,0,6,6" Command="{Binding ToggleArchiveCommand}"/>
+                    <Button Classes="danger" Content="Delete" Margin="0,0,0,6" Command="{Binding DeleteMedicineCommand}"/>
+                  </WrapPanel>
+                  <Separator Background="{DynamicResource MlBorder}"/>
+                </StackPanel>
+
                 <DockPanel LastChildFill="True">
                   <CheckBox DockPanel.Dock="Right" Content="Unpaid only" IsChecked="{Binding OnlyUnpaidRestocks}"
                             FontSize="12.5" VerticalAlignment="Center"/>
-                  <TextBlock Text="STOCK LEDGER" FontSize="10.5" FontWeight="Bold" Foreground="#0F766E" VerticalAlignment="Center"/>
+                  <TextBlock Text="STOCK LEDGER" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource MlLink}" VerticalAlignment="Center"/>
                 </DockPanel>
                 <ItemsControl ItemsSource="{Binding Ledger}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:LedgerRow">
-                      <Border Background="#FFFFFF" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,8">
+                      <Border Background="{DynamicResource MlCard}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,8">
                         <StackPanel Spacing="6">
                           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                             <StackPanel Grid.Column="0" Spacing="3">
                               <StackPanel Orientation="Horizontal" Spacing="8">
-                                <TextBlock Text="{Binding TxType}" FontSize="13" FontWeight="SemiBold" Foreground="#0F172A" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding TxType}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}" VerticalAlignment="Center"/>
                                 <Border IsVisible="{Binding HasPaymentStatus}" CornerRadius="999" Padding="8,2" VerticalAlignment="Center"
-                                        Background="{Binding PaymentStatus, Converter={x:Static conv:StatusBadgeBackgroundConverter.Instance}}">
+                                        conv:StatusBadge.Bg="{Binding PaymentStatus}">
                                   <TextBlock Text="{Binding PaymentStatus}" FontSize="10.5" FontWeight="Bold"
-                                             Foreground="{Binding PaymentStatus, Converter={x:Static conv:StatusBadgeForegroundConverter.Instance}}"/>
+                                             conv:StatusBadge.Fg="{Binding PaymentStatus}"/>
                                 </Border>
                               </StackPanel>
-                              <TextBlock FontSize="12" Foreground="#64748B" TextWrapping="Wrap">
+                              <TextBlock FontSize="12" Foreground="{DynamicResource MlMuted}" TextWrapping="Wrap">
                                 <Run Text="{Binding CreatedAtLocal}"/>
                                 <Run Text=" • "/>
                                 <Run Text="{Binding Reason}"/>
                               </TextBlock>
-                              <TextBlock IsVisible="{Binding HasSupplierLine}" Text="{Binding SupplierLine}" FontSize="12" Foreground="#475569" TextWrapping="Wrap"/>
+                              <TextBlock IsVisible="{Binding HasSupplierLine}" Text="{Binding SupplierLine}" FontSize="12" Foreground="{DynamicResource MlForegroundSecondary}" TextWrapping="Wrap"/>
                             </StackPanel>
                             <StackPanel Grid.Column="1" HorizontalAlignment="Right" Spacing="2">
-                              <TextBlock Text="{Binding DeltaText}" FontSize="14" FontWeight="Bold" Foreground="#0F172A" HorizontalAlignment="Right"/>
-                              <TextBlock Text="{Binding BalanceAfterText, StringFormat='Bal: {0}'}" FontSize="11.5" Foreground="#64748B" HorizontalAlignment="Right"/>
-                              <TextBlock IsVisible="{Binding HasCostText}" Text="{Binding CostText}" FontSize="12.5" FontWeight="SemiBold" Foreground="#0F766E" HorizontalAlignment="Right"/>
+                              <TextBlock Text="{Binding DeltaText}" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource MlForeground}" HorizontalAlignment="Right"/>
+                              <TextBlock Text="{Binding BalanceAfterText, StringFormat='Bal: {0}'}" FontSize="11.5" Foreground="{DynamicResource MlMuted}" HorizontalAlignment="Right"/>
+                              <TextBlock IsVisible="{Binding HasCostText}" Text="{Binding CostText}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource MlLink}" HorizontalAlignment="Right"/>
                             </StackPanel>
                           </Grid>
                           <StackPanel IsVisible="{Binding IsRestock}" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
@@ -394,9 +419,9 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <Border IsVisible="{Binding !Ledger.Count}" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1"
+                <Border IsVisible="{Binding !Ledger.Count}" Background="{DynamicResource MlBackground}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="1"
                         CornerRadius="8" Padding="18">
-                  <TextBlock FontSize="12.5" Foreground="#64748B" HorizontalAlignment="Center" Text="No stock transactions recorded for this medicine yet."/>
+                  <TextBlock FontSize="12.5" Foreground="{DynamicResource MlMuted}" HorizontalAlignment="Center" Text="No stock transactions recorded for this medicine yet."/>
                 </Border>
               </StackPanel>
             </StackPanel>

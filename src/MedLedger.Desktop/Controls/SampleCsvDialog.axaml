@@ -5,9 +5,9 @@
              x:Class="MedLedger.Desktop.Controls.SampleCsvDialog"
              x:DataType="vm:SampleCsvDialogViewModel"
              IsVisible="{Binding IsOpen}">
-  <Panel Background="#660F172A" PointerPressed="OnBackdropPointerPressed">
-    <Border Background="#FFFFFF"
-            BorderBrush="#E2E8F0"
+  <Panel Background="{DynamicResource MlBackdrop}" PointerPressed="OnBackdropPointerPressed">
+    <Border Background="{DynamicResource MlCard}"
+            BorderBrush="{DynamicResource MlBorder}"
             BorderThickness="1"
             CornerRadius="12"
             Width="660"
@@ -29,37 +29,37 @@
                   VerticalAlignment="Top"
                   Command="{Binding CloseCommand}"/>
           <StackPanel Spacing="3">
-            <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="Bold" Foreground="#0F172A"/>
+            <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource MlForeground}"/>
             <TextBlock Text="Use these column names in the first row of your Excel file."
-                       FontSize="12.5" Foreground="#64748B"/>
+                       FontSize="12.5" Foreground="{DynamicResource MlMuted}"/>
           </StackPanel>
         </DockPanel>
 
         <!-- Columns Reference Table -->
-        <Border Grid.Row="1" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
+        <Border Grid.Row="1" BorderBrush="{DynamicResource MlBorder}" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
           <Grid RowDefinitions="Auto,*">
-            <Border Grid.Row="0" Background="#F1F5F9" BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="12,8">
+            <Border Grid.Row="0" Background="{DynamicResource MlSurfaceAlt}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="0,0,0,1" Padding="12,8">
               <Grid ColumnDefinitions="175,85,155,*" ColumnSpacing="10">
-                <TextBlock Grid.Column="0" Text="COLUMN" FontSize="11" FontWeight="Bold" Foreground="#475569"/>
-                <TextBlock Grid.Column="1" Text="REQUIRED" FontSize="11" FontWeight="Bold" Foreground="#475569"/>
-                <TextBlock Grid.Column="2" Text="EXAMPLE" FontSize="11" FontWeight="Bold" Foreground="#475569"/>
-                <TextBlock Grid.Column="3" Text="NOTES" FontSize="11" FontWeight="Bold" Foreground="#475569"/>
+                <TextBlock Grid.Column="0" Text="COLUMN" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
+                <TextBlock Grid.Column="1" Text="REQUIRED" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
+                <TextBlock Grid.Column="2" Text="EXAMPLE" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
+                <TextBlock Grid.Column="3" Text="NOTES" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource MlForegroundSecondary}"/>
               </Grid>
             </Border>
             <ScrollViewer Grid.Row="1" MaxHeight="310">
               <ItemsControl ItemsSource="{Binding Columns}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="helpers:SampleCsvColumn">
-                    <Border BorderBrush="#F1F5F9" BorderThickness="0,0,0,1" Padding="12,7">
+                    <Border BorderBrush="{DynamicResource MlBorder}" BorderThickness="0,0,0,1" Padding="12,7">
                       <Grid ColumnDefinitions="175,85,155,*" ColumnSpacing="10">
-                        <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" Foreground="#0F766E" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="0" Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MlLink}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                         <Border Grid.Column="1" CornerRadius="999" Padding="7,2" HorizontalAlignment="Left" VerticalAlignment="Center"
-                                Background="#FEE2E2" IsVisible="{Binding IsRequired}">
-                          <TextBlock Text="Required" FontSize="10" FontWeight="Bold" Foreground="#991B1B"/>
+                                Background="{DynamicResource MlStatusRedBg}" IsVisible="{Binding IsRequired}">
+                          <TextBlock Text="Required" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource MlStatusRedFg}"/>
                         </Border>
-                        <TextBlock Grid.Column="1" Text="Optional" FontSize="11" Foreground="#94A3B8" VerticalAlignment="Center" IsVisible="{Binding !IsRequired}"/>
-                        <TextBlock Grid.Column="2" Text="{Binding Example}" FontSize="12" Foreground="#0F172A" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="3" Text="{Binding Note}" FontSize="11.5" Foreground="#64748B" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="Optional" FontSize="11" Foreground="{DynamicResource MlPlaceholder}" VerticalAlignment="Center" IsVisible="{Binding !IsRequired}"/>
+                        <TextBlock Grid.Column="2" Text="{Binding Example}" FontSize="12" Foreground="{DynamicResource MlForeground}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="3" Text="{Binding Note}" FontSize="11.5" Foreground="{DynamicResource MlMuted}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                       </Grid>
                     </Border>
                   </DataTemplate>

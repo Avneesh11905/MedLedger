@@ -3,149 +3,444 @@
              x:Class="MedLedger.Desktop.App"
              RequestedThemeVariant="Light">
   <Application.Resources>
-    <x:Double x:Key="TextControlPlaceholderOpacity">1.0</x:Double>
-    <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#94A3B8"/>
-    <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#94A3B8"/>
-    <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#94A3B8"/>
-    <SolidColorBrush x:Key="ComboBoxPlaceHolderForeground" Color="#94A3B8"/>
-    <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundPointerOver" Color="#94A3B8"/>
-    <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundFocused" Color="#94A3B8"/>
+    <ResourceDictionary>
+      <x:Double x:Key="TextControlPlaceholderOpacity">1.0</x:Double>
 
-    <!-- TimePicker Flyout Presenter Theme Resources (matches MedLedger teal + slate theme) -->
-    <SolidColorBrush x:Key="TimePickerFlyoutPresenterBackground" Color="#FFFFFF"/>
-    <SolidColorBrush x:Key="TimePickerFlyoutPresenterBorderBrush" Color="#CBD5E1"/>
-    <SolidColorBrush x:Key="TimePickerFlyoutPresenterHighlightFill" Color="#CCFBF1"/>
-    <SolidColorBrush x:Key="TimePickerFlyoutPresenterSpacerFill" Color="#E2E8F0"/>
-    <SolidColorBrush x:Key="TimePickerFlyoutPresenterAcceptDismissHostGridBackground" Color="#F8FAFC"/>
-    <SolidColorBrush x:Key="TimePickerFlyoutPresenterItemForeground" Color="#334155"/>
-    <SolidColorBrush x:Key="TimePickerFlyoutPresenterItemForegroundPointerOver" Color="#0F172A"/>
-    <SolidColorBrush x:Key="TimePickerFlyoutPresenterItemForegroundSelected" Color="#0F766E"/>
-    <SolidColorBrush x:Key="TimePickerFlyoutPresenterItemBackgroundPointerOver" Color="#F1F5F9"/>
-    <SolidColorBrush x:Key="TimePickerFlyoutPresenterItemBackgroundPressed" Color="#E2E8F0"/>
-    <SolidColorBrush x:Key="TimePickerFlyoutPresenterItemBackgroundSelected" Color="Transparent"/>
-    <SolidColorBrush x:Key="TimePickerFlyoutPresenterButtonBackgroundPointerOver" Color="#F0FDFA"/>
-    <SolidColorBrush x:Key="TimePickerFlyoutPresenterButtonBackgroundPressed" Color="#CCFBF1"/>
-    <SolidColorBrush x:Key="TimePickerFlyoutPresenterButtonForeground" Color="#64748B"/>
-    <SolidColorBrush x:Key="TimePickerFlyoutPresenterButtonForegroundPointerOver" Color="#0D9488"/>
+      <ResourceDictionary.ThemeDictionaries>
+        <!-- CLINICAL LIGHT -->
+        <ResourceDictionary x:Key="Light">
+          <!-- Surfaces, Borders & Typography -->
+          <SolidColorBrush x:Key="MlBackground" Color="#F8FAFC"/>
+          <SolidColorBrush x:Key="MlCard" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="MlSurfaceAlt" Color="#F1F5F9"/>
+          <SolidColorBrush x:Key="MlSidebar" Color="#0F172A"/>
+          <SolidColorBrush x:Key="MlBorder" Color="#E2E8F0"/>
+          <SolidColorBrush x:Key="MlBorderStrong" Color="#CBD5E1"/>
+          <SolidColorBrush x:Key="MlBorderFocus" Color="#0F766E"/>
+          <SolidColorBrush x:Key="MlForeground" Color="#0F172A"/>
+          <SolidColorBrush x:Key="MlForegroundSecondary" Color="#334155"/>
+          <SolidColorBrush x:Key="MlMuted" Color="#64748B"/>
+          <SolidColorBrush x:Key="MlPlaceholder" Color="#94A3B8"/>
+          <SolidColorBrush x:Key="MlDividerSubtle" Color="#1E293B"/>
+          <SolidColorBrush x:Key="MlNavText" Color="#CBD5E1"/>
+          <SolidColorBrush x:Key="MlNavTextMuted" Color="#94A3B8"/>
+          <SolidColorBrush x:Key="MlNavTextSubtle" Color="#64748B"/>
+          <SolidColorBrush x:Key="MlNavHoverBg" Color="#1E293B"/>
+          <SolidColorBrush x:Key="MlNavHoverFg" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="MlNavActiveBg" Color="#0F766E"/>
+          <SolidColorBrush x:Key="MlNavActiveFg" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="MlLink" Color="#0F766E"/>
+          <SolidColorBrush x:Key="MlBackdrop" Color="#660F172A"/>
+
+          <!-- Teal Tints & Highlights -->
+          <SolidColorBrush x:Key="MlPrimarySoftBg" Color="#F0FDFA"/>
+          <SolidColorBrush x:Key="MlPrimarySoftBorder" Color="#99F6E4"/>
+          <SolidColorBrush x:Key="MlPrimarySoftFg" Color="#0F766E"/>
+          <SolidColorBrush x:Key="MlPrimaryTintBg" Color="#CCFBF1"/>
+          <SolidColorBrush x:Key="MlPrimaryTintFg" Color="#0F766E"/>
+          <SolidColorBrush x:Key="MlPrimaryDeepFg" Color="#134E4A"/>
+
+          <!-- Buttons & Interactive Controls -->
+          <SolidColorBrush x:Key="MlBtnPrimaryBg" Color="#0F766E"/>
+          <SolidColorBrush x:Key="MlBtnPrimaryFg" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="MlBtnPrimaryHoverBg" Color="#115E59"/>
+          <SolidColorBrush x:Key="MlBtnPrimaryPressedBg" Color="#134E4A"/>
+          <SolidColorBrush x:Key="MlBtnSecondaryBg" Color="#E2E8F0"/>
+          <SolidColorBrush x:Key="MlBtnSecondaryFg" Color="#0F172A"/>
+          <SolidColorBrush x:Key="MlBtnSecondaryBorder" Color="#94A3B8"/>
+          <SolidColorBrush x:Key="MlBtnSecondaryHoverBg" Color="#CBD5E1"/>
+          <SolidColorBrush x:Key="MlBtnSecondaryHoverBorder" Color="#64748B"/>
+          <SolidColorBrush x:Key="MlBtnSecondaryPressedBg" Color="#BAC6D6"/>
+          <SolidColorBrush x:Key="MlBtnDarkBg" Color="#0F172A"/>
+          <SolidColorBrush x:Key="MlBtnDarkFg" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="MlBtnDarkHoverBg" Color="#1E293B"/>
+          <SolidColorBrush x:Key="MlBtnInfoBg" Color="#EFF6FF"/>
+          <SolidColorBrush x:Key="MlBtnInfoFg" Color="#1D4ED8"/>
+          <SolidColorBrush x:Key="MlBtnInfoBorder" Color="#93C5FD"/>
+          <SolidColorBrush x:Key="MlBtnInfoHoverBg" Color="#DBEAFE"/>
+          <SolidColorBrush x:Key="MlBtnWarningBg" Color="#FFFBEB"/>
+          <SolidColorBrush x:Key="MlBtnWarningFg" Color="#B45309"/>
+          <SolidColorBrush x:Key="MlBtnWarningBorder" Color="#FCD34D"/>
+          <SolidColorBrush x:Key="MlBtnWarningHoverBg" Color="#FEF3C7"/>
+          <SolidColorBrush x:Key="MlBtnDangerBg" Color="#FEE2E2"/>
+          <SolidColorBrush x:Key="MlBtnDangerFg" Color="#991B1B"/>
+          <SolidColorBrush x:Key="MlBtnDangerBorder" Color="#FECACA"/>
+          <SolidColorBrush x:Key="MlBtnDangerHoverBg" Color="#FECACA"/>
+          <SolidColorBrush x:Key="MlBtnDangerHoverFg" Color="#7F1D1D"/>
+
+          <!-- Tabs & Calendar -->
+          <SolidColorBrush x:Key="MlTabRailBg" Color="#E2E8F0"/>
+          <SolidColorBrush x:Key="MlTabSelectedBg" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="MlTabHoverBg" Color="#CBD5E1"/>
+          <SolidColorBrush x:Key="MlTabText" Color="#475569"/>
+          <SolidColorBrush x:Key="MlCalendarTodayBg" Color="#F0FDFA"/>
+          <SolidColorBrush x:Key="MlCalendarTodayBorder" Color="#0F766E"/>
+
+          <!-- Banners -->
+          <SolidColorBrush x:Key="MlUpdateBannerBg" Color="#F0FDFA"/>
+          <SolidColorBrush x:Key="MlUpdateBannerBorder" Color="#99F6E4"/>
+          <SolidColorBrush x:Key="MlUpdateBannerFg" Color="#0F766E"/>
+          <SolidColorBrush x:Key="MlBackupBannerBg" Color="#FEF9C3"/>
+          <SolidColorBrush x:Key="MlBackupBannerBorder" Color="#FDE047"/>
+          <SolidColorBrush x:Key="MlBackupBannerFg" Color="#854D0E"/>
+
+          <!-- Charts -->
+          <SolidColorBrush x:Key="MlChartPrimaryLine" Color="#0F766E"/>
+          <SolidColorBrush x:Key="MlChartGrid" Color="#E2E8F0"/>
+          <SolidColorBrush x:Key="MlChartLabel" Color="#64748B"/>
+          <SolidColorBrush x:Key="MlChartValue" Color="#0F172A"/>
+          <SolidColorBrush x:Key="MlChartDotFill" Color="#FFFFFF"/>
+
+          <!-- Semantic Status Badges -->
+          <SolidColorBrush x:Key="MlStatusGreenBg" Color="#DCFCE7"/>
+          <SolidColorBrush x:Key="MlStatusGreenFg" Color="#166534"/>
+          <SolidColorBrush x:Key="MlStatusGreenBorder" Color="#86EFAC"/>
+          <SolidColorBrush x:Key="MlStatusYellowBg" Color="#FEF9C3"/>
+          <SolidColorBrush x:Key="MlStatusYellowFg" Color="#854D0E"/>
+          <SolidColorBrush x:Key="MlStatusYellowBorder" Color="#FDE047"/>
+          <SolidColorBrush x:Key="MlStatusOrangeBg" Color="#FFEDD5"/>
+          <SolidColorBrush x:Key="MlStatusOrangeFg" Color="#9A3412"/>
+          <SolidColorBrush x:Key="MlStatusOrangeBorder" Color="#FDBA74"/>
+          <SolidColorBrush x:Key="MlStatusRedBg" Color="#FEE2E2"/>
+          <SolidColorBrush x:Key="MlStatusRedFg" Color="#991B1B"/>
+          <SolidColorBrush x:Key="MlStatusRedBorder" Color="#FECACA"/>
+          <SolidColorBrush x:Key="MlStatusBlueBg" Color="#E0F2FE"/>
+          <SolidColorBrush x:Key="MlStatusBlueFg" Color="#075985"/>
+          <SolidColorBrush x:Key="MlStatusBlueBorder" Color="#93C5FD"/>
+          <SolidColorBrush x:Key="MlStatusPurpleBg" Color="#EDE9FE"/>
+          <SolidColorBrush x:Key="MlStatusPurpleFg" Color="#5B21B6"/>
+          <SolidColorBrush x:Key="MlStatusNeutralBg" Color="#F1F5F9"/>
+          <SolidColorBrush x:Key="MlStatusNeutralFg" Color="#475569"/>
+
+          <!-- Clinical Callouts -->
+          <SolidColorBrush x:Key="MlAllergyBg" Color="#FEF2F2"/>
+          <SolidColorBrush x:Key="MlAllergyBorder" Color="#FECACA"/>
+          <SolidColorBrush x:Key="MlAllergyTitleFg" Color="#991B1B"/>
+          <SolidColorBrush x:Key="MlAllergyBodyFg" Color="#7F1D1D"/>
+          <SolidColorBrush x:Key="MlChronicBg" Color="#FFFBEB"/>
+          <SolidColorBrush x:Key="MlChronicBorder" Color="#FDE68A"/>
+          <SolidColorBrush x:Key="MlChronicTitleFg" Color="#92400E"/>
+          <SolidColorBrush x:Key="MlChronicBodyFg" Color="#78350F"/>
+
+          <!-- Scrollbars & Fade Masks -->
+          <SolidColorBrush x:Key="MlScrollThumb" Color="#CBD5E1"/>
+          <SolidColorBrush x:Key="MlScrollThumbHover" Color="#94A3B8"/>
+          <SolidColorBrush x:Key="MlScrollTrackHover" Color="#F1F5F9"/>
+          <Color x:Key="MlFadeOpaque">#FFFFFFFF</Color>
+          <Color x:Key="MlFadeTransparent">#00FFFFFF</Color>
+
+          <!-- Fluent Control Placeholders -->
+          <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#94A3B8"/>
+          <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#94A3B8"/>
+          <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#94A3B8"/>
+          <SolidColorBrush x:Key="ComboBoxPlaceHolderForeground" Color="#94A3B8"/>
+          <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundPointerOver" Color="#94A3B8"/>
+          <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundFocused" Color="#94A3B8"/>
+
+          <!-- TimePicker Flyout Presenter Theme Resources -->
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterBackground" Color="#FFFFFF"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterBorderBrush" Color="#CBD5E1"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterHighlightFill" Color="#CCFBF1"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterSpacerFill" Color="#E2E8F0"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterAcceptDismissHostGridBackground" Color="#F8FAFC"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterItemForeground" Color="#334155"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterItemForegroundPointerOver" Color="#0F172A"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterItemForegroundSelected" Color="#0F766E"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterItemBackgroundPointerOver" Color="#F1F5F9"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterItemBackgroundPressed" Color="#E2E8F0"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterItemBackgroundSelected" Color="Transparent"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterButtonBackgroundPointerOver" Color="#F0FDFA"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterButtonBackgroundPressed" Color="#CCFBF1"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterButtonForeground" Color="#64748B"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterButtonForegroundPointerOver" Color="#0F766E"/>
+        </ResourceDictionary>
+
+        <!-- CLINICAL DARK -->
+        <ResourceDictionary x:Key="Dark">
+          <!-- Surfaces, Borders & Typography -->
+          <SolidColorBrush x:Key="MlBackground" Color="#0B1220"/>
+          <SolidColorBrush x:Key="MlCard" Color="#111B2E"/>
+          <SolidColorBrush x:Key="MlSurfaceAlt" Color="#162238"/>
+          <SolidColorBrush x:Key="MlSidebar" Color="#070C17"/>
+          <SolidColorBrush x:Key="MlBorder" Color="#1E2D45"/>
+          <SolidColorBrush x:Key="MlBorderStrong" Color="#2D405E"/>
+          <SolidColorBrush x:Key="MlBorderFocus" Color="#2DD4BF"/>
+          <SolidColorBrush x:Key="MlForeground" Color="#E2E8F0"/>
+          <SolidColorBrush x:Key="MlForegroundSecondary" Color="#CBD5E1"/>
+          <SolidColorBrush x:Key="MlMuted" Color="#94A3B8"/>
+          <SolidColorBrush x:Key="MlPlaceholder" Color="#64748B"/>
+          <SolidColorBrush x:Key="MlDividerSubtle" Color="#1E2D45"/>
+          <SolidColorBrush x:Key="MlNavText" Color="#94A3B8"/>
+          <SolidColorBrush x:Key="MlNavTextMuted" Color="#64748B"/>
+          <SolidColorBrush x:Key="MlNavTextSubtle" Color="#475569"/>
+          <SolidColorBrush x:Key="MlNavHoverBg" Color="#111B2E"/>
+          <SolidColorBrush x:Key="MlNavHoverFg" Color="#E2E8F0"/>
+          <SolidColorBrush x:Key="MlNavActiveBg" Color="#134E4A"/>
+          <SolidColorBrush x:Key="MlNavActiveFg" Color="#CCFBF1"/>
+          <SolidColorBrush x:Key="MlLink" Color="#2DD4BF"/>
+          <SolidColorBrush x:Key="MlBackdrop" Color="#99040710"/>
+
+          <!-- Teal Tints & Highlights -->
+          <SolidColorBrush x:Key="MlPrimarySoftBg" Color="#0A2929"/>
+          <SolidColorBrush x:Key="MlPrimarySoftBorder" Color="#115E59"/>
+          <SolidColorBrush x:Key="MlPrimarySoftFg" Color="#5EEAD4"/>
+          <SolidColorBrush x:Key="MlPrimaryTintBg" Color="#134E4A"/>
+          <SolidColorBrush x:Key="MlPrimaryTintFg" Color="#CCFBF1"/>
+          <SolidColorBrush x:Key="MlPrimaryDeepFg" Color="#99F6E4"/>
+
+          <!-- Buttons & Interactive Controls -->
+          <SolidColorBrush x:Key="MlBtnPrimaryBg" Color="#2DD4BF"/>
+          <SolidColorBrush x:Key="MlBtnPrimaryFg" Color="#042F2E"/>
+          <SolidColorBrush x:Key="MlBtnPrimaryHoverBg" Color="#5EEAD4"/>
+          <SolidColorBrush x:Key="MlBtnPrimaryPressedBg" Color="#14B8A6"/>
+          <SolidColorBrush x:Key="MlBtnSecondaryBg" Color="#1E2D45"/>
+          <SolidColorBrush x:Key="MlBtnSecondaryFg" Color="#E2E8F0"/>
+          <SolidColorBrush x:Key="MlBtnSecondaryBorder" Color="#334155"/>
+          <SolidColorBrush x:Key="MlBtnSecondaryHoverBg" Color="#2D405E"/>
+          <SolidColorBrush x:Key="MlBtnSecondaryHoverBorder" Color="#475569"/>
+          <SolidColorBrush x:Key="MlBtnSecondaryPressedBg" Color="#334155"/>
+          <SolidColorBrush x:Key="MlBtnDarkBg" Color="#2D405E"/>
+          <SolidColorBrush x:Key="MlBtnDarkFg" Color="#F1F5F9"/>
+          <SolidColorBrush x:Key="MlBtnDarkHoverBg" Color="#3B5175"/>
+          <SolidColorBrush x:Key="MlBtnInfoBg" Color="#0F2540"/>
+          <SolidColorBrush x:Key="MlBtnInfoFg" Color="#93C5FD"/>
+          <SolidColorBrush x:Key="MlBtnInfoBorder" Color="#1E40AF"/>
+          <SolidColorBrush x:Key="MlBtnInfoHoverBg" Color="#163254"/>
+          <SolidColorBrush x:Key="MlBtnWarningBg" Color="#332208"/>
+          <SolidColorBrush x:Key="MlBtnWarningFg" Color="#FCD34D"/>
+          <SolidColorBrush x:Key="MlBtnWarningBorder" Color="#92400E"/>
+          <SolidColorBrush x:Key="MlBtnWarningHoverBg" Color="#422B0A"/>
+          <SolidColorBrush x:Key="MlBtnDangerBg" Color="#3B1219"/>
+          <SolidColorBrush x:Key="MlBtnDangerFg" Color="#FCA5A5"/>
+          <SolidColorBrush x:Key="MlBtnDangerBorder" Color="#7F1D1D"/>
+          <SolidColorBrush x:Key="MlBtnDangerHoverBg" Color="#4E1822"/>
+          <SolidColorBrush x:Key="MlBtnDangerHoverFg" Color="#FECACA"/>
+
+          <!-- Tabs & Calendar -->
+          <SolidColorBrush x:Key="MlTabRailBg" Color="#0F172A"/>
+          <SolidColorBrush x:Key="MlTabSelectedBg" Color="#1E2D45"/>
+          <SolidColorBrush x:Key="MlTabHoverBg" Color="#162238"/>
+          <SolidColorBrush x:Key="MlTabText" Color="#94A3B8"/>
+          <SolidColorBrush x:Key="MlCalendarTodayBg" Color="#0A2929"/>
+          <SolidColorBrush x:Key="MlCalendarTodayBorder" Color="#2DD4BF"/>
+
+          <!-- Banners -->
+          <SolidColorBrush x:Key="MlUpdateBannerBg" Color="#0A2929"/>
+          <SolidColorBrush x:Key="MlUpdateBannerBorder" Color="#115E59"/>
+          <SolidColorBrush x:Key="MlUpdateBannerFg" Color="#5EEAD4"/>
+          <SolidColorBrush x:Key="MlBackupBannerBg" Color="#332506"/>
+          <SolidColorBrush x:Key="MlBackupBannerBorder" Color="#854D0E"/>
+          <SolidColorBrush x:Key="MlBackupBannerFg" Color="#FDE047"/>
+
+          <!-- Charts -->
+          <SolidColorBrush x:Key="MlChartPrimaryLine" Color="#2DD4BF"/>
+          <SolidColorBrush x:Key="MlChartGrid" Color="#1E2D45"/>
+          <SolidColorBrush x:Key="MlChartLabel" Color="#94A3B8"/>
+          <SolidColorBrush x:Key="MlChartValue" Color="#E2E8F0"/>
+          <SolidColorBrush x:Key="MlChartDotFill" Color="#111B2E"/>
+
+          <!-- Semantic Status Badges -->
+          <SolidColorBrush x:Key="MlStatusGreenBg" Color="#052E16"/>
+          <SolidColorBrush x:Key="MlStatusGreenFg" Color="#4ADE80"/>
+          <SolidColorBrush x:Key="MlStatusGreenBorder" Color="#166534"/>
+          <SolidColorBrush x:Key="MlStatusYellowBg" Color="#3B2B08"/>
+          <SolidColorBrush x:Key="MlStatusYellowFg" Color="#FDE047"/>
+          <SolidColorBrush x:Key="MlStatusYellowBorder" Color="#854D0E"/>
+          <SolidColorBrush x:Key="MlStatusOrangeBg" Color="#431407"/>
+          <SolidColorBrush x:Key="MlStatusOrangeFg" Color="#FDBA74"/>
+          <SolidColorBrush x:Key="MlStatusOrangeBorder" Color="#9A3412"/>
+          <SolidColorBrush x:Key="MlStatusRedBg" Color="#3B1219"/>
+          <SolidColorBrush x:Key="MlStatusRedFg" Color="#FCA5A5"/>
+          <SolidColorBrush x:Key="MlStatusRedBorder" Color="#7F1D1D"/>
+          <SolidColorBrush x:Key="MlStatusBlueBg" Color="#082F49"/>
+          <SolidColorBrush x:Key="MlStatusBlueFg" Color="#7DD3FC"/>
+          <SolidColorBrush x:Key="MlStatusBlueBorder" Color="#075985"/>
+          <SolidColorBrush x:Key="MlStatusPurpleBg" Color="#2E1065"/>
+          <SolidColorBrush x:Key="MlStatusPurpleFg" Color="#C4B5FD"/>
+          <SolidColorBrush x:Key="MlStatusNeutralBg" Color="#1E293B"/>
+          <SolidColorBrush x:Key="MlStatusNeutralFg" Color="#CBD5E1"/>
+
+          <!-- Clinical Callouts -->
+          <SolidColorBrush x:Key="MlAllergyBg" Color="#3B1219"/>
+          <SolidColorBrush x:Key="MlAllergyBorder" Color="#7F1D1D"/>
+          <SolidColorBrush x:Key="MlAllergyTitleFg" Color="#FCA5A5"/>
+          <SolidColorBrush x:Key="MlAllergyBodyFg" Color="#FECACA"/>
+          <SolidColorBrush x:Key="MlChronicBg" Color="#332208"/>
+          <SolidColorBrush x:Key="MlChronicBorder" Color="#92400E"/>
+          <SolidColorBrush x:Key="MlChronicTitleFg" Color="#FCD34D"/>
+          <SolidColorBrush x:Key="MlChronicBodyFg" Color="#FDE68A"/>
+
+          <!-- Scrollbars & Fade Masks -->
+          <SolidColorBrush x:Key="MlScrollThumb" Color="#2D405E"/>
+          <SolidColorBrush x:Key="MlScrollThumbHover" Color="#475569"/>
+          <SolidColorBrush x:Key="MlScrollTrackHover" Color="#162238"/>
+          <Color x:Key="MlFadeOpaque">#FF111B2E</Color>
+          <Color x:Key="MlFadeTransparent">#00111B2E</Color>
+
+          <!-- Fluent Control Placeholders -->
+          <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#64748B"/>
+          <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#64748B"/>
+          <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#64748B"/>
+          <SolidColorBrush x:Key="ComboBoxPlaceHolderForeground" Color="#64748B"/>
+          <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundPointerOver" Color="#64748B"/>
+          <SolidColorBrush x:Key="ComboBoxPlaceHolderForegroundFocused" Color="#64748B"/>
+
+          <!-- TimePicker Flyout Presenter Theme Resources -->
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterBackground" Color="#111B2E"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterBorderBrush" Color="#2D405E"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterHighlightFill" Color="#134E4A"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterSpacerFill" Color="#1E2D45"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterAcceptDismissHostGridBackground" Color="#0B1220"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterItemForeground" Color="#CBD5E1"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterItemForegroundPointerOver" Color="#E2E8F0"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterItemForegroundSelected" Color="#CCFBF1"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterItemBackgroundPointerOver" Color="#162238"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterItemBackgroundPressed" Color="#1E2D45"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterItemBackgroundSelected" Color="Transparent"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterButtonBackgroundPointerOver" Color="#0A2929"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterButtonBackgroundPressed" Color="#134E4A"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterButtonForeground" Color="#94A3B8"/>
+          <SolidColorBrush x:Key="TimePickerFlyoutPresenterButtonForegroundPointerOver" Color="#2DD4BF"/>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
   </Application.Resources>
+
   <Application.Styles>
     <FluentTheme />
+    <Style Selector="Window">
+      <Setter Property="Background" Value="{DynamicResource MlBackground}"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlForeground}"/>
+    </Style>
+    <Style Selector="UserControl">
+      <Setter Property="Foreground" Value="{DynamicResource MlForeground}"/>
+    </Style>
+    <Style Selector="Separator">
+      <Setter Property="Background" Value="{DynamicResource MlBorder}"/>
+    </Style>
+    <Style Selector="CheckBox">
+      <Setter Property="Foreground" Value="{DynamicResource MlForegroundSecondary}"/>
+    </Style>
     <Style Selector="TextBlock.h1">
       <Setter Property="FontSize" Value="22"/>
       <Setter Property="FontWeight" Value="Bold"/>
-      <Setter Property="Foreground" Value="#0F172A"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlForeground}"/>
     </Style>
     <Style Selector="TextBlock.h2">
       <Setter Property="FontSize" Value="16"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Foreground" Value="#0F172A"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlForeground}"/>
     </Style>
     <Style Selector="TextBlock.muted">
       <Setter Property="FontSize" Value="12"/>
-      <Setter Property="Foreground" Value="#64748B"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlMuted}"/>
     </Style>
     <Style Selector="TextBlock.label">
       <Setter Property="FontSize" Value="12"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Foreground" Value="#334155"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlForegroundSecondary}"/>
       <Setter Property="Margin" Value="0,0,0,4"/>
     </Style>
     <Style Selector="Border.card">
-      <Setter Property="Background" Value="#FFFFFF"/>
-      <Setter Property="BorderBrush" Value="#E2E8F0"/>
+      <Setter Property="Background" Value="{DynamicResource MlCard}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorder}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="10"/>
       <Setter Property="Padding" Value="16"/>
     </Style>
     <Style Selector="Border.kpi">
-      <Setter Property="Background" Value="#FFFFFF"/>
-      <Setter Property="BorderBrush" Value="#E2E8F0"/>
+      <Setter Property="Background" Value="{DynamicResource MlCard}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorder}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="10"/>
       <Setter Property="Padding" Value="14,12"/>
     </Style>
     <Style Selector="Button.primary">
-      <Setter Property="Background" Value="#0D9488"/>
-      <Setter Property="Foreground" Value="#FFFFFF"/>
+      <Setter Property="Background" Value="{DynamicResource MlBtnPrimaryBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlBtnPrimaryFg}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="Padding" Value="14,7"/>
     </Style>
     <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#0F766E"/>
-      <Setter Property="Foreground" Value="#FFFFFF"/>
+      <Setter Property="Background" Value="{DynamicResource MlBtnPrimaryHoverBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlBtnPrimaryFg}"/>
+    </Style>
+    <Style Selector="Button.primary:pressed /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource MlBtnPrimaryPressedBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlBtnPrimaryFg}"/>
     </Style>
     <Style Selector="Button.secondary">
-      <Setter Property="Background" Value="#E2E8F0"/>
-      <Setter Property="Foreground" Value="#0F172A"/>
-      <Setter Property="BorderBrush" Value="#94A3B8"/>
+      <Setter Property="Background" Value="{DynamicResource MlBtnSecondaryBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlBtnSecondaryFg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBtnSecondaryBorder}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="FontWeight" Value="Medium"/>
       <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="Padding" Value="12,6"/>
     </Style>
     <Style Selector="Button.secondary:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#CBD5E1"/>
-      <Setter Property="BorderBrush" Value="#64748B"/>
-      <Setter Property="Foreground" Value="#0F172A"/>
+      <Setter Property="Background" Value="{DynamicResource MlBtnSecondaryHoverBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBtnSecondaryHoverBorder}"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlBtnSecondaryFg}"/>
     </Style>
     <Style Selector="Button.secondary:pressed /template/ ContentPresenter">
-      <Setter Property="Background" Value="#BAC6D6"/>
-      <Setter Property="BorderBrush" Value="#475569"/>
-      <Setter Property="Foreground" Value="#0F172A"/>
+      <Setter Property="Background" Value="{DynamicResource MlBtnSecondaryPressedBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBtnSecondaryHoverBorder}"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlBtnSecondaryFg}"/>
     </Style>
     <Style Selector="Button.danger">
-      <Setter Property="Background" Value="#FEE2E2"/>
-      <Setter Property="Foreground" Value="#991B1B"/>
-      <Setter Property="BorderBrush" Value="#FECACA"/>
+      <Setter Property="Background" Value="{DynamicResource MlBtnDangerBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlBtnDangerFg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBtnDangerBorder}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="Padding" Value="12,6"/>
     </Style>
     <Style Selector="Button.danger:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#FECACA"/>
-      <Setter Property="Foreground" Value="#7F1D1D"/>
+      <Setter Property="Background" Value="{DynamicResource MlBtnDangerHoverBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlBtnDangerHoverFg}"/>
     </Style>
     <Style Selector="Button.dark">
-      <Setter Property="Background" Value="#0F172A"/>
-      <Setter Property="Foreground" Value="#FFFFFF"/>
+      <Setter Property="Background" Value="{DynamicResource MlBtnDarkBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlBtnDarkFg}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="Padding" Value="12,6"/>
     </Style>
     <Style Selector="Button.dark:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#1E293B"/>
-      <Setter Property="Foreground" Value="#FFFFFF"/>
+      <Setter Property="Background" Value="{DynamicResource MlBtnDarkHoverBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlBtnDarkFg}"/>
     </Style>
     <Style Selector="Button.info">
-      <Setter Property="Background" Value="#EFF6FF"/>
-      <Setter Property="Foreground" Value="#1D4ED8"/>
-      <Setter Property="BorderBrush" Value="#93C5FD"/>
+      <Setter Property="Background" Value="{DynamicResource MlBtnInfoBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlBtnInfoFg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBtnInfoBorder}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="Padding" Value="12,6"/>
     </Style>
     <Style Selector="Button.info:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#DBEAFE"/>
-      <Setter Property="Foreground" Value="#1E40AF"/>
+      <Setter Property="Background" Value="{DynamicResource MlBtnInfoHoverBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlBtnInfoFg}"/>
     </Style>
     <Style Selector="Button.warning">
-      <Setter Property="Background" Value="#FFFBEB"/>
-      <Setter Property="Foreground" Value="#B45309"/>
-      <Setter Property="BorderBrush" Value="#FCD34D"/>
+      <Setter Property="Background" Value="{DynamicResource MlBtnWarningBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlBtnWarningFg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBtnWarningBorder}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="Padding" Value="12,6"/>
     </Style>
     <Style Selector="Button.warning:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#FEF3C7"/>
-      <Setter Property="Foreground" Value="#92400E"/>
+      <Setter Property="Background" Value="{DynamicResource MlBtnWarningHoverBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlBtnWarningFg}"/>
     </Style>
     <Style Selector="Button.nav">
       <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="Foreground" Value="#CBD5E1"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlNavText}"/>
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
       <Setter Property="HorizontalContentAlignment" Value="Left"/>
       <Setter Property="CornerRadius" Value="6"/>
@@ -153,12 +448,12 @@
       <Setter Property="Margin" Value="0,2"/>
     </Style>
     <Style Selector="Button.nav:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#1E293B"/>
-      <Setter Property="Foreground" Value="#FFFFFF"/>
+      <Setter Property="Background" Value="{DynamicResource MlNavHoverBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlNavHoverFg}"/>
     </Style>
     <Style Selector="Button.nav.active">
-      <Setter Property="Background" Value="#0D9488"/>
-      <Setter Property="Foreground" Value="#FFFFFF"/>
+      <Setter Property="Background" Value="{DynamicResource MlNavActiveBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlNavActiveFg}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
     <Style Selector="TabControl">
@@ -167,8 +462,8 @@
         <ControlTemplate>
           <DockPanel>
             <Border DockPanel.Dock="Top"
-                    Background="#E2E8F0"
-                    BorderBrush="#CBD5E1"
+                    Background="{DynamicResource MlTabRailBg}"
+                    BorderBrush="{DynamicResource MlBorderStrong}"
                     BorderThickness="1"
                     CornerRadius="10"
                     Padding="4"
@@ -188,7 +483,7 @@
     </Style>
     <Style Selector="TabItem">
       <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="Foreground" Value="#475569"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlTabText}"/>
       <Setter Property="FontSize" Value="13.5"/>
       <Setter Property="FontWeight" Value="Medium"/>
       <Setter Property="Padding" Value="14,7"/>
@@ -218,64 +513,63 @@
       </Setter>
     </Style>
     <Style Selector="TabItem:pointerover /template/ Border#PART_LayoutRoot">
-      <Setter Property="Background" Value="#CBD5E1"/>
+      <Setter Property="Background" Value="{DynamicResource MlTabHoverBg}"/>
     </Style>
     <Style Selector="TabItem:pointerover">
-      <Setter Property="Foreground" Value="#0F172A"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlForeground}"/>
     </Style>
     <Style Selector="TabItem:selected /template/ Border#PART_LayoutRoot">
-      <Setter Property="Background" Value="#FFFFFF"/>
+      <Setter Property="Background" Value="{DynamicResource MlTabSelectedBg}"/>
       <Setter Property="BoxShadow" Value="0 1 3 0 #260F172A, 0 1 2 -1 #1A0F172A"/>
     </Style>
     <Style Selector="TabItem:selected">
-      <Setter Property="Foreground" Value="#0F172A"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlForeground}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
 
-    <!-- Unified Form Inputs (matches SearchableComboBox) -->
-    <!-- TextBox -->
+    <!-- Unified Form Inputs -->
     <Style Selector="TextBox">
-      <Setter Property="Background" Value="#FFFFFF"/>
-      <Setter Property="Foreground" Value="#0F172A"/>
-      <Setter Property="BorderBrush" Value="#CBD5E1"/>
+      <Setter Property="Background" Value="{DynamicResource MlCard}"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlForeground}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorderStrong}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="MinHeight" Value="34"/>
       <Setter Property="Padding" Value="10,0"/>
       <Setter Property="FontSize" Value="12.5"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
-      <Setter Property="CaretBrush" Value="#0D9488"/>
-      <Setter Property="SelectionBrush" Value="#CCFBF1"/>
-      <Setter Property="SelectionForegroundBrush" Value="#0F766E"/>
+      <Setter Property="CaretBrush" Value="{DynamicResource MlBorderFocus}"/>
+      <Setter Property="SelectionBrush" Value="{DynamicResource MlPrimaryTintBg}"/>
+      <Setter Property="SelectionForegroundBrush" Value="{DynamicResource MlPrimaryTintFg}"/>
     </Style>
     <Style Selector="TextBox[AcceptsReturn=True]">
       <Setter Property="Padding" Value="10,8"/>
       <Setter Property="VerticalContentAlignment" Value="Top"/>
     </Style>
     <Style Selector="TextBox /template/ TextBlock#PART_Watermark">
-      <Setter Property="Foreground" Value="#94A3B8"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlPlaceholder}"/>
       <Setter Property="Opacity" Value="1"/>
     </Style>
     <Style Selector="TextBox:pointerover /template/ TextBlock#PART_Watermark">
-      <Setter Property="Foreground" Value="#94A3B8"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlPlaceholder}"/>
       <Setter Property="Opacity" Value="1"/>
     </Style>
     <Style Selector="TextBox:focus /template/ TextBlock#PART_Watermark">
-      <Setter Property="Foreground" Value="#94A3B8"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlPlaceholder}"/>
       <Setter Property="Opacity" Value="1"/>
     </Style>
     <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement">
-      <Setter Property="Background" Value="#FFFFFF"/>
-      <Setter Property="BorderBrush" Value="#94A3B8"/>
+      <Setter Property="Background" Value="{DynamicResource MlCard}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlMuted}"/>
     </Style>
     <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
-      <Setter Property="Background" Value="#FFFFFF"/>
-      <Setter Property="BorderBrush" Value="#0D9488"/>
+      <Setter Property="Background" Value="{DynamicResource MlCard}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorderFocus}"/>
       <Setter Property="BorderThickness" Value="1.5"/>
     </Style>
     <Style Selector="TextBox:disabled /template/ Border#PART_BorderElement">
-      <Setter Property="Background" Value="#F1F5F9"/>
-      <Setter Property="BorderBrush" Value="#CBD5E1"/>
+      <Setter Property="Background" Value="{DynamicResource MlSurfaceAlt}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorderStrong}"/>
     </Style>
     <Style Selector="TextBox:disabled">
       <Setter Property="Opacity" Value="0.7"/>
@@ -283,10 +577,10 @@
 
     <!-- ComboBox -->
     <Style Selector="ComboBox">
-      <Setter Property="Background" Value="#FFFFFF"/>
-      <Setter Property="Foreground" Value="#0F172A"/>
-      <Setter Property="PlaceholderForeground" Value="#94A3B8"/>
-      <Setter Property="BorderBrush" Value="#CBD5E1"/>
+      <Setter Property="Background" Value="{DynamicResource MlCard}"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlForeground}"/>
+      <Setter Property="PlaceholderForeground" Value="{DynamicResource MlPlaceholder}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorderStrong}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="MinHeight" Value="34"/>
@@ -296,42 +590,42 @@
       <Setter Property="Cursor" Value="Hand"/>
     </Style>
     <Style Selector="ComboBox:pointerover /template/ Border#Background">
-      <Setter Property="Background" Value="#FFFFFF"/>
-      <Setter Property="BorderBrush" Value="#94A3B8"/>
+      <Setter Property="Background" Value="{DynamicResource MlCard}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlMuted}"/>
     </Style>
     <Style Selector="ComboBox:pressed /template/ Border#Background">
-      <Setter Property="Background" Value="#F8FAFC"/>
-      <Setter Property="BorderBrush" Value="#0D9488"/>
+      <Setter Property="Background" Value="{DynamicResource MlSurfaceAlt}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorderFocus}"/>
     </Style>
     <Style Selector="ComboBox:focus-visible /template/ Border#Background">
-      <Setter Property="Background" Value="#FFFFFF"/>
-      <Setter Property="BorderBrush" Value="#0D9488"/>
+      <Setter Property="Background" Value="{DynamicResource MlCard}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorderFocus}"/>
       <Setter Property="BorderThickness" Value="1.5"/>
     </Style>
     <Style Selector="ComboBox:dropdownopen /template/ Border#Background">
-      <Setter Property="Background" Value="#FFFFFF"/>
-      <Setter Property="BorderBrush" Value="#0D9488"/>
+      <Setter Property="Background" Value="{DynamicResource MlCard}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorderFocus}"/>
       <Setter Property="BorderThickness" Value="1.5"/>
     </Style>
     <Style Selector="ComboBox:disabled /template/ Border#Background">
-      <Setter Property="Background" Value="#F1F5F9"/>
-      <Setter Property="BorderBrush" Value="#CBD5E1"/>
+      <Setter Property="Background" Value="{DynamicResource MlSurfaceAlt}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorderStrong}"/>
     </Style>
     <Style Selector="ComboBox:disabled">
       <Setter Property="Opacity" Value="0.7"/>
     </Style>
     <Style Selector="ComboBox /template/ TextBlock#PlaceholderTextBlock">
-      <Setter Property="Foreground" Value="#94A3B8"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlPlaceholder}"/>
       <Setter Property="Opacity" Value="1"/>
     </Style>
     <Style Selector="ComboBox /template/ PathIcon#DropDownGlyph">
-      <Setter Property="Foreground" Value="#64748B"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlMuted}"/>
       <Setter Property="Width" Value="10"/>
       <Setter Property="Height" Value="10"/>
     </Style>
     <Style Selector="ComboBox /template/ Border#PopupBorder">
-      <Setter Property="Background" Value="#FFFFFF"/>
-      <Setter Property="BorderBrush" Value="#CBD5E1"/>
+      <Setter Property="Background" Value="{DynamicResource MlCard}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorderStrong}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="8"/>
       <Setter Property="Padding" Value="4"/>
@@ -342,23 +636,23 @@
       <Setter Property="Margin" Value="0,1"/>
       <Setter Property="CornerRadius" Value="5"/>
       <Setter Property="FontSize" Value="12.5"/>
-      <Setter Property="Foreground" Value="#0F172A"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlForeground}"/>
       <Setter Property="Cursor" Value="Hand"/>
     </Style>
     <Style Selector="ComboBoxItem:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#F1F5F9"/>
+      <Setter Property="Background" Value="{DynamicResource MlSurfaceAlt}"/>
     </Style>
     <Style Selector="ComboBoxItem:selected /template/ ContentPresenter">
-      <Setter Property="Background" Value="#CCFBF1"/>
-      <Setter Property="Foreground" Value="#0F766E"/>
+      <Setter Property="Background" Value="{DynamicResource MlPrimaryTintBg}"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlPrimaryTintFg}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
 
-    <!-- NumericUpDown (single clean border + compact stacked chevrons) -->
+    <!-- NumericUpDown -->
     <Style Selector="NumericUpDown">
-      <Setter Property="Background" Value="#FFFFFF"/>
-      <Setter Property="Foreground" Value="#0F172A"/>
-      <Setter Property="BorderBrush" Value="#CBD5E1"/>
+      <Setter Property="Background" Value="{DynamicResource MlCard}"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlForeground}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorderStrong}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="MinHeight" Value="34"/>
@@ -394,7 +688,7 @@
                                         VerticalContentAlignment="Stretch"/>
                       <Border Grid.Column="1"
                               IsVisible="{TemplateBinding ShowButtonSpinner}"
-                              BorderBrush="#E2E8F0"
+                              BorderBrush="{DynamicResource MlBorder}"
                               BorderThickness="1,0,0,0"
                               Width="26">
                         <Grid RowDefinitions="*,*">
@@ -407,13 +701,13 @@
                                         Cursor="Hand"
                                         ToolTip.Tip="Increase">
                             <Path Data="M 1,6 L 5,2 L 9,6"
-                                  Stroke="#64748B"
+                                  Stroke="{DynamicResource MlMuted}"
                                   StrokeThickness="1.35"
                                   StrokeLineCap="Round"
                                   StrokeJoin="Round"
                                   Width="8" Height="6" Stretch="Uniform"/>
                           </RepeatButton>
-                          <Border Grid.Row="0" VerticalAlignment="Bottom" Height="1" Background="#E2E8F0" IsHitTestVisible="False"/>
+                          <Border Grid.Row="0" VerticalAlignment="Bottom" Height="1" Background="{DynamicResource MlBorder}" IsHitTestVisible="False"/>
                           <RepeatButton Grid.Row="1"
                                         Name="PART_DecreaseButton"
                                         Classes="nud-spin"
@@ -423,7 +717,7 @@
                                         Cursor="Hand"
                                         ToolTip.Tip="Decrease">
                             <Path Data="M 1,2 L 5,6 L 9,2"
-                                  Stroke="#64748B"
+                                  Stroke="{DynamicResource MlMuted}"
                                   StrokeThickness="1.35"
                                   StrokeLineCap="Round"
                                   StrokeJoin="Round"
@@ -465,19 +759,19 @@
       <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
     <Style Selector="RepeatButton.nud-spin:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#F0FDFA"/>
+      <Setter Property="Background" Value="{DynamicResource MlPrimarySoftBg}"/>
     </Style>
     <Style Selector="RepeatButton.nud-spin:pointerover Path">
-      <Setter Property="Stroke" Value="#0D9488"/>
+      <Setter Property="Stroke" Value="{DynamicResource MlBorderFocus}"/>
     </Style>
     <Style Selector="RepeatButton.nud-spin:pressed /template/ ContentPresenter">
-      <Setter Property="Background" Value="#CCFBF1"/>
+      <Setter Property="Background" Value="{DynamicResource MlPrimaryTintBg}"/>
     </Style>
     <Style Selector="NumericUpDown:pointerover /template/ Border#PART_Border">
-      <Setter Property="BorderBrush" Value="#94A3B8"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlMuted}"/>
     </Style>
     <Style Selector="NumericUpDown:focus-within /template/ Border#PART_Border">
-      <Setter Property="BorderBrush" Value="#0D9488"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorderFocus}"/>
       <Setter Property="BorderThickness" Value="1.5"/>
     </Style>
     <Style Selector="NumericUpDown /template/ TextBox#PART_TextBox:pointerover /template/ Border#PART_BorderElement">
@@ -493,18 +787,18 @@
       <Setter Property="BorderThickness" Value="0"/>
     </Style>
     <Style Selector="NumericUpDown:disabled /template/ Border#PART_Border">
-      <Setter Property="Background" Value="#F1F5F9"/>
-      <Setter Property="BorderBrush" Value="#CBD5E1"/>
+      <Setter Property="Background" Value="{DynamicResource MlSurfaceAlt}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorderStrong}"/>
     </Style>
     <Style Selector="NumericUpDown:disabled">
       <Setter Property="Opacity" Value="0.7"/>
     </Style>
 
-    <!-- Modern CalendarDatePicker & Calendar styling -->
+    <!-- CalendarDatePicker & Calendar -->
     <Style Selector="CalendarDatePicker">
-      <Setter Property="Background" Value="#FFFFFF"/>
-      <Setter Property="Foreground" Value="#0F172A"/>
-      <Setter Property="BorderBrush" Value="#CBD5E1"/>
+      <Setter Property="Background" Value="{DynamicResource MlCard}"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlForeground}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorderStrong}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="MinHeight" Value="34"/>
@@ -544,7 +838,7 @@
                       CornerRadius="5"
                       Background="Transparent"
                       BorderThickness="0"
-                      Foreground="#64748B"
+                      Foreground="{DynamicResource MlMuted}"
                       Focusable="False"
                       Cursor="Hand"
                       VerticalAlignment="Center"
@@ -563,8 +857,8 @@
                      PlacementTarget="{Binding #PART_Root}"
                      VerticalOffset="4"
                      IsLightDismissEnabled="True">
-                <Border Background="#FFFFFF"
-                        BorderBrush="#CBD5E1"
+                <Border Background="{DynamicResource MlCard}"
+                        BorderBrush="{DynamicResource MlBorderStrong}"
                         BorderThickness="1"
                         CornerRadius="10"
                         Padding="6"
@@ -587,10 +881,10 @@
       </Setter>
     </Style>
     <Style Selector="CalendarDatePicker:pointerover /template/ Border#PART_Border">
-      <Setter Property="BorderBrush" Value="#94A3B8"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlMuted}"/>
     </Style>
     <Style Selector="CalendarDatePicker:focus-within /template/ Border#PART_Border">
-      <Setter Property="BorderBrush" Value="#0D9488"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorderFocus}"/>
       <Setter Property="BorderThickness" Value="1.5"/>
     </Style>
     <Style Selector="CalendarDatePicker /template/ TextBox#PART_TextBox:pointerover /template/ Border#PART_BorderElement">
@@ -606,26 +900,26 @@
       <Setter Property="BorderThickness" Value="0"/>
     </Style>
     <Style Selector="CalendarDatePicker /template/ Button#PART_Button:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#F0FDFA"/>
+      <Setter Property="Background" Value="{DynamicResource MlPrimarySoftBg}"/>
     </Style>
     <Style Selector="CalendarDatePicker /template/ Button#PART_Button:pointerover">
-      <Setter Property="Foreground" Value="#0D9488"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlBorderFocus}"/>
     </Style>
     <Style Selector="CalendarDatePicker:disabled /template/ Border#PART_Border">
-      <Setter Property="Background" Value="#F1F5F9"/>
-      <Setter Property="BorderBrush" Value="#CBD5E1"/>
+      <Setter Property="Background" Value="{DynamicResource MlSurfaceAlt}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorderStrong}"/>
     </Style>
     <Style Selector="CalendarDatePicker:disabled">
       <Setter Property="Opacity" Value="0.7"/>
     </Style>
 
-    <!-- Modern TimePicker styling (matches CalendarDatePicker & TextBox) -->
+    <!-- TimePicker -->
     <Style Selector="TimePicker">
       <Setter Property="MinWidth" Value="150"/>
       <Setter Property="Height" Value="34"/>
-      <Setter Property="Background" Value="#FFFFFF"/>
-      <Setter Property="Foreground" Value="#0F172A"/>
-      <Setter Property="BorderBrush" Value="#CBD5E1"/>
+      <Setter Property="Background" Value="{DynamicResource MlCard}"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlForeground}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorderStrong}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="FontSize" Value="12.5"/>
@@ -666,7 +960,7 @@
                                Text=":"
                                FontSize="{TemplateBinding FontSize}"
                                FontWeight="SemiBold"
-                               Foreground="#64748B"
+                               Foreground="{DynamicResource MlMuted}"
                                Margin="2,-1,2,0"
                                VerticalAlignment="Center"
                                HorizontalAlignment="Center"
@@ -691,14 +985,14 @@
                       <TextBlock Name="PART_PeriodTextBlock"
                                  FontSize="11.5"
                                  FontWeight="SemiBold"
-                                 Foreground="#475569"
+                                 Foreground="{DynamicResource MlForegroundSecondary}"
                                  VerticalAlignment="Center"
                                  HorizontalAlignment="Center"/>
                     </Border>
                   </Grid>
                   <Canvas Grid.Column="1" Width="16" Height="16" Margin="6,0,2,0" VerticalAlignment="Center" IsHitTestVisible="False">
-                    <Ellipse Canvas.Left="1.5" Canvas.Top="1.5" Width="13" Height="13" Stroke="#64748B" StrokeThickness="1.4"/>
-                    <Path Data="M 8,4.6 V 8.2 L 10.6,9.8" Stroke="#64748B" StrokeThickness="1.4" StrokeLineCap="Round" StrokeJoin="Round"/>
+                    <Ellipse Canvas.Left="1.5" Canvas.Top="1.5" Width="13" Height="13" Stroke="{DynamicResource MlMuted}" StrokeThickness="1.4"/>
+                    <Path Data="M 8,4.6 V 8.2 L 10.6,9.8" Stroke="{DynamicResource MlMuted}" StrokeThickness="1.4" StrokeLineCap="Round" StrokeJoin="Round"/>
                   </Canvas>
                 </Grid>
               </Button>
@@ -716,35 +1010,35 @@
       </Setter>
     </Style>
     <Style Selector="TimePicker:pointerover /template/ Button#PART_FlyoutButton /template/ ContentPresenter">
-      <Setter Property="Background" Value="#FFFFFF"/>
-      <Setter Property="BorderBrush" Value="#94A3B8"/>
+      <Setter Property="Background" Value="{DynamicResource MlCard}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlMuted}"/>
     </Style>
     <Style Selector="TimePicker:pointerover /template/ Button#PART_FlyoutButton">
-      <Setter Property="Background" Value="#FFFFFF"/>
-      <Setter Property="BorderBrush" Value="#94A3B8"/>
+      <Setter Property="Background" Value="{DynamicResource MlCard}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlMuted}"/>
     </Style>
     <Style Selector="TimePicker:pointerover /template/ Canvas Ellipse,
                      TimePicker:pointerover /template/ Canvas Path">
-      <Setter Property="Stroke" Value="#0D9488"/>
+      <Setter Property="Stroke" Value="{DynamicResource MlBorderFocus}"/>
     </Style>
     <Style Selector="TimePicker:focus /template/ Button#PART_FlyoutButton">
-      <Setter Property="Background" Value="#FFFFFF"/>
-      <Setter Property="BorderBrush" Value="#0D9488"/>
+      <Setter Property="Background" Value="{DynamicResource MlCard}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorderFocus}"/>
       <Setter Property="BorderThickness" Value="1.5"/>
     </Style>
     <Style Selector="TimePicker:disabled /template/ Button#PART_FlyoutButton">
-      <Setter Property="Background" Value="#F1F5F9"/>
-      <Setter Property="BorderBrush" Value="#CBD5E1"/>
+      <Setter Property="Background" Value="{DynamicResource MlSurfaceAlt}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorderStrong}"/>
     </Style>
     <Style Selector="TimePicker:disabled">
       <Setter Property="Opacity" Value="0.7"/>
     </Style>
 
-    <!-- Modern TimePickerPresenter Flyout (centered drum + fade mask + teal pill + clean buttons) -->
+    <!-- TimePickerPresenter Flyout -->
     <Style Selector="TimePickerPresenter">
       <Setter Property="Width" Value="252"/>
-      <Setter Property="Background" Value="#FFFFFF"/>
-      <Setter Property="BorderBrush" Value="#CBD5E1"/>
+      <Setter Property="Background" Value="{DynamicResource MlCard}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorderStrong}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="12"/>
       <Setter Property="FontSize" Value="13"/>
@@ -758,16 +1052,13 @@
                   ClipToBounds="True"
                   BoxShadow="0 12 28 -4 #2E0F172A, 0 4 10 -2 #1A0F172A">
             <Grid RowDefinitions="Auto,Auto,Auto">
-              <!-- Compact Header -->
-              <Border Grid.Row="0" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="14,10">
-                <TextBlock Text="Select Time" FontSize="12" FontWeight="SemiBold" Foreground="#0F172A"/>
+              <Border Grid.Row="0" Background="{DynamicResource MlBackground}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="0,0,0,1" Padding="14,10">
+                <TextBlock Text="Select Time" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}"/>
               </Border>
 
-              <!-- Centered Wheel Drum (5 rows visible = 180px) -->
               <Grid Grid.Row="1" Margin="8,6">
-                <!-- Floating Teal Selection Pill (no harsh vertical lines cutting through) -->
                 <Border Height="36"
-                        Background="#CCFBF1"
+                        Background="{DynamicResource MlPrimaryTintBg}"
                         CornerRadius="8"
                         VerticalAlignment="Center"
                         IsHitTestVisible="False"/>
@@ -783,13 +1074,9 @@
                     <ColumnDefinition Width="*"/>
                   </Grid.ColumnDefinitions>
 
-                  <!-- Hour -->
                   <Panel Name="PART_HourHost" Grid.Column="0">
                     <ScrollViewer VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
-                      <DateTimePickerPanel Name="PART_HourSelector"
-                                           PanelType="Hour"
-                                           ItemHeight="36"
-                                           ShouldLoop="True"/>
+                      <DateTimePickerPanel Name="PART_HourSelector" PanelType="Hour" ItemHeight="36" ShouldLoop="True"/>
                     </ScrollViewer>
                     <RepeatButton Name="PART_HourUpButton" VerticalAlignment="Top" Height="28" IsVisible="False"/>
                     <RepeatButton Name="PART_HourDownButton" VerticalAlignment="Bottom" Height="28" IsVisible="False"/>
@@ -797,13 +1084,9 @@
 
                   <Rectangle Name="PART_FirstSpacer" Grid.Column="1" Width="0" Fill="Transparent"/>
 
-                  <!-- Minute -->
                   <Panel Name="PART_MinuteHost" Grid.Column="2">
                     <ScrollViewer VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
-                      <DateTimePickerPanel Name="PART_MinuteSelector"
-                                           PanelType="Minute"
-                                           ItemHeight="36"
-                                           ShouldLoop="True"/>
+                      <DateTimePickerPanel Name="PART_MinuteSelector" PanelType="Minute" ItemHeight="36" ShouldLoop="True"/>
                     </ScrollViewer>
                     <RepeatButton Name="PART_MinuteUpButton" VerticalAlignment="Top" Height="28" IsVisible="False"/>
                     <RepeatButton Name="PART_MinuteDownButton" VerticalAlignment="Bottom" Height="28" IsVisible="False"/>
@@ -811,13 +1094,9 @@
 
                   <Rectangle Name="PART_SecondSpacer" Grid.Column="3" Width="0" Fill="Transparent"/>
 
-                  <!-- Second (hidden when UseSeconds=False) -->
                   <Panel Name="PART_SecondHost" Grid.Column="4">
                     <ScrollViewer VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
-                      <DateTimePickerPanel Name="PART_SecondSelector"
-                                           PanelType="Second"
-                                           ItemHeight="36"
-                                           ShouldLoop="True"/>
+                      <DateTimePickerPanel Name="PART_SecondSelector" PanelType="Second" ItemHeight="36" ShouldLoop="True"/>
                     </ScrollViewer>
                     <RepeatButton Name="PART_SecondUpButton" VerticalAlignment="Top" Height="28" IsVisible="False"/>
                     <RepeatButton Name="PART_SecondDownButton" VerticalAlignment="Bottom" Height="28" IsVisible="False"/>
@@ -825,40 +1104,34 @@
 
                   <Rectangle Name="PART_ThirdSpacer" Grid.Column="5" Width="0" Fill="Transparent"/>
 
-                  <!-- AM / PM -->
                   <Panel Name="PART_PeriodHost" Grid.Column="6">
                     <ScrollViewer VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
-                      <DateTimePickerPanel Name="PART_PeriodSelector"
-                                           PanelType="TimePeriod"
-                                           ItemHeight="36"
-                                           ShouldLoop="False"/>
+                      <DateTimePickerPanel Name="PART_PeriodSelector" PanelType="TimePeriod" ItemHeight="36" ShouldLoop="False"/>
                     </ScrollViewer>
                     <RepeatButton Name="PART_PeriodUpButton" VerticalAlignment="Top" Height="28" IsVisible="False"/>
                     <RepeatButton Name="PART_PeriodDownButton" VerticalAlignment="Bottom" Height="28" IsVisible="False"/>
                   </Panel>
                 </Grid>
 
-                <!-- Soft Top & Bottom Fade Masks -->
                 <Border Height="44" VerticalAlignment="Top" IsHitTestVisible="False">
                   <Border.Background>
                     <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-                      <GradientStop Offset="0" Color="#FFFFFFFF"/>
-                      <GradientStop Offset="1" Color="#00FFFFFF"/>
+                      <GradientStop Offset="0" Color="{DynamicResource MlFadeOpaque}"/>
+                      <GradientStop Offset="1" Color="{DynamicResource MlFadeTransparent}"/>
                     </LinearGradientBrush>
                   </Border.Background>
                 </Border>
                 <Border Height="44" VerticalAlignment="Bottom" IsHitTestVisible="False">
                   <Border.Background>
                     <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-                      <GradientStop Offset="0" Color="#00FFFFFF"/>
-                      <GradientStop Offset="1" Color="#FFFFFFFF"/>
+                      <GradientStop Offset="0" Color="{DynamicResource MlFadeTransparent}"/>
+                      <GradientStop Offset="1" Color="{DynamicResource MlFadeOpaque}"/>
                     </LinearGradientBrush>
                   </Border.Background>
                 </Border>
               </Grid>
 
-              <!-- Modern Footer Actions -->
-              <Border Grid.Row="2" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="0,1,0,0" Padding="10,9">
+              <Border Grid.Row="2" Background="{DynamicResource MlBackground}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="0,1,0,0" Padding="10,9">
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                   <Button Grid.Column="0"
                           Name="PART_DismissButton"
@@ -891,7 +1164,7 @@
     </Style>
     <Style Selector="TimePickerPresenter ListBoxItem">
       <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="Foreground" Value="#475569"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlTabText}"/>
       <Setter Property="FontSize" Value="13.5"/>
       <Setter Property="FontWeight" Value="Medium"/>
       <Setter Property="Padding" Value="0"/>
@@ -908,21 +1181,21 @@
       <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
     <Style Selector="TimePickerPresenter ListBoxItem:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#66F1F5F9"/>
-      <Setter Property="Foreground" Value="#0F172A"/>
+      <Setter Property="Background" Value="{DynamicResource MlSurfaceAlt}"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlForeground}"/>
     </Style>
     <Style Selector="TimePickerPresenter ListBoxItem:selected /template/ ContentPresenter">
       <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="Foreground" Value="#0F766E"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlPrimaryTintFg}"/>
       <Setter Property="FontWeight" Value="Bold"/>
     </Style>
     <Style Selector="TimePickerPresenter ListBoxItem:selected">
-      <Setter Property="Foreground" Value="#0F766E"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlPrimaryTintFg}"/>
       <Setter Property="FontWeight" Value="Bold"/>
     </Style>
     <Style Selector="TimePickerPresenter ListBoxItem:selected:pointerover /template/ ContentPresenter">
       <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="Foreground" Value="#0F766E"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlPrimaryTintFg}"/>
     </Style>
     <Style Selector="FlyoutPresenter">
       <Setter Property="Background" Value="Transparent"/>
@@ -930,53 +1203,55 @@
       <Setter Property="Padding" Value="0"/>
     </Style>
 
-    <!-- Popup Calendar Day Styling (matches teal + navy theme) -->
+    <!-- Popup Calendar Day Styling -->
     <Style Selector="CalendarDayButton">
       <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="FontSize" Value="12"/>
       <Setter Property="Margin" Value="1"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlForeground}"/>
     </Style>
     <Style Selector="CalendarDayButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#E2E8F0"/>
+      <Setter Property="Background" Value="{DynamicResource MlBorder}"/>
       <Setter Property="CornerRadius" Value="6"/>
     </Style>
     <Style Selector="CalendarDayButton:today /template/ Border#Root">
-      <Setter Property="Background" Value="#F0FDFA"/>
-      <Setter Property="BorderBrush" Value="#0D9488"/>
+      <Setter Property="Background" Value="{DynamicResource MlCalendarTodayBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlCalendarTodayBorder}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="6"/>
     </Style>
     <Style Selector="CalendarDayButton:selected /template/ Border#Root">
-      <Setter Property="Background" Value="#0D9488"/>
-      <Setter Property="BorderBrush" Value="#0D9488"/>
+      <Setter Property="Background" Value="{DynamicResource MlBtnPrimaryBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBtnPrimaryBg}"/>
       <Setter Property="CornerRadius" Value="6"/>
     </Style>
     <Style Selector="CalendarDayButton:selected /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Foreground" Value="#FFFFFF"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlBtnPrimaryFg}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
     <Style Selector="CalendarButton">
       <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlForeground}"/>
     </Style>
     <Style Selector="CalendarButton:selected /template/ Border#Root">
-      <Setter Property="Background" Value="#0D9488"/>
+      <Setter Property="Background" Value="{DynamicResource MlBtnPrimaryBg}"/>
       <Setter Property="CornerRadius" Value="6"/>
     </Style>
     <Style Selector="CalendarButton:selected /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Foreground" Value="#FFFFFF"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlBtnPrimaryFg}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
 
-    <!-- Shared clean data-table ListBox styling (no gray background / no blue selection) -->
+    <!-- Shared clean data-table ListBox styling -->
     <Style Selector="ListBox.data-table">
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="Padding" Value="0"/>
     </Style>
     <Style Selector="ListBox.data-table ListBoxItem">
-      <Setter Property="Background" Value="#FFFFFF"/>
-      <Setter Property="BorderBrush" Value="#E2E8F0"/>
+      <Setter Property="Background" Value="{DynamicResource MlCard}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorder}"/>
       <Setter Property="BorderThickness" Value="0,0,0,1"/>
       <Setter Property="Padding" Value="12,10"/>
       <Setter Property="Margin" Value="0"/>
@@ -985,21 +1260,21 @@
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
     </Style>
     <Style Selector="ListBox.data-table ListBoxItem:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#F8FAFC"/>
-      <Setter Property="BorderBrush" Value="#E2E8F0"/>
+      <Setter Property="Background" Value="{DynamicResource MlBackground}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorder}"/>
     </Style>
     <Style Selector="ListBox.data-table ListBoxItem:selected /template/ ContentPresenter">
-      <Setter Property="Background" Value="#F0FDFA"/>
-      <Setter Property="BorderBrush" Value="#0D9488"/>
+      <Setter Property="Background" Value="{DynamicResource MlPrimarySoftBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorderFocus}"/>
       <Setter Property="BorderThickness" Value="3,0,0,1"/>
     </Style>
     <Style Selector="ListBox.data-table ListBoxItem:selected:pointerover /template/ ContentPresenter">
-      <Setter Property="Background" Value="#CCFBF1"/>
-      <Setter Property="BorderBrush" Value="#0D9488"/>
+      <Setter Property="Background" Value="{DynamicResource MlPrimaryTintBg}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorderFocus}"/>
       <Setter Property="BorderThickness" Value="3,0,0,1"/>
     </Style>
 
-    <!-- Global Sleek ScrollBar (pill thumb, no arrows, no harsh track, consistent everywhere) -->
+    <!-- Global Sleek ScrollBar -->
     <Style Selector="ScrollViewer">
       <Setter Property="AllowAutoHide" Value="False"/>
     </Style>
@@ -1064,7 +1339,7 @@
       </Setter>
     </Style>
     <Style Selector="ScrollBar:pointerover /template/ Border#PART_TrackBg">
-      <Setter Property="Background" Value="#F1F5F9"/>
+      <Setter Property="Background" Value="{DynamicResource MlScrollTrackHover}"/>
     </Style>
     <Style Selector="RepeatButton.sb-track">
       <Setter Property="Background" Value="Transparent"/>
@@ -1080,7 +1355,7 @@
       </Setter>
     </Style>
     <Style Selector="Thumb.sb-thumb">
-      <Setter Property="Background" Value="#CBD5E1"/>
+      <Setter Property="Background" Value="{DynamicResource MlScrollThumb}"/>
       <Setter Property="CornerRadius" Value="999"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="Template">
@@ -1091,10 +1366,10 @@
       </Setter>
     </Style>
     <Style Selector="Thumb.sb-thumb:pointerover">
-      <Setter Property="Background" Value="#94A3B8"/>
+      <Setter Property="Background" Value="{DynamicResource MlScrollThumbHover}"/>
     </Style>
     <Style Selector="Thumb.sb-thumb:pressed">
-      <Setter Property="Background" Value="#0D9488"/>
+      <Setter Property="Background" Value="{DynamicResource MlBorderFocus}"/>
     </Style>
   </Application.Styles>
 </Application>

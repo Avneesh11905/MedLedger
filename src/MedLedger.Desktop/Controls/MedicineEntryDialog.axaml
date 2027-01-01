@@ -8,8 +8,8 @@
              IsVisible="{Binding IsOpen}">
   <UserControl.Styles>
     <Style Selector="Border.med-entry-card">
-      <Setter Property="Background" Value="#FFFFFF"/>
-      <Setter Property="BorderBrush" Value="#E2E8F0"/>
+      <Setter Property="Background" Value="{DynamicResource MlCard}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource MlBorder}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="12"/>
       <Setter Property="Width" Value="580"/>
@@ -18,7 +18,7 @@
     </Style>
   </UserControl.Styles>
 
-  <Panel Background="#660F172A" PointerPressed="OnBackdropPointerPressed">
+  <Panel Background="{DynamicResource MlBackdrop}" PointerPressed="OnBackdropPointerPressed">
     <Border Classes="med-entry-card"
             HorizontalAlignment="Center"
             VerticalAlignment="Center"
@@ -27,16 +27,16 @@
         <!-- Header -->
         <DockPanel LastChildFill="True">
           <Border DockPanel.Dock="Right" CornerRadius="999" Padding="10,4" VerticalAlignment="Top"
-                  Background="#F1F5F9" BorderBrush="#CBD5E1" BorderThickness="1">
-            <TextBlock Text="{Binding Draft.StockBadge}" FontSize="11" FontWeight="SemiBold" Foreground="#334155"/>
+                  Background="{DynamicResource MlSurfaceAlt}" BorderBrush="{DynamicResource MlBorderStrong}" BorderThickness="1">
+            <TextBlock Text="{Binding Draft.StockBadge}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MlForegroundSecondary}"/>
           </Border>
           <StackPanel Spacing="2">
-            <TextBlock Text="{Binding DialogTitle}" FontSize="17" FontWeight="Bold" Foreground="#0F172A"/>
-            <TextBlock Text="{Binding MedicineSubtitle}" FontSize="14" FontWeight="SemiBold" Foreground="#0F766E" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding DialogTitle}" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource MlForeground}"/>
+            <TextBlock Text="{Binding MedicineSubtitle}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource MlLink}" TextWrapping="Wrap"/>
           </StackPanel>
         </DockPanel>
 
-        <Separator Background="#E2E8F0"/>
+        <Separator Background="{DynamicResource MlBorder}"/>
 
         <!-- Single Unified Medicine Picker (auto-sets Where to get) -->
         <StackPanel Spacing="4">
@@ -55,7 +55,7 @@
                   <TextBlock Grid.Column="0"
                              Text="{Binding Name}"
                              FontSize="12.5"
-                             Foreground="#0F172A"
+                             Foreground="{DynamicResource MlForeground}"
                              TextTrimming="CharacterEllipsis"
                              VerticalAlignment="Center"/>
                   <Border Grid.Column="1"
@@ -74,7 +74,7 @@
                           ToolTip.Tip="Remove from saved list"
                           Background="Transparent"
                           BorderThickness="0"
-                          Foreground="#94A3B8"
+                          Foreground="{DynamicResource MlPlaceholder}"
                           FontSize="13"
                           FontWeight="Bold"
                           Padding="5,0"
@@ -137,21 +137,21 @@
         </StackPanel>
 
         <!-- Row 4: Total Qty (auto / read-only) & Given Now (editable) -->
-        <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="14,10">
+        <Border Background="{DynamicResource MlBackground}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="1" CornerRadius="8" Padding="14,10">
           <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
             <StackPanel Grid.Column="0" Spacing="4">
               <TextBlock Classes="label" Text="Total Qty (auto-calculated)" Margin="0"/>
-              <Border Background="#E2E8F0" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="6"
+              <Border Background="{DynamicResource MlBorder}" BorderBrush="{DynamicResource MlBorderStrong}" BorderThickness="1" CornerRadius="6"
                       Height="34" Padding="12,0">
                 <DockPanel>
                   <TextBlock DockPanel.Dock="Right" Text="{Binding Draft.Unit}" FontSize="11"
-                             Foreground="#64748B" VerticalAlignment="Center"/>
+                             Foreground="{DynamicResource MlMuted}" VerticalAlignment="Center"/>
                   <TextBlock Text="{Binding Draft.TotalQtyText}" FontSize="14" FontWeight="Bold"
-                             Foreground="#0F172A" VerticalAlignment="Center"/>
+                             Foreground="{DynamicResource MlForeground}" VerticalAlignment="Center"/>
                 </DockPanel>
               </Border>
               <TextBlock Text="Updated automatically from dose, frequency &amp; duration."
-                         FontSize="10.5" Foreground="#64748B"/>
+                         FontSize="10.5" Foreground="{DynamicResource MlMuted}" TextWrapping="Wrap"/>
             </StackPanel>
 
             <StackPanel Grid.Column="1" Spacing="4" IsEnabled="{Binding IsGivenNowEditable}">
@@ -161,17 +161,17 @@
                              Minimum="0"
                              FormatString="0.##"/>
               <TextBlock Text="Edit if dispensing fewer units right now."
-                         FontSize="10.5" Foreground="#64748B" IsVisible="{Binding IsGivenNowEditable}"/>
+                         FontSize="10.5" Foreground="{DynamicResource MlMuted}" IsVisible="{Binding IsGivenNowEditable}"/>
               <TextBlock Text="Set to 0 for outside pharmacy medicines."
-                         FontSize="10.5" Foreground="#64748B" IsVisible="{Binding !IsGivenNowEditable}"/>
+                         FontSize="10.5" Foreground="{DynamicResource MlMuted}" IsVisible="{Binding !IsGivenNowEditable}"/>
             </StackPanel>
           </Grid>
         </Border>
 
         <!-- Inline Error -->
         <Border IsVisible="{Binding InlineError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                Background="#FEF2F2" BorderBrush="#FECACA" BorderThickness="1" CornerRadius="6" Padding="10,7">
-          <TextBlock Text="{Binding InlineError}" Foreground="#991B1B" FontSize="12" TextWrapping="Wrap"/>
+                Background="{DynamicResource MlAllergyBg}" BorderBrush="{DynamicResource MlStatusRedBorder}" BorderThickness="1" CornerRadius="6" Padding="10,7">
+          <TextBlock Text="{Binding InlineError}" Foreground="{DynamicResource MlStatusRedFg}" FontSize="12" TextWrapping="Wrap"/>
         </Border>
 
         <!-- Actions -->

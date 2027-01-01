@@ -51,13 +51,13 @@
       </Border>
 
       <!-- Auto-generated Key Insights -->
-      <Border Background="#F0FDFA" BorderBrush="#99F6E4" BorderThickness="1" CornerRadius="10" Padding="14,12">
+      <Border Background="{DynamicResource MlPrimarySoftBg}" BorderBrush="{DynamicResource MlPrimarySoftBorder}" BorderThickness="1" CornerRadius="10" Padding="14,12">
         <StackPanel Spacing="6">
-          <TextBlock Text="KEY INSIGHTS" FontSize="11" FontWeight="Bold" Foreground="#0F766E"/>
+          <TextBlock Text="KEY INSIGHTS" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/>
           <ItemsControl ItemsSource="{Binding Insights}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="x:String">
-                <TextBlock Text="{Binding StringFormat='• {0}'}" FontSize="12" Foreground="#134E4A" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding StringFormat='• {0}'}" FontSize="12" Foreground="{DynamicResource MlPrimaryDeepFg}" TextWrapping="Wrap"/>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
@@ -69,17 +69,17 @@
         <TabItem Header="Earnings / Revenue">
           <StackPanel Spacing="14" Margin="0,12,0,0">
             <UniformGrid Columns="5" Margin="-6,0">
-              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Total Revenue (Net)"/><TextBlock Text="{Binding TotalRevenueText}" FontSize="20" FontWeight="Bold" Foreground="#166534"/></StackPanel></Border>
+              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Total Revenue (Net)"/><TextBlock Text="{Binding TotalRevenueText}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource MlStatusGreenFg}"/></StackPanel></Border>
               <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Consult Fees"/><TextBlock Text="{Binding ConsultFeesText}" FontSize="20" FontWeight="Bold"/></StackPanel></Border>
               <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Medicine Charges"/><TextBlock Text="{Binding MedChargesText}" FontSize="20" FontWeight="Bold"/></StackPanel></Border>
-              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Pending (Unpaid)"/><TextBlock Text="{Binding PendingUnpaidText}" FontSize="20" FontWeight="Bold" Foreground="#9A3412"/></StackPanel></Border>
+              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Pending (Unpaid)"/><TextBlock Text="{Binding PendingUnpaidText}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource MlStatusOrangeFg}"/></StackPanel></Border>
               <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Avg Revenue / Visit"/><TextBlock Text="{Binding AvgPerVisitText}" FontSize="20" FontWeight="Bold"/></StackPanel></Border>
             </UniformGrid>
 
             <UniformGrid Columns="3" Margin="-6,0">
-              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Stock Spend (Paid)"/><TextBlock Text="{Binding StockSpendPaidText}" FontSize="20" FontWeight="Bold" Foreground="#991B1B"/></StackPanel></Border>
-              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Stock Payable (Unpaid)"/><TextBlock Text="{Binding StockPayableUnpaidText}" FontSize="20" FontWeight="Bold" Foreground="#9A3412"/></StackPanel></Border>
-              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Net Cash Flow (Revenue − Stock Paid)"/><TextBlock Text="{Binding NetCashFlowText}" FontSize="20" FontWeight="Bold" Foreground="#0F766E"/></StackPanel></Border>
+              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Stock Spend (Paid)"/><TextBlock Text="{Binding StockSpendPaidText}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource MlStatusRedFg}"/></StackPanel></Border>
+              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Stock Payable (Unpaid)"/><TextBlock Text="{Binding StockPayableUnpaidText}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource MlStatusOrangeFg}"/></StackPanel></Border>
+              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Net Cash Flow (Revenue − Stock Paid)"/><TextBlock Text="{Binding NetCashFlowText}" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/></StackPanel></Border>
             </UniformGrid>
 
             <!-- Daily & Monthly Charts -->
@@ -92,7 +92,6 @@
                   </DockPanel>
                   <controls:LineAreaChartControl Items="{Binding DailyRevenueSeries}"
                                                  CurrencySymbol="{Binding CurrencySymbol}"
-                                                 LineColorHex="#0D9488"
                                                  EmptyText="No daily earnings recorded in this period."
                                                  Height="220"/>
                 </StackPanel>
@@ -133,9 +132,9 @@
           <StackPanel Spacing="14" Margin="0,12,0,0">
             <UniformGrid Columns="4" Margin="-6,0">
               <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Total Visits (Finalized)"/><TextBlock Text="{Binding TotalVisits}" FontSize="22" FontWeight="Bold"/></StackPanel></Border>
-              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="New Patients"/><TextBlock Text="{Binding NewPatients}" FontSize="22" FontWeight="Bold" Foreground="#0D9488"/></StackPanel></Border>
-              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Returning Patients"/><TextBlock Text="{Binding ReturningPatients}" FontSize="22" FontWeight="Bold" Foreground="#075985"/></StackPanel></Border>
-              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Cancel / No-Show Rate"/><TextBlock Text="{Binding CancelNoShowRate}" FontSize="22" FontWeight="Bold" Foreground="#9A3412"/></StackPanel></Border>
+              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="New Patients"/><TextBlock Text="{Binding NewPatients}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource MlLink}"/></StackPanel></Border>
+              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Returning Patients"/><TextBlock Text="{Binding ReturningPatients}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource MlStatusBlueFg}"/></StackPanel></Border>
+              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Cancel / No-Show Rate"/><TextBlock Text="{Binding CancelNoShowRate}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource MlStatusOrangeFg}"/></StackPanel></Border>
             </UniformGrid>
 
             <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
@@ -147,7 +146,7 @@
                       <DataTemplate x:DataType="vm:BarItemVm">
                         <Grid ColumnDefinitions="150,*,36" Margin="0,3">
                           <TextBlock Grid.Column="0" Text="{Binding Label}" FontSize="12" TextTrimming="CharacterEllipsis"/>
-                          <Border Grid.Column="1" Background="#0D9488" Height="14" CornerRadius="3" HorizontalAlignment="Left" Width="{Binding BarWidth}"/>
+                          <Border Grid.Column="1" Background="{DynamicResource MlBtnPrimaryBg}" Height="14" CornerRadius="3" HorizontalAlignment="Left" Width="{Binding BarWidth}"/>
                           <TextBlock Grid.Column="2" Text="{Binding Count}" FontSize="12" HorizontalAlignment="Right" FontWeight="SemiBold"/>
                         </Grid>
                       </DataTemplate>
@@ -182,8 +181,8 @@
               <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Active Meds"/><TextBlock Text="{Binding ActiveMeds}" FontSize="22" FontWeight="Bold"/></StackPanel></Border>
               <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Dispense Tx"/><TextBlock Text="{Binding DispenseTx}" FontSize="22" FontWeight="Bold"/></StackPanel></Border>
               <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Restock Tx"/><TextBlock Text="{Binding RestockTx}" FontSize="22" FontWeight="Bold"/></StackPanel></Border>
-              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Low/Crit/Out"/><TextBlock Text="{Binding LowCritOutCount}" FontSize="22" FontWeight="Bold" Foreground="#9A3412"/></StackPanel></Border>
-              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Dormant"/><TextBlock Text="{Binding DormantCount}" FontSize="22" FontWeight="Bold" Foreground="#64748B"/></StackPanel></Border>
+              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Low/Crit/Out"/><TextBlock Text="{Binding LowCritOutCount}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource MlStatusOrangeFg}"/></StackPanel></Border>
+              <Border Classes="kpi" Margin="6,0"><StackPanel><TextBlock Classes="muted" Text="Dormant"/><TextBlock Text="{Binding DormantCount}" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource MlMuted}"/></StackPanel></Border>
             </UniformGrid>
 
             <Border Classes="card">
@@ -195,17 +194,17 @@
                 <ItemsControl ItemsSource="{Binding StockRows}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="contracts:StockTierRow">
-                      <Border BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="0,7">
+                      <Border BorderBrush="{DynamicResource MlBorder}" BorderThickness="0,0,0,1" Padding="0,7">
                         <Grid ColumnDefinitions="*,80,80,90,90,90">
                           <TextBlock Grid.Column="0" Text="{Binding Name}" FontWeight="SemiBold"/>
                           <Border Grid.Column="1" CornerRadius="999" Padding="8,2" HorizontalAlignment="Left"
-                                  Background="{Binding Tier, Converter={x:Static conv:StatusBadgeBackgroundConverter.Instance}}">
+                                  conv:StatusBadge.Bg="{Binding Tier}">
                             <TextBlock Text="{Binding Tier}" FontSize="10" FontWeight="Bold"
-                                       Foreground="{Binding Tier, Converter={x:Static conv:StatusBadgeForegroundConverter.Instance}}"/>
+                                       conv:StatusBadge.Fg="{Binding Tier}"/>
                           </Border>
                           <TextBlock Grid.Column="2" Text="{Binding DispenseTx, StringFormat='{}{0} tx'}" FontSize="12" HorizontalAlignment="Right"/>
                           <TextBlock Grid.Column="3" Text="{Binding NetDispensed, StringFormat='{}{0:0.##}'}" FontSize="12" HorizontalAlignment="Right"/>
-                          <TextBlock Grid.Column="4" Text="{Binding Unit}" FontSize="11" Foreground="#64748B" HorizontalAlignment="Center"/>
+                          <TextBlock Grid.Column="4" Text="{Binding Unit}" FontSize="11" Foreground="{DynamicResource MlMuted}" HorizontalAlignment="Center"/>
                           <TextBlock Grid.Column="5" Text="{Binding CurrentBalance, StringFormat='Bal: {0:0.##}'}" FontSize="12" HorizontalAlignment="Right"/>
                         </Grid>
                       </Border>

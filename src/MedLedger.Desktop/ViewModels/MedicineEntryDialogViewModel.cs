@@ -1,3 +1,4 @@
+using MedLedger.Desktop.Helpers;
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -105,10 +106,10 @@ public sealed partial class MedicineEntryDialogViewModel : ObservableObject
             {
                 var (bg, fg) = m.StockStatus switch
                 {
-                    StockStatus.InStock => ("#DCFCE7", "#166534"),
-                    StockStatus.LowStock => ("#FEF9C3", "#854D0E"),
-                    StockStatus.Critical => ("#FFEDD5", "#9A3412"),
-                    _ => ("#FEE2E2", "#991B1B")
+                    StockStatus.InStock => ThemeManager.ResolveStatusColors("IN_STOCK"),
+                    StockStatus.LowStock => ThemeManager.ResolveStatusColors("LOW_STOCK"),
+                    StockStatus.Critical => ThemeManager.ResolveStatusColors("CRITICAL"),
+                    _ => ThemeManager.ResolveStatusColors("OUT_OF_STOCK")
                 };
                 // Extract the stock label from Display (e.g., "IN STOCK: 200 tabs").
                 var bracketIdx = m.Display.IndexOf('[');
@@ -193,7 +194,7 @@ public sealed partial class MedicineEntryDialogViewModel : ObservableObject
     }
 
     private MedicineChoiceItem CreateExternalChoice(string name)
-        => new(name, name, catalogOption: null, "Outside", "#DBEAFE", "#1D4ED8", canRemove: true, RemoveExternalChoice);
+        => new(name, name, catalogOption: null, "Outside", ThemeManager.Pick("#EFF6FF", "#0F2540"), ThemeManager.Pick("#1D4ED8", "#93C5FD"), canRemove: true, RemoveExternalChoice);
 
     private void RemoveExternalChoice(MedicineChoiceItem item)
     {
@@ -241,6 +242,8 @@ public sealed partial class MedicineEntryDialogViewModel : ObservableObject
             Draft.CurrencySymbol = _currencySymbol;
             Draft.DispensingSource = outOfStock ? "EXTERNAL_PHARMACY" : "IN_CLINIC";
             Draft.StockBadge = $"{StockStatus.ToDisplayLabel(m.StockStatus)} • {m.BaseUnit}";
+            Draft.QuantityPrescribed = 1m;
+            Draft.QuantityDispensed = outOfStock ? 0m : 1m;
             ConsultationViewModel.ApplyUnitDefaults(Draft);
             Draft.SuppressAutoQty = false;
             Draft.RecalculateEstimatedQuantity();

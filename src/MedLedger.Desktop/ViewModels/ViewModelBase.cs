@@ -29,4 +29,6 @@ public abstract partial class ViewModelBase : ObservableObject
     protected void SetInfo(string message) => NotificationRaised?.Invoke(message, false);
 
     protected void SetError(string message) => NotificationRaised?.Invoke(message, true);
+
+    public void RefreshThemeBindings() => OnPropertyChanged(string.Empty);
 }

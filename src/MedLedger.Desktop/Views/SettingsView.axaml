@@ -9,9 +9,9 @@
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
           <Border IsVisible="{Binding HasUnsavedChanges}"
-                  Background="#FEF3C7" BorderBrush="#FCD34D" BorderThickness="1"
+                  Background="{DynamicResource MlBtnWarningHoverBg}" BorderBrush="{DynamicResource MlBtnWarningBorder}" BorderThickness="1"
                   CornerRadius="999" Padding="10,4" VerticalAlignment="Center">
-            <TextBlock Text="Unsaved changes" FontSize="11.5" FontWeight="SemiBold" Foreground="#92400E"/>
+            <TextBlock Text="Unsaved changes" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource MlChronicTitleFg}"/>
           </Border>
           <Button Classes="primary" Content="Save All Settings" Command="{Binding SaveSettingsCommand}"/>
         </StackPanel>
@@ -28,10 +28,10 @@
             <StackPanel Spacing="10">
               <TextBlock Classes="label" Text="Clinic Logo"/>
               <StackPanel Orientation="Horizontal" Spacing="12">
-                <Border Width="72" Height="72" CornerRadius="12" Background="{Binding ClinicLogoBadgeBackground}" BorderBrush="#CBD5E1" BorderThickness="1" ClipToBounds="True">
+                <Border Width="72" Height="72" CornerRadius="12" Background="{Binding ClinicLogoBadgeBackground}" BorderBrush="{DynamicResource MlBorderStrong}" BorderThickness="1" ClipToBounds="True">
                   <Panel>
                     <Image Source="{Binding ClinicLogoPreview}" Stretch="Uniform" Margin="6" IsVisible="{Binding HasClinicLogo}"/>
-                    <TextBlock Text="No Logo" FontSize="11" Foreground="#94A3B8" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasClinicLogo}"/>
+                    <TextBlock Text="No Logo" FontSize="11" Foreground="{DynamicResource MlPlaceholder}" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasClinicLogo}"/>
                   </Panel>
                 </Border>
                 <StackPanel VerticalAlignment="Center" Spacing="6">
@@ -89,7 +89,7 @@
                     <TextBlock Classes="label" Text="Email Provider Preset"/>
                     <ComboBox ItemsSource="{Binding EmailPresets}" SelectedItem="{Binding SelectedEmailPreset}" HorizontalAlignment="Stretch"/>
                   </StackPanel>
-                  <TextBlock Classes="muted" Text="{Binding EmailPresetHint}" IsVisible="{Binding EmailPresetHint.Length}" TextWrapping="Wrap" Foreground="#0F766E"/>
+                  <TextBlock Classes="muted" Text="{Binding EmailPresetHint}" IsVisible="{Binding EmailPresetHint.Length}" TextWrapping="Wrap" Foreground="{DynamicResource MlLink}"/>
                   <Grid ColumnDefinitions="2*,100" ColumnSpacing="10">
                     <StackPanel Grid.Column="0"><TextBlock Classes="label" Text="Mail Server"/><TextBox Text="{Binding SmtpHost}" Watermark="e.g., smtp.gmail.com"/></StackPanel>
                     <StackPanel Grid.Column="1"><TextBlock Classes="label" Text="Port"/><TextBox Text="{Binding SmtpPort}"/></StackPanel>
@@ -159,16 +159,16 @@
               <ItemsControl ItemsSource="{Binding OutboxItems}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:OutboxRowVm">
-                    <Border BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="0,8">
+                    <Border BorderBrush="{DynamicResource MlBorder}" BorderThickness="0,0,0,1" Padding="0,8">
                       <StackPanel Spacing="3">
                         <Grid ColumnDefinitions="80,180,*,Auto,Auto" ColumnSpacing="8">
-                          <TextBlock Grid.Column="0" Text="{Binding ChannelLabel}" FontSize="12" FontWeight="SemiBold" Foreground="#475569" VerticalAlignment="Center"/>
-                          <TextBlock Grid.Column="1" Text="{Binding TemplateLabel}" FontSize="12" FontWeight="SemiBold" Foreground="#0F172A" VerticalAlignment="Center"/>
-                          <TextBlock Grid.Column="2" Text="{Binding Recipient}" FontSize="12" Foreground="#475569" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="0" Text="{Binding ChannelLabel}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MlForegroundSecondary}" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="1" Text="{Binding TemplateLabel}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="2" Text="{Binding Recipient}" FontSize="12" Foreground="{DynamicResource MlForegroundSecondary}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                           <Border Grid.Column="3" CornerRadius="999" Padding="8,2" VerticalAlignment="Center"
-                                  Background="{Binding Status, Converter={x:Static conv:StatusBadgeBackgroundConverter.Instance}}">
+                                  conv:StatusBadge.Bg="{Binding Status}">
                             <TextBlock Text="{Binding StatusLabel}" FontSize="10" FontWeight="Bold"
-                                       Foreground="{Binding Status, Converter={x:Static conv:StatusBadgeForegroundConverter.Instance}}"/>
+                                       conv:StatusBadge.Fg="{Binding Status}"/>
                           </Border>
                           <Button Grid.Column="4" Classes="secondary" Content="Retry" Padding="8,3" FontSize="11"
                                   IsVisible="{Binding CanRetry}"
@@ -178,7 +178,7 @@
                         <TextBlock Text="{Binding ErrorSummary}"
                                    IsVisible="{Binding HasError}"
                                    FontSize="11.5"
-                                   Foreground="#B91C1C"
+                                   Foreground="{DynamicResource MlStatusRedFg}"
                                    TextWrapping="Wrap"/>
                       </StackPanel>
                     </Border>
@@ -212,11 +212,11 @@
               <ItemsControl ItemsSource="{Binding RecentBackups}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:BackupRowVm">
-                    <Border BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="0,7">
+                    <Border BorderBrush="{DynamicResource MlBorder}" BorderThickness="0,0,0,1" Padding="0,7">
                       <Grid ColumnDefinitions="170,*,70,Auto" ColumnSpacing="8">
-                        <TextBlock Grid.Column="0" Text="{Binding DisplayDate}" FontSize="12.5" FontWeight="SemiBold" Foreground="#0F172A" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="1" Text="{Binding FileName}" FontSize="12" Foreground="#64748B" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="2" Text="{Binding SizeText}" FontSize="12" Foreground="#64748B" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="0" Text="{Binding DisplayDate}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="{Binding FileName}" FontSize="12" Foreground="{DynamicResource MlMuted}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="2" Text="{Binding SizeText}" FontSize="12" Foreground="{DynamicResource MlMuted}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                         <Button Grid.Column="3" Classes="secondary" Content="Restore" Padding="10,3" FontSize="11.5"
                                 Command="{Binding $parent[UserControl].((vm:SettingsViewModel)DataContext).RestoreBackupEntryCommand}"
                                 CommandParameter="{Binding}"/>
@@ -250,10 +250,10 @@
             <StackPanel Spacing="12">
               <TextBlock Classes="h2" Text="Application Updates"/>
               <TextBlock Classes="muted" Text="{Binding AppVersionText, StringFormat='Current version: {0}'}"/>
-              <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="12,10">
+              <Border Background="{DynamicResource MlBackground}" BorderBrush="{DynamicResource MlBorder}" BorderThickness="1" CornerRadius="6" Padding="12,10">
                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                   <Path Data="M 6,1.25 A 4.75,4.75 0 1 1 1.25,6"
-                        Stroke="#0D9488"
+                        Stroke="{DynamicResource MlLink}"
                         StrokeThickness="1.8"
                         StrokeLineCap="Round"
                         Width="12"
@@ -278,7 +278,7 @@
                       </Style>
                     </Path.Styles>
                   </Path>
-                  <TextBlock Text="{Binding UpdateStatusText}" FontSize="13" Foreground="#334155" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                  <TextBlock Text="{Binding UpdateStatusText}" FontSize="13" Foreground="{DynamicResource MlForegroundSecondary}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                 </StackPanel>
               </Border>
               <StackPanel Orientation="Horizontal" Spacing="8">
@@ -309,7 +309,7 @@
               <StackPanel Spacing="6">
                 <TextBlock Classes="h2" Text="Where is my clinic data stored?"/>
                 <TextBlock Classes="muted" Text="All patient records, appointments, prescriptions, stock, and PDF reports stay privately on this computer:" TextWrapping="Wrap"/>
-                <TextBlock Text="{Binding DataFolderPath}" FontSize="12.5" FontWeight="SemiBold" Foreground="#0F172A" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding DataFolderPath}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}" TextWrapping="Wrap"/>
                 <Button Classes="secondary" Content="Open Data Folder" HorizontalAlignment="Left" Margin="0,4,0,0" Command="{Binding OpenDataFolderCommand}"/>
               </StackPanel>
             </Border>

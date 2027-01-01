@@ -74,8 +74,8 @@ public partial class InventoryViewModel : ViewModelBase
     [ObservableProperty] private int _inStockCount;
     [ObservableProperty] private int _lowOrCriticalCount;
     [ObservableProperty] private int _outOfStockCount;
-    public string LowSummaryColor => LowOrCriticalCount > 0 ? "#9A3412" : "#64748B";
-    public string OutSummaryColor => OutOfStockCount > 0 ? "#991B1B" : "#64748B";
+    public string LowSummaryColor => LowOrCriticalCount > 0 ? ThemeManager.Pick("#9A3412", "#FDBA74") : ThemeManager.Pick("#64748B", "#94A3B8");
+    public string OutSummaryColor => OutOfStockCount > 0 ? ThemeManager.Pick("#991B1B", "#FCA5A5") : ThemeManager.Pick("#64748B", "#94A3B8");
     public string CountSummary => TotalMedicines == 1 ? "1 medicine" : $"{TotalMedicines} medicines";
     public bool HasMedicines => Medicines.Count > 0;
     partial void OnLowOrCriticalCountChanged(int value) => OnPropertyChanged(nameof(LowSummaryColor));

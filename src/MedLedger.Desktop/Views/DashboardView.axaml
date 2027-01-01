@@ -22,31 +22,31 @@
         <Border Classes="kpi" Margin="6,0">
           <StackPanel Spacing="4">
             <TextBlock Classes="muted" Text="Today's Appts"/>
-            <TextBlock Text="{Binding TodaysApptCount}" FontSize="26" FontWeight="Bold" Foreground="#0F172A"/>
+            <TextBlock Text="{Binding TodaysApptCount}" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource MlForeground}"/>
           </StackPanel>
         </Border>
         <Border Classes="kpi" Margin="6,0">
           <StackPanel Spacing="4">
             <TextBlock Classes="muted" Text="Checked In"/>
-            <TextBlock Text="{Binding CheckedInCount}" FontSize="26" FontWeight="Bold" Foreground="#166534"/>
+            <TextBlock Text="{Binding CheckedInCount}" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource MlStatusGreenFg}"/>
           </StackPanel>
         </Border>
         <Border Classes="kpi" Margin="6,0">
           <StackPanel Spacing="4">
             <TextBlock Classes="muted" Text="Low Stock"/>
-            <TextBlock Text="{Binding LowStockCount}" FontSize="26" FontWeight="Bold" Foreground="#854D0E"/>
+            <TextBlock Text="{Binding LowStockCount}" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource MlStatusYellowFg}"/>
           </StackPanel>
         </Border>
         <Border Classes="kpi" Margin="6,0">
           <StackPanel Spacing="4">
             <TextBlock Classes="muted" Text="Critical"/>
-            <TextBlock Text="{Binding CriticalCount}" FontSize="26" FontWeight="Bold" Foreground="#9A3412"/>
+            <TextBlock Text="{Binding CriticalCount}" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource MlStatusOrangeFg}"/>
           </StackPanel>
         </Border>
         <Border Classes="kpi" Margin="6,0">
           <StackPanel Spacing="4">
             <TextBlock Classes="muted" Text="Out of Stock"/>
-            <TextBlock Text="{Binding OutOfStockCount}" FontSize="26" FontWeight="Bold" Foreground="#991B1B"/>
+            <TextBlock Text="{Binding OutOfStockCount}" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource MlStatusRedFg}"/>
           </StackPanel>
         </Border>
       </UniformGrid>
@@ -65,23 +65,23 @@
             <ItemsControl ItemsSource="{Binding Queue}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:DashboardQueueRow">
-                  <Border BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="0,10">
+                  <Border BorderBrush="{DynamicResource MlBorder}" BorderThickness="0,0,0,1" Padding="0,10">
                     <Grid ColumnDefinitions="64,*,Auto,Auto">
-                      <TextBlock Grid.Column="0" Text="{Binding TimeLabel}" FontWeight="SemiBold" Foreground="#334155" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="0" Text="{Binding TimeLabel}" FontWeight="SemiBold" Foreground="{DynamicResource MlForegroundSecondary}" VerticalAlignment="Center"/>
                       <StackPanel Grid.Column="1" Spacing="2">
-                        <TextBlock Text="{Binding PatientName}" FontWeight="SemiBold" Foreground="#0F172A"/>
-                        <TextBlock Text="{Binding ChiefComplaint}" FontSize="12" Foreground="#64748B"/>
+                        <TextBlock Text="{Binding PatientName}" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}"/>
+                        <TextBlock Text="{Binding ChiefComplaint}" FontSize="12" Foreground="{DynamicResource MlMuted}"/>
                       </StackPanel>
                       <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="8,0" VerticalAlignment="Center">
                         <Border CornerRadius="999" Padding="8,3"
                                 IsVisible="{Binding IsOverdue}"
-                                Background="#FFEDD5" BorderBrush="#FDBA74" BorderThickness="1">
-                          <TextBlock Text="{Binding OverdueLabel}" FontSize="10" FontWeight="Bold" Foreground="#9A3412"/>
+                                Background="{DynamicResource MlStatusOrangeBg}" BorderBrush="{DynamicResource MlStatusOrangeBorder}" BorderThickness="1">
+                          <TextBlock Text="{Binding OverdueLabel}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource MlStatusOrangeFg}"/>
                         </Border>
                         <Border CornerRadius="999" Padding="9,3"
-                                Background="{Binding Status, Converter={x:Static conv:StatusBadgeBackgroundConverter.Instance}}">
+                                conv:StatusBadge.Bg="{Binding Status}">
                           <TextBlock Text="{Binding Status}" FontSize="11" FontWeight="SemiBold"
-                                     Foreground="{Binding Status, Converter={x:Static conv:StatusBadgeForegroundConverter.Instance}}"/>
+                                     conv:StatusBadge.Fg="{Binding Status}"/>
                         </Border>
                       </StackPanel>
                       <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
@@ -120,14 +120,14 @@
             <ItemsControl ItemsSource="{Binding StockAttention}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:DashboardStockRow">
-                  <Border BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="0,9">
+                  <Border BorderBrush="{DynamicResource MlBorder}" BorderThickness="0,0,0,1" Padding="0,9">
                     <Grid ColumnDefinitions="*,Auto,Auto">
                       <TextBlock Grid.Column="0" Text="{Binding Name}" FontWeight="Medium" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                      <TextBlock Grid.Column="1" Text="{Binding BalanceText}" FontSize="12" Foreground="#475569" Margin="8,0" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Text="{Binding BalanceText}" FontSize="12" Foreground="{DynamicResource MlForegroundSecondary}" Margin="8,0" VerticalAlignment="Center"/>
                       <Border Grid.Column="2" CornerRadius="999" Padding="8,2" VerticalAlignment="Center"
-                              Background="{Binding Status, Converter={x:Static conv:StatusBadgeBackgroundConverter.Instance}}">
+                              conv:StatusBadge.Bg="{Binding Status}">
                         <TextBlock Text="{Binding DisplayStatus}" FontSize="10" FontWeight="Bold"
-                                   Foreground="{Binding Status, Converter={x:Static conv:StatusBadgeForegroundConverter.Instance}}"/>
+                                   conv:StatusBadge.Fg="{Binding Status}"/>
                       </Border>
                     </Grid>
                   </Border>

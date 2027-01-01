@@ -2,6 +2,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using MedLedger.Desktop.Helpers;
 
 namespace MedLedger.Desktop.Controls;
 
@@ -15,8 +16,8 @@ public sealed class LineAreaChartControl : Control
     public static readonly StyledProperty<string> CurrencySymbolProperty =
         AvaloniaProperty.Register<LineAreaChartControl, string>(nameof(CurrencySymbol), "₹");
 
-    public static readonly StyledProperty<string> LineColorHexProperty =
-        AvaloniaProperty.Register<LineAreaChartControl, string>(nameof(LineColorHex), "#0D9488");
+    public static readonly StyledProperty<string?> LineColorHexProperty =
+        AvaloniaProperty.Register<LineAreaChartControl, string?>(nameof(LineColorHex), null);
 
     public static readonly StyledProperty<string> EmptyTextProperty =
         AvaloniaProperty.Register<LineAreaChartControl, string>(nameof(EmptyText), "No earnings recorded in this period.");
@@ -38,7 +39,7 @@ public sealed class LineAreaChartControl : Control
         set => SetValue(CurrencySymbolProperty, value);
     }
 
-    public string LineColorHex
+    public string? LineColorHex
     {
         get => GetValue(LineColorHexProperty);
         set => SetValue(LineColorHexProperty, value);
@@ -50,6 +51,20 @@ public sealed class LineAreaChartControl : Control
         set => SetValue(EmptyTextProperty, value);
     }
 
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        ThemeManager.ThemeChanged += OnThemeChanged;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        ThemeManager.ThemeChanged -= OnThemeChanged;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs e) => InvalidateVisual();
+
     public override void Render(DrawingContext ctx)
     {
         base.Render(ctx);
@@ -60,7 +75,7 @@ public sealed class LineAreaChartControl : Control
         var items = Items;
         if (items is null || items.Count == 0)
         {
-            DrawEmptyState(ctx, w, h, EmptyText);
+            DrawEmptyState(ctx, this, w, h, EmptyText);
             return;
         }
 
@@ -75,8 +90,9 @@ public sealed class LineAreaChartControl : Control
         if (maxVal <= 0m) maxVal = 100m;
         var yMax = (double)maxVal * 1.15;
 
-        var gridPen = new Pen(SolidColorBrush.Parse("#E2E8F0"), 1);
-        var axisLabelBrush = SolidColorBrush.Parse("#64748B");
+        var gridBrush = ThemeManager.ResolveBrush(this, "MlChartGrid", "#E2E8F0");
+        var gridPen = new Pen(gridBrush, 1);
+        var axisLabelBrush = ThemeManager.ResolveBrush(this, "MlChartLabel", "#64748B");
         var typeface = new Typeface(FontFamily.Default, FontStyle.Normal, FontWeight.Normal);
 
         const int gridSteps = 4;
@@ -91,7 +107,9 @@ public sealed class LineAreaChartControl : Control
             ctx.DrawText(ft, new Point(Math.Max(2, padLeft - ft.Width - 6), y - ft.Height / 2));
         }
 
-        var lineColor = Color.Parse(LineColorHex);
+        var lineColor = string.IsNullOrWhiteSpace(LineColorHex)
+            ? ThemeManager.ResolveColor(this, "MlChartPrimaryLine", "#0F766E")
+            : Color.Parse(LineColorHex);
         var pts = new Point[items.Count];
         for (var i = 0; i < items.Count; i++)
         {
@@ -140,10 +158,10 @@ public sealed class LineAreaChartControl : Control
         // Dots & sparse X-axis labels
         var labelStep = Math.Max(1, (int)Math.Ceiling(items.Count / 7.0));
         var lineBrush = new SolidColorBrush(lineColor);
-        var whiteBrush = Brushes.White;
+        var dotFillBrush = ThemeManager.ResolveBrush(this, "MlChartDotFill", "#FFFFFF");
         for (var i = 0; i < pts.Length; i++)
         {
-            ctx.DrawEllipse(whiteBrush, new Pen(lineBrush, 2), pts[i], 3.8, 3.8);
+            ctx.DrawEllipse(dotFillBrush, new Pen(lineBrush, 2), pts[i], 3.8, 3.8);
 
             if (i % labelStep == 0 || i == pts.Length - 1)
             {
@@ -154,9 +172,10 @@ public sealed class LineAreaChartControl : Control
         }
     }
 
-    internal static void DrawEmptyState(DrawingContext ctx, double w, double h, string text)
+    internal static void DrawEmptyState(DrawingContext ctx, Control control, double w, double h, string text)
     {
-        var ft = CreateText(text, 12, SolidColorBrush.Parse("#94A3B8"), new Typeface(FontFamily.Default));
+        var brush = ThemeManager.ResolveBrush(control, "MlMuted", "#94A3B8");
+        var ft = CreateText(text, 12, brush, new Typeface(FontFamily.Default));
         ctx.DrawText(ft, new Point((w - ft.Width) / 2, (h - ft.Height) / 2));
     }
 
@@ -214,6 +233,20 @@ public sealed class VerticalBarChartControl : Control
         set => SetValue(EmptyTextProperty, value);
     }
 
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        ThemeManager.ThemeChanged += OnThemeChanged;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        ThemeManager.ThemeChanged -= OnThemeChanged;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void OnThemeChanged(object? sender, EventArgs e) => InvalidateVisual();
+
     public override void Render(DrawingContext ctx)
     {
         base.Render(ctx);
@@ -224,7 +257,7 @@ public sealed class VerticalBarChartControl : Control
         var items = Items;
         if (items is null || items.Count == 0)
         {
-            LineAreaChartControl.DrawEmptyState(ctx, w, h, EmptyText);
+            LineAreaChartControl.DrawEmptyState(ctx, this, w, h, EmptyText);
             return;
         }
 
@@ -239,9 +272,10 @@ public sealed class VerticalBarChartControl : Control
         if (maxAbs <= 0m) maxAbs = 100m;
         var yMax = (double)maxAbs * 1.15;
 
-        var gridPen = new Pen(SolidColorBrush.Parse("#E2E8F0"), 1);
-        var axisLabelBrush = SolidColorBrush.Parse("#64748B");
-        var valueBrush = SolidColorBrush.Parse("#0F172A");
+        var gridBrush = ThemeManager.ResolveBrush(this, "MlChartGrid", "#E2E8F0");
+        var gridPen = new Pen(gridBrush, 1);
+        var axisLabelBrush = ThemeManager.ResolveBrush(this, "MlChartLabel", "#64748B");
+        var valueBrush = ThemeManager.ResolveBrush(this, "MlChartValue", "#0F172A");
         var typeface = new Typeface(FontFamily.Default, FontStyle.Normal, FontWeight.Normal);
         var boldTypeface = new Typeface(FontFamily.Default, FontStyle.Normal, FontWeight.SemiBold);
 

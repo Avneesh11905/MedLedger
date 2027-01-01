@@ -1,26 +1,89 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Data.Converters;
 using Avalonia.Media;
+using MedLedger.Desktop.Helpers;
 
 namespace MedLedger.Desktop.Converters;
 
 internal static class ConverterHelpers
 {
-    public static (string Bg, string Fg) ResolveStatusColors(object? value) => (value?.ToString()?.ToUpperInvariant() ?? "") switch
-    {
-        "IN_STOCK" or "IN STOCK" or "PAID" or "SENT" or "SENT_MANUAL" or "CHECKED_IN" or "MOCK_SENT" => ("#DCFCE7", "#166534"),
-        "LOW_STOCK" or "LOW STOCK" or "SCHEDULED" or "LINK_READY" or "PENDING" or "DRAFT" => ("#FEF9C3", "#854D0E"),
-        "CRITICAL" or "UNPAID" or "FAILED" => ("#FFEDD5", "#9A3412"),
-        "OUT_OF_STOCK" or "OUT OF STOCK" or "CANCELLED" or "DEAD_LETTER" => ("#FEE2E2", "#991B1B"),
-        "CONFIRMED" or "FINALIZED" or "MOST" => ("#E0F2FE", "#075985"),
-        "MODERATE" => ("#EDE9FE", "#5B21B6"),
-        _ => ("#F1F5F9", "#475569")
-    };
+    public static (string Bg, string Fg) ResolveStatusColors(object? value)
+        => ThemeManager.ResolveStatusColors(value);
 
     public static decimal ParseFallback(object? parameter, decimal defaultValue)
         => parameter != null && decimal.TryParse(parameter.ToString(), NumberStyles.Any, CultureInfo.InvariantCulture, out var fb)
             ? fb
             : defaultValue;
+}
+
+/// <summary>
+/// Attached properties that keep status badge colors dynamically bound to the active Light/Dark theme.
+/// </summary>
+public static class StatusBadge
+{
+    private static readonly ConditionalWeakTable<Control, IDisposable> BgSubscriptions = new();
+    private static readonly ConditionalWeakTable<Control, IDisposable> FgSubscriptions = new();
+
+    public static readonly AttachedProperty<object?> BgProperty =
+        AvaloniaProperty.RegisterAttached<Control, object?>("Bg", typeof(StatusBadge));
+
+    public static readonly AttachedProperty<object?> FgProperty =
+        AvaloniaProperty.RegisterAttached<Control, object?>("Fg", typeof(StatusBadge));
+
+    static StatusBadge()
+    {
+        BgProperty.Changed.AddClassHandler<Control>(OnBgChanged);
+        FgProperty.Changed.AddClassHandler<Control>(OnFgChanged);
+    }
+
+    public static object? GetBg(Control element) => element.GetValue(BgProperty);
+    public static void SetBg(Control element, object? value) => element.SetValue(BgProperty, value);
+
+    public static object? GetFg(Control element) => element.GetValue(FgProperty);
+    public static void SetFg(Control element, object? value) => element.SetValue(FgProperty, value);
+
+    private static void OnBgChanged(Control control, AvaloniaPropertyChangedEventArgs e)
+    {
+        var (bgKey, _) = ThemeManager.ResolveStatusResourceKeys(e.NewValue);
+        ReplaceSubscription(BgSubscriptions, control, () =>
+        {
+            if (control is Border border)
+                return border.Bind(Border.BackgroundProperty, control.GetResourceObservable(bgKey));
+            if (control is TemplatedControl tc)
+                return tc.Bind(TemplatedControl.BackgroundProperty, control.GetResourceObservable(bgKey));
+            return null;
+        });
+    }
+
+    private static void OnFgChanged(Control control, AvaloniaPropertyChangedEventArgs e)
+    {
+        var (_, fgKey) = ThemeManager.ResolveStatusResourceKeys(e.NewValue);
+        ReplaceSubscription(FgSubscriptions, control, () =>
+        {
+            if (control is TextBlock tb)
+                return tb.Bind(TextBlock.ForegroundProperty, control.GetResourceObservable(fgKey));
+            if (control is TemplatedControl tc)
+                return tc.Bind(TemplatedControl.ForegroundProperty, control.GetResourceObservable(fgKey));
+            return null;
+        });
+    }
+
+    private static void ReplaceSubscription(ConditionalWeakTable<Control, IDisposable> table, Control control, Func<IDisposable?> bind)
+    {
+        if (table.TryGetValue(control, out var existing))
+        {
+            existing.Dispose();
+            table.Remove(control);
+        }
+
+        var sub = bind();
+        if (sub is not null)
+            table.Add(control, sub);
+    }
 }
 
 public sealed class StatusBadgeBackgroundConverter : IValueConverter
