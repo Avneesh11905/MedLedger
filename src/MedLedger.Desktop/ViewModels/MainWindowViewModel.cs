@@ -129,7 +129,10 @@ public partial class MainWindowViewModel : ViewModelBase
         };
         Consultation.BackRequested += async () => await NavigateAsync("Appointments");
         Consultation.PreviewRequested += req => PdfPreview.ShowAsync(req);
-        Consultation.MedicineEntryRequested += (title, draft, isEdit) => MedicineEntryDialog.ShowAsync(title, draft, isEdit);
+        Consultation.MedicineEntryRequested += (title, draft, isEdit, catalog, extNames, cur) =>
+            MedicineEntryDialog.ShowAsync(title, draft, isEdit, catalog, extNames, cur);
+        MedicineEntryDialog.ExternalMedicineAdded = name => _ = Consultation.RememberExternalMedicineAsync(name);
+        MedicineEntryDialog.ExternalMedicineRemoved = name => _ = Consultation.HideExternalMedicineAsync(name);
         Settings.SettingsChanged += async () => await RefreshHeaderAsync();
         Patients.SampleCsvPreviewHandler = SampleCsvDialog.Show;
         Inventory.SampleCsvPreviewHandler = SampleCsvDialog.Show;

@@ -140,6 +140,39 @@ public partial class ConsultationViewModel
     }
 
     [RelayCommand]
+    public async Task AddMedicineAsync()
+    {
+        if (IsFinalized) return;
+        var hasStock = CatalogMedicines.Count > 0;
+        var cur = ScaledMath.CurrencySymbol(CurrencyCode);
+        var draft = new PrescriptionLineVm
+        {
+            MedicineId = null,
+            MedicineName = "",
+            Unit = "TABLET",
+            DispensingSource = hasStock ? "IN_CLINIC" : "EXTERNAL_PHARMACY",
+            QuantityPrescribed = 1,
+            QuantityDispensed = hasStock ? 1 : 0,
+            CurrencySymbol = cur,
+            StockBadge = hasStock ? "Clinic Stock" : "Pharmacy"
+        };
+        draft.RecalculateEstimatedQuantity();
+
+        if (MedicineEntryRequested != null)
+        {
+            var saved = await MedicineEntryRequested("Add Medicine", draft, false, CatalogMedicines, ExternalMedicineOptions, cur);
+            if (saved == null) return;
+            Items.Add(saved);
+
+            if (!saved.IsInClinic && !string.IsNullOrWhiteSpace(saved.MedicineName)
+                && !ExternalMedicineOptions.Any(x => string.Equals(x, saved.MedicineName, StringComparison.OrdinalIgnoreCase)))
+            {
+                ExternalMedicineOptions.Add(saved.MedicineName);
+            }
+        }
+    }
+
+    [RelayCommand]
     public async Task AddFromCatalogAsync()
     {
         if (IsFinalized) return;
@@ -177,7 +210,7 @@ public partial class ConsultationViewModel
 
         if (MedicineEntryRequested != null)
         {
-            var saved = await MedicineEntryRequested("Add Medicine", draft, false);
+            var saved = await MedicineEntryRequested("Add Medicine", draft, false, CatalogMedicines, ExternalMedicineOptions, ScaledMath.CurrencySymbol(CurrencyCode));
             if (saved == null) return;
             Items.Add(saved);
         }
@@ -190,7 +223,7 @@ public partial class ConsultationViewModel
         MedicineSearchText = "";
     }
 
-    private static void ApplyUnitDefaults(PrescriptionLineVm vm)
+    internal static void ApplyUnitDefaults(PrescriptionLineVm vm)
     {
         switch (vm.Unit.ToUpperInvariant())
         {
@@ -235,7 +268,7 @@ public partial class ConsultationViewModel
 
         if (MedicineEntryRequested != null)
         {
-            var saved = await MedicineEntryRequested("Add Outside Medicine", draft, false);
+            var saved = await MedicineEntryRequested("Add Outside Medicine", draft, false, CatalogMedicines, ExternalMedicineOptions, ScaledMath.CurrencySymbol(CurrencyCode));
             if (saved == null) return;
             Items.Add(saved);
         }
@@ -254,9 +287,14 @@ public partial class ConsultationViewModel
     public async Task EditItemAsync(PrescriptionLineVm item)
     {
         if (IsFinalized || MedicineEntryRequested == null) return;
-        var saved = await MedicineEntryRequested("Edit Medicine", item.Clone(), true);
+        var saved = await MedicineEntryRequested("Edit Medicine", item.Clone(), true, CatalogMedicines, ExternalMedicineOptions, ScaledMath.CurrencySymbol(CurrencyCode));
         if (saved == null) return;
         item.CopyFrom(saved);
+        if (!saved.IsInClinic && !string.IsNullOrWhiteSpace(saved.MedicineName)
+            && !ExternalMedicineOptions.Any(x => string.Equals(x, saved.MedicineName, StringComparison.OrdinalIgnoreCase)))
+        {
+            ExternalMedicineOptions.Add(saved.MedicineName);
+        }
     }
 
     [RelayCommand]

@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MedLedger.Desktop.ViewModels"
              xmlns:conv="using:MedLedger.Desktop.Converters"
+             xmlns:controls="using:MedLedger.Desktop.Controls"
              x:Class="MedLedger.Desktop.Controls.MedicineEntryDialog"
              x:DataType="vm:MedicineEntryDialogViewModel"
              IsVisible="{Binding IsOpen}">
@@ -31,17 +32,69 @@
           </Border>
           <StackPanel Spacing="2">
             <TextBlock Text="{Binding DialogTitle}" FontSize="17" FontWeight="Bold" Foreground="#0F172A"/>
-            <TextBlock Text="{Binding Draft.MedicineName}" FontSize="14" FontWeight="SemiBold" Foreground="#0F766E" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding MedicineSubtitle}" FontSize="14" FontWeight="SemiBold" Foreground="#0F766E" TextWrapping="Wrap"/>
           </StackPanel>
         </DockPanel>
 
         <Separator Background="#E2E8F0"/>
+
+        <!-- Single Unified Medicine Picker (auto-sets Where to get) -->
+        <StackPanel Spacing="4">
+          <TextBlock Classes="label" Text="Medicine *"/>
+          <controls:SearchableComboBox x:Name="MedicinePicker"
+                                       ItemsSource="{Binding AllMedicineChoices}"
+                                       SelectedItem="{Binding SelectedMedicineChoice}"
+                                       Text="{Binding MedicineSearchText, Mode=TwoWay}"
+                                       AllowCustomText="True"
+                                       Watermark="Search clinic stock or type a new medicine..."
+                                       SearchWatermark="Search or add new medicine..."
+                                       CustomTextCommitted="OnCustomMedicineCommitted">
+            <controls:SearchableComboBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:MedicineChoiceItem">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                  <TextBlock Grid.Column="0"
+                             Text="{Binding Name}"
+                             FontSize="12.5"
+                             Foreground="#0F172A"
+                             TextTrimming="CharacterEllipsis"
+                             VerticalAlignment="Center"/>
+                  <Border Grid.Column="1"
+                          CornerRadius="999"
+                          Padding="7,2"
+                          VerticalAlignment="Center"
+                          Background="{Binding BadgeBg}">
+                    <TextBlock Text="{Binding BadgeText}"
+                               FontSize="10"
+                               FontWeight="Bold"
+                               Foreground="{Binding BadgeFg}"/>
+                  </Border>
+                  <Button Grid.Column="2"
+                          IsVisible="{Binding CanRemove}"
+                          Content="×"
+                          ToolTip.Tip="Remove from saved list"
+                          Background="Transparent"
+                          BorderThickness="0"
+                          Foreground="#94A3B8"
+                          FontSize="13"
+                          FontWeight="Bold"
+                          Padding="5,0"
+                          MinHeight="0"
+                          MinWidth="22"
+                          Cursor="Hand"
+                          VerticalAlignment="Center"
+                          Command="{Binding RemoveCommand}"/>
+                </Grid>
+              </DataTemplate>
+            </controls:SearchableComboBox.ItemTemplate>
+          </controls:SearchableComboBox>
+        </StackPanel>
 
         <!-- Row 1: Where to get | How to take -->
         <Grid ColumnDefinitions="1.2*,*" ColumnSpacing="12">
           <StackPanel Grid.Column="0">
             <TextBlock Classes="label" Text="Where to get"/>
             <ComboBox Height="34" HorizontalAlignment="Stretch" VerticalContentAlignment="Center"
+                      IsEnabled="{Binding CanChangeSource}"
                       ItemsSource="{Binding Draft.AvailableSources}"
                       SelectedItem="{Binding Draft.SelectedSource}"/>
           </StackPanel>

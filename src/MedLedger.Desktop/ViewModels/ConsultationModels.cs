@@ -118,6 +118,10 @@ public partial class PrescriptionLineVm : ObservableObject
     public void CopyFrom(PrescriptionLineVm src)
     {
         SuppressAutoQty = true;
+        MedicineId = src.MedicineId;
+        MedicineName = src.MedicineName;
+        Unit = src.Unit;
+        StockBadge = src.StockBadge;
         DispensingSource = src.DispensingSource;
         Dosage = src.Dosage;
         Frequency = src.Frequency;
@@ -287,6 +291,12 @@ public partial class PrescriptionLineVm : ObservableObject
         OnPropertyChanged(nameof(LineTotalText));
         OnPropertyChanged(nameof(UnitPriceText));
     }
+}
+
+public sealed record BillLineVm(string Label, string AmountText, bool IsMuted = false)
+{
+    public string LabelColor => IsMuted ? "#94A3B8" : "#475569";
+    public string AmountColor => IsMuted ? "#94A3B8" : "#0F172A";
 }
 
 public sealed record MedicinePickerOption(Guid Id, string Display, string GenericName, string BaseUnit, decimal UnitPrice, string StockStatus)

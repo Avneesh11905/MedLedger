@@ -399,6 +399,8 @@ public sealed class ConsultationService(
 
             if (d.DispensingSource != "EXTERNAL_PHARMACY")
             {
+                if (d.MedicineId is null)
+                    return $"'{name}' is not in clinic stock. Select a clinic medicine or set 'Where to get' to Buy at Pharmacy.";
                 var dispMilli = ScaledMath.ToMilliUnits(d.QuantityDispensed);
                 if (dispMilli < 0)
                     return $"Given Now for '{name}' cannot be negative.";

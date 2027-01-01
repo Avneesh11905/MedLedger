@@ -21,4 +21,10 @@ public partial class MedicineEntryDialog : UserControl
     {
         e.Handled = true;
     }
+
+    private void OnCustomMedicineCommitted(string text)
+    {
+        if (DataContext is MedicineEntryDialogViewModel vm)
+            vm.AddOrSelectCustomMedicine(text);
+    }
 }

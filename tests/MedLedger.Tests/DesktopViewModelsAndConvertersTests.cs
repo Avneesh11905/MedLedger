@@ -388,4 +388,78 @@ public class DesktopViewModelsAndConvertersTests
         Assert.Equal("Something went wrong", copied);
         Assert.Equal("Copied", item.CopyLabel);
     }
+
+    [Fact]
+    public async Task MedicineEntryDialogViewModel_UnifiedPicker_AutoSetsSource_AddsCustom_And_RemovesExternal()
+    {
+        var vm = new MedicineEntryDialogViewModel();
+        string? added = null;
+        string? removed = null;
+        vm.ExternalMedicineAdded = n => added = n;
+        vm.ExternalMedicineRemoved = n => removed = n;
+
+        var inStock = new MedicinePickerOption(Guid.NewGuid(), "Crocine [IN STOCK: 20 tabs]", "Crocine", "TABLET", 5m, "IN_STOCK");
+        var outStock = new MedicinePickerOption(Guid.NewGuid(), "SyrupX [OUT OF STOCK: 0 ml]", "SyrupX", "ML", 40m, "OUT_OF_STOCK");
+
+        var task = vm.ShowAsync("Add Medicine", new PrescriptionLineVm { QuantityPrescribed = 1 }, false, [inStock, outStock], ["OldExt", "crocine"]);
+        Assert.Equal(3, vm.AllMedicineChoices.Count);
+        Assert.DoesNotContain(vm.AllMedicineChoices, x => !x.IsCatalog && string.Equals(x.Name, "Crocine", StringComparison.OrdinalIgnoreCase));
+        Assert.False(vm.AllMedicineChoices[0].CanRemove);
+        Assert.True(vm.AllMedicineChoices[2].CanRemove);
+
+        // Picking in-stock clinic med auto-sets IN_CLINIC and allows changing source
+        vm.SelectedMedicineChoice = vm.AllMedicineChoices[0];
+        Assert.True(vm.Draft!.IsInClinic);
+        Assert.True(vm.CanChangeSource);
+
+        // Picking out-of-stock clinic med auto-sets EXTERNAL_PHARMACY
+        vm.SelectedMedicineChoice = vm.AllMedicineChoices[1];
+        Assert.False(vm.Draft!.IsInClinic);
+        Assert.False(vm.CanChangeSource);
+
+        // Adding a new medicine adds it to the list, selects it, and sets EXTERNAL_PHARMACY
+        vm.AddOrSelectCustomMedicine("NewOutsideMed");
+        Assert.Equal("NewOutsideMed", added);
+        Assert.Equal(4, vm.AllMedicineChoices.Count);
+        Assert.False(vm.Draft!.IsInClinic);
+        Assert.False(vm.CanChangeSource);
+
+        // Removing a remembered outside med removes it and invokes callback
+        vm.AllMedicineChoices.Single(x => x.Name == "OldExt").RemoveCommand.Execute(null);
+        Assert.Equal("OldExt", removed);
+        Assert.DoesNotContain(vm.AllMedicineChoices, x => x.Name == "OldExt");
+
+        vm.Save();
+        var saved = await task;
+        Assert.NotNull(saved);
+        Assert.Equal("NewOutsideMed", saved!.MedicineName);
+        Assert.Equal("EXTERNAL_PHARMACY", saved.DispensingSource);
+        Assert.Equal(0m, saved.QuantityDispensed);
+
+        // Regression: CopyFrom must copy MedicineId, MedicineName, Unit, and StockBadge when editing an external item into an in-stock item.
+        var original = new PrescriptionLineVm
+        {
+            MedicineId = null,
+            MedicineName = "Sumo",
+            Unit = "TABLET",
+            DispensingSource = "EXTERNAL_PHARMACY",
+            StockBadge = "Pharmacy"
+        };
+        var medId = Guid.NewGuid();
+        var edited = original.Clone();
+        edited.MedicineId = medId;
+        edited.MedicineName = "Sumo";
+        edited.Unit = "CAPSULE";
+        edited.DispensingSource = "IN_CLINIC";
+        edited.StockBadge = "IN STOCK • CAPSULE";
+        edited.UnitPrice = 65m;
+        edited.QuantityDispensed = 7m;
+
+        original.CopyFrom(edited);
+        Assert.Equal(medId, original.MedicineId);
+        Assert.Equal("CAPSULE", original.Unit);
+        Assert.Equal("IN STOCK • CAPSULE", original.StockBadge);
+        Assert.Equal("IN_CLINIC", original.DispensingSource);
+        Assert.Equal(65m, original.UnitPrice);
+    }
 }

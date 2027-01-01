@@ -303,65 +303,65 @@
                                                 Command="{Binding $parent[UserControl].((vm:PatientsViewModel)DataContext).OpenConsultationCommand}"
                                                 CommandParameter="{Binding}"/>
                                       </StackPanel>
-                                      <StackPanel Spacing="1" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Diagnosis}" FontSize="15" FontWeight="Bold" Foreground="#0F172A" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Text="{Binding VisitDateLocal}" FontSize="11.5" Foreground="#64748B"/>
+                                      <StackPanel Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding DisplayTitle}" FontSize="16" FontWeight="Bold" Foreground="#0F172A" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding VisitDateLocal}" FontSize="12.5" Foreground="#64748B"/>
                                       </StackPanel>
                                     </DockPanel>
                                   </Border>
 
                                   <!-- Body -->
-                                  <StackPanel Spacing="10" Margin="14,12">
-                                    <!-- 2-Column Metadata Grid -->
-                                    <Grid ColumnDefinitions="1.35*,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="8">
-                                      <StackPanel Grid.Row="0" Grid.Column="0" Spacing="1">
-                                        <TextBlock Text="REASON FOR VISIT" FontSize="9.5" FontWeight="Bold" Foreground="#64748B"/>
-                                        <TextBlock Text="{Binding ChiefComplaint}" FontSize="12.5" Foreground="#1E293B" TextWrapping="Wrap"/>
+                                  <StackPanel Spacing="12" Margin="16,13">
+                                    <!-- Metadata (only shown when recorded) -->
+                                    <WrapPanel Orientation="Horizontal" IsVisible="{Binding HasAnyMetadata}">
+                                      <StackPanel IsVisible="{Binding HasChiefComplaint}" Spacing="2" Margin="0,0,28,6">
+                                        <TextBlock Text="REASON FOR VISIT" FontSize="10.5" FontWeight="Bold" Foreground="#64748B"/>
+                                        <TextBlock Text="{Binding ChiefComplaint}" FontSize="13.5" Foreground="#0F172A" TextWrapping="Wrap"/>
                                       </StackPanel>
-                                      <StackPanel Grid.Row="0" Grid.Column="1" Spacing="1">
-                                        <TextBlock Text="FOLLOW-UP" FontSize="9.5" FontWeight="Bold" Foreground="#64748B"/>
-                                        <TextBlock Text="{Binding FollowUpDate}" FontSize="12.5" FontWeight="Medium" Foreground="#1E293B"/>
+                                      <StackPanel IsVisible="{Binding HasFollowUp}" Spacing="2" Margin="0,0,28,6">
+                                        <TextBlock Text="FOLLOW-UP" FontSize="10.5" FontWeight="Bold" Foreground="#0F766E"/>
+                                        <TextBlock Text="{Binding FollowUpDateDisplay}" FontSize="13.5" FontWeight="SemiBold" Foreground="#0F172A"/>
                                       </StackPanel>
-                                      <StackPanel Grid.Row="1" Grid.Column="0" Spacing="1">
-                                        <TextBlock Text="VITALS" FontSize="9.5" FontWeight="Bold" Foreground="#64748B"/>
-                                        <TextBlock Text="{Binding VitalsText}" FontSize="12.5" Foreground="#334155" TextWrapping="Wrap"/>
+                                      <StackPanel IsVisible="{Binding HasVitals}" Spacing="2" Margin="0,0,28,6">
+                                        <TextBlock Text="VITALS" FontSize="10.5" FontWeight="Bold" Foreground="#64748B"/>
+                                        <TextBlock Text="{Binding VitalsText}" FontSize="13.5" Foreground="#1E293B" TextWrapping="Wrap"/>
                                       </StackPanel>
-                                      <StackPanel Grid.Row="1" Grid.Column="1" Spacing="1">
-                                        <TextBlock Text="CLINICAL NOTES" FontSize="9.5" FontWeight="Bold" Foreground="#64748B"/>
-                                        <TextBlock Text="{Binding ClinicalNotes}" FontSize="12.5" Foreground="#334155" TextWrapping="Wrap"/>
+                                      <StackPanel IsVisible="{Binding HasClinicalNotes}" Spacing="2" Margin="0,0,28,6">
+                                        <TextBlock Text="NOTES" FontSize="10.5" FontWeight="Bold" Foreground="#64748B"/>
+                                        <TextBlock Text="{Binding ClinicalNotes}" FontSize="13.5" Foreground="#1E293B" TextWrapping="Wrap"/>
                                       </StackPanel>
-                                    </Grid>
+                                    </WrapPanel>
 
                                     <!-- Treatments -->
-                                    <StackPanel IsVisible="{Binding HasTreatments}" Spacing="4">
-                                      <TextBlock Text="TREATMENTS" FontSize="9.5" FontWeight="Bold" Foreground="#0F766E"/>
-                                      <Border Background="#F0FDFA" BorderBrush="#99F6E4" BorderThickness="1" CornerRadius="6" Padding="10,7">
-                                        <TextBlock Text="{Binding TreatmentsSummary}" FontSize="12.5" FontWeight="SemiBold" Foreground="#134E4A" TextWrapping="Wrap"/>
+                                    <StackPanel IsVisible="{Binding HasTreatments}" Spacing="5">
+                                      <TextBlock Text="TREATMENTS" FontSize="10.5" FontWeight="Bold" Foreground="#0F766E"/>
+                                      <Border Background="#F0FDFA" BorderBrush="#99F6E4" BorderThickness="1" CornerRadius="6" Padding="12,8">
+                                        <TextBlock Text="{Binding TreatmentsSummary}" FontSize="13.5" FontWeight="SemiBold" Foreground="#134E4A" TextWrapping="Wrap"/>
                                       </Border>
                                     </StackPanel>
 
-                                    <!-- Prescribed Medicines -->
-                                    <StackPanel IsVisible="{Binding HasPrescriptions}" Spacing="4">
-                                      <TextBlock Text="PRESCRIPTIONS" FontSize="9.5" FontWeight="Bold" Foreground="#0F766E"/>
+                                    <!-- Medicines -->
+                                    <StackPanel IsVisible="{Binding HasPrescriptions}" Spacing="5">
+                                      <TextBlock Text="MEDICINES" FontSize="10.5" FontWeight="Bold" Foreground="#0F766E"/>
                                       <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" ClipToBounds="True">
                                         <ItemsControl ItemsSource="{Binding Prescriptions}">
                                           <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="vm:PatientPrescriptionSummary">
-                                              <Border BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="10,7" Background="#FFFFFF">
+                                              <Border BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="12,8" Background="#FFFFFF">
                                                 <StackPanel Spacing="3">
                                                   <DockPanel LastChildFill="True">
-                                                    <Border DockPanel.Dock="Right" CornerRadius="999" Padding="8,2" VerticalAlignment="Center"
+                                                    <Border DockPanel.Dock="Right" CornerRadius="999" Padding="9,3" VerticalAlignment="Center"
                                                             Background="{Binding SourceBg}">
-                                                      <TextBlock Text="{Binding SourceBadge}" FontSize="9.5" FontWeight="Bold" Foreground="{Binding SourceFg}"/>
+                                                      <TextBlock Text="{Binding SourceDisplayLabel}" FontSize="10.5" FontWeight="SemiBold" Foreground="{Binding SourceFg}"/>
                                                     </Border>
                                                     <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                                                      <TextBlock Text="{Binding MedicineName}" FontSize="12.5" FontWeight="SemiBold" Foreground="#0F172A"/>
+                                                      <TextBlock Text="{Binding MedicineName}" FontSize="13.5" FontWeight="SemiBold" Foreground="#0F172A"/>
                                                       <Border Background="#F1F5F9" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="4" Padding="6,1" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding QuantityText}" FontSize="10.5" FontWeight="SemiBold" Foreground="#334155"/>
+                                                        <TextBlock Text="{Binding QuantityText}" FontSize="11.5" FontWeight="SemiBold" Foreground="#334155"/>
                                                       </Border>
                                                     </StackPanel>
                                                   </DockPanel>
-                                                  <TextBlock Text="{Binding DetailsLine}" FontSize="11.5" Foreground="#64748B" TextWrapping="Wrap"/>
+                                                  <TextBlock Text="{Binding DetailsLine}" FontSize="12.5" Foreground="#334155" TextWrapping="Wrap"/>
                                                 </StackPanel>
                                               </Border>
                                             </DataTemplate>
@@ -370,14 +370,14 @@
                                       </Border>
                                     </StackPanel>
 
-                                    <!-- Addendums -->
+                                    <!-- Follow-up Notes -->
                                     <StackPanel IsVisible="{Binding Addendums.Count}" Spacing="4">
-                                      <TextBlock Text="ADDENDUMS" FontSize="9.5" FontWeight="Bold" Foreground="#64748B"/>
+                                      <TextBlock Text="FOLLOW-UP NOTES" FontSize="10.5" FontWeight="Bold" Foreground="#64748B"/>
                                       <ItemsControl ItemsSource="{Binding Addendums}">
                                         <ItemsControl.ItemTemplate>
                                           <DataTemplate x:DataType="vm:PatientAddendumSummary">
-                                            <Border Background="#F8FAFC" BorderBrush="#94A3B8" BorderThickness="3,0,0,0" CornerRadius="0,4,4,0" Padding="9,5" Margin="0,2">
-                                              <TextBlock FontSize="11.5" Foreground="#334155" TextWrapping="Wrap">
+                                            <Border Background="#F8FAFC" BorderBrush="#94A3B8" BorderThickness="3,0,0,0" CornerRadius="0,4,4,0" Padding="10,6" Margin="0,2">
+                                              <TextBlock FontSize="12.5" Foreground="#334155" TextWrapping="Wrap">
                                                 <Run Text="{Binding CreatedAtLocal}" FontWeight="SemiBold"/>
                                                 <Run Text=" ("/>
                                                 <Run Text="{Binding AuthorName}"/>

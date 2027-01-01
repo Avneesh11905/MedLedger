@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Specialized;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -32,6 +33,11 @@ public partial class SearchableComboBox : UserControl
 
     public static readonly StyledProperty<double> MaxDropDownHeightProperty =
         AvaloniaProperty.Register<SearchableComboBox, double>(nameof(MaxDropDownHeight), 220);
+
+    public static readonly StyledProperty<IDataTemplate?> ItemTemplateProperty =
+        AvaloniaProperty.Register<SearchableComboBox, IDataTemplate?>(nameof(ItemTemplate));
+
+    public event Action<string>? CustomTextCommitted;
 
     private INotifyCollectionChanged? _subscribedCollection;
     private bool _suppressSelectionCommit;
@@ -78,6 +84,12 @@ public partial class SearchableComboBox : UserControl
         set => SetValue(MaxDropDownHeightProperty, value);
     }
 
+    public IDataTemplate? ItemTemplate
+    {
+        get => GetValue(ItemTemplateProperty);
+        set => SetValue(ItemTemplateProperty, value);
+    }
+
     public SearchableComboBox()
     {
         InitializeComponent();
@@ -113,6 +125,10 @@ public partial class SearchableComboBox : UserControl
         else if (change.Property == MaxDropDownHeightProperty)
         {
             OptionsScrollViewer.MaxHeight = MaxDropDownHeight;
+        }
+        else if (change.Property == ItemTemplateProperty)
+        {
+            OptionsList.ItemTemplate = ItemTemplate;
         }
     }
 
@@ -239,6 +255,8 @@ public partial class SearchableComboBox : UserControl
     {
         for (var cur = e.Source as Visual; cur is not null; cur = cur.GetVisualParent())
         {
+            if (cur is Button)
+                return;
             if (cur is ListBoxItem { DataContext: { } item })
             {
                 CommitItem(item);
@@ -289,6 +307,7 @@ public partial class SearchableComboBox : UserControl
         UpdateDisplay();
         DropDownPopup.IsOpen = false;
         TriggerButton.Focus();
+        CustomTextCommitted?.Invoke(value);
     }
 
     private void RefreshOptions(string query)

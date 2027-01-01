@@ -55,7 +55,7 @@
                 <StackPanel Grid.Column="2"><TextBlock Classes="label" Text="Default Visit Length (min)"/><TextBox Text="{Binding DefaultDuration}"/></StackPanel>
               </Grid>
               <Separator Margin="0,6"/>
-              <Grid ColumnDefinitions="*,*">
+              <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                 <StackPanel Grid.Column="0"><TextBlock Classes="label" Text="Doctor Name"/><TextBox Text="{Binding DoctorName}"/></StackPanel>
                 <StackPanel Grid.Column="1"><TextBlock Classes="label" Text="Qualification"/><TextBox Text="{Binding DoctorQualification}"/></StackPanel>
               </Grid>

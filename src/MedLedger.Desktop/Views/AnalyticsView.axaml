@@ -42,8 +42,10 @@
           <Button Classes="dark" Content="Export PDF" Height="34" Padding="14,0" Margin="0,0,8,0"
                   VerticalContentAlignment="Center" Command="{Binding ExportPdfCommand}"/>
           <TextBox Width="240" Height="34" Margin="0,0,8,0" Watermark="Recipient email for summary..."
+                   IsVisible="{Binding IsEmailConfigured}"
                    VerticalContentAlignment="Center" Text="{Binding ExportEmail}"/>
           <Button Classes="primary" Content="Email Report" Height="34" Padding="14,0"
+                  IsVisible="{Binding IsEmailConfigured}"
                   VerticalContentAlignment="Center" Command="{Binding EmailSummaryCommand}"/>
         </WrapPanel>
       </Border>

@@ -24,6 +24,7 @@ public partial class ConsultationViewModel : ViewModelBase
     [ObservableProperty] private string _consultationStatus = "DRAFT";
     [ObservableProperty] private bool _isFinalized;
     [ObservableProperty] private bool _isDraft = true;
+    [ObservableProperty] private bool _isEmailConfigured;
     [ObservableProperty] private string _currencyCode = "INR";
     [ObservableProperty] private string _autoSaveStatus = "";
     [ObservableProperty] private string _paymentSaveStatus = "";
@@ -35,6 +36,8 @@ public partial class ConsultationViewModel : ViewModelBase
     private bool _hasPendingAutoSave;
     private bool _hasPendingPaymentSave;
     private decimal _previousMedicineCharge;
+    private decimal _previousTreatmentChargeOverride;
+    private decimal _previousConsultationFee;
 
     internal TimeSpan AutoSaveDebounce { get; set; } = TimeSpan.FromMilliseconds(700);
     internal bool HasPendingAutoSave => _hasPendingAutoSave;
@@ -44,15 +47,15 @@ public partial class ConsultationViewModel : ViewModelBase
         nameof(VitalBp), nameof(VitalTemp), nameof(VitalPulse), nameof(VitalSpo2), nameof(VitalWeight),
         nameof(ChiefComplaint), nameof(DiagnosisSummary), nameof(ClinicalNotes),
         nameof(FollowUpMode), nameof(FollowUpAmount), nameof(FollowUpDateValue),
-        nameof(ConsultationFee), nameof(MedicineCharge), nameof(DiscountAmount), nameof(DiscountPercent),
-        nameof(WaiveTreatmentCharge), nameof(WaiveMedicineCharge)
+        nameof(ConsultationFee), nameof(TreatmentChargeOverride), nameof(MedicineCharge), nameof(DiscountAmount), nameof(DiscountPercent),
+        nameof(WaiveConsultationFee), nameof(WaiveTreatmentCharge), nameof(WaiveMedicineCharge)
     };
 
     private static readonly HashSet<string> AutoSavePaymentProperties = new(StringComparer.Ordinal)
     {
-        nameof(ConsultationFee), nameof(MedicineCharge), nameof(DiscountAmount),
+        nameof(ConsultationFee), nameof(TreatmentChargeOverride), nameof(MedicineCharge), nameof(DiscountAmount),
         nameof(DiscountPercent), nameof(PaymentStatus), nameof(PaymentMode),
-        nameof(WaiveTreatmentCharge), nameof(WaiveMedicineCharge)
+        nameof(WaiveConsultationFee), nameof(WaiveTreatmentCharge), nameof(WaiveMedicineCharge)
     };
 
     private static readonly HashSet<string> AutoSaveItemProperties = new(StringComparer.Ordinal)
@@ -104,7 +107,9 @@ public partial class ConsultationViewModel : ViewModelBase
 
     // Billing fields (base ConsultationFee strictly separate from SelectedTreatments!)
     [ObservableProperty] private decimal _consultationFee;
+    [ObservableProperty] private decimal _treatmentChargeOverride;
     [ObservableProperty] private decimal _medicineCharge;
+    [ObservableProperty] private bool _waiveConsultationFee;
     [ObservableProperty] private bool _waiveTreatmentCharge;
     [ObservableProperty] private bool _waiveMedicineCharge;
     [ObservableProperty] private int _discountPercent;
@@ -113,34 +118,95 @@ public partial class ConsultationViewModel : ViewModelBase
     [ObservableProperty] private string _paymentMode = "CASH";
 
     public decimal TreatmentsTotal => SelectedTreatments.Sum(t => t.Fee);
-    public decimal EffectiveTreatmentsTotal => WaiveTreatmentCharge ? 0m : TreatmentsTotal;
+    public bool IsTreatmentChargeOverridden => !WaiveTreatmentCharge && TreatmentChargeOverride > 0m && Math.Abs(TreatmentChargeOverride - TreatmentsTotal) > 0.009m;
+    public decimal EffectiveTreatmentsTotal => WaiveTreatmentCharge
+        ? 0m
+        : (TreatmentChargeOverride > 0m ? TreatmentChargeOverride : TreatmentsTotal);
     public decimal EffectiveMedicineCharge => WaiveMedicineCharge
         ? 0m
         : (MedicineCharge > 0m ? MedicineCharge : (IsDraft ? MedicinesEstimatedTotal : 0m));
-    public decimal GrossSubtotal => Math.Max(0m, ConsultationFee + EffectiveTreatmentsTotal + EffectiveMedicineCharge);
+    public decimal EffectiveConsultationFee => WaiveConsultationFee ? 0m : ConsultationFee;
+    public decimal GrossSubtotal => Math.Max(0m, EffectiveConsultationFee + EffectiveTreatmentsTotal + EffectiveMedicineCharge);
     public decimal GrandTotal => Math.Max(0m, GrossSubtotal - DiscountAmount);
-    public bool IsMedicineChargeEditable => !WaiveMedicineCharge;
-    public string ConsultationFeeText => $"{ScaledMath.CurrencySymbol(CurrencyCode)}{ConsultationFee:N2}";
+    public bool HasClinicMedicines => Items.Any(i => i.IsInClinic) || MedicineCharge > 0m;
+    public bool IsConsultationFeeEditable => !WaiveConsultationFee;
+    public bool IsTreatmentChargeEditable => HasSelectedTreatments && !WaiveTreatmentCharge;
+    public bool IsMedicineChargeEditable => HasClinicMedicines && !WaiveMedicineCharge;
+    public string ConsultationFeeText => $"{ScaledMath.CurrencySymbol(CurrencyCode)}{EffectiveConsultationFee:N2}";
+    public string ConsultationFeeBillLabel => WaiveConsultationFee ? "Consultation Fee (waived)" : "Consultation Fee";
+    public string ConsultationFeeLabelColor => WaiveConsultationFee ? "#94A3B8" : "#475569";
+    public string ConsultationFeeAmountColor => WaiveConsultationFee ? "#94A3B8" : "#0F172A";
+    public string ConsultationFeeHintText => WaiveConsultationFee
+        ? (_previousConsultationFee > 0m ? $"Waived ({ScaledMath.CurrencySymbol(CurrencyCode)}{_previousConsultationFee:N2})" : "Waived")
+        : "";
     public string MedicineChargeText => $"{ScaledMath.CurrencySymbol(CurrencyCode)}{EffectiveMedicineCharge:N2}";
     public string MedicineChargeLabel => WaiveMedicineCharge
         ? "Medicines (waived)"
         : (IsDraft && MedicineCharge <= 0m && HasMedicinesTotal ? "Medicines (auto)" : "Medicines");
-    public string MedicineChargeHintText => WaiveMedicineCharge
-        ? (HasMedicinesTotal ? $"Waived ({MedicinesEstimatedTotalText} value kept on Rx)" : "Waived (kept on Rx)")
-        : (IsDraft && MedicineCharge <= 0m && HasMedicinesTotal
-            ? $"Auto: {MedicinesEstimatedTotalText} (0 = auto)"
-            : "0 = auto-calculated");
+    public string MedicineChargeHintText => !HasClinicMedicines
+        ? "No clinic medicines added"
+        : WaiveMedicineCharge
+            ? (HasMedicinesTotal ? $"Waived ({MedicinesEstimatedTotalText} value kept on Rx)" : "Waived (kept on Rx)")
+            : (IsDraft && MedicineCharge <= 0m && HasMedicinesTotal
+                ? $"Auto: {MedicinesEstimatedTotalText} (0 = auto)"
+                : "0 = auto-calculated");
     public string TreatmentsTotalText => $"{ScaledMath.CurrencySymbol(CurrencyCode)}{TreatmentsTotal:N2}";
     public string EffectiveTreatmentsTotalText => $"{ScaledMath.CurrencySymbol(CurrencyCode)}{EffectiveTreatmentsTotal:N2}";
     public string TreatmentsChargeLabel => WaiveTreatmentCharge ? "Treatments (waived)" : "Treatments";
-    public string TreatmentsHintText => WaiveTreatmentCharge
-        ? (TreatmentsTotal > 0m ? $"Waived ({TreatmentsTotalText} value kept on visit)" : "Waived (kept on visit)")
-        : SelectedTreatments.Count switch
+
+    public IReadOnlyList<BillLineVm> TreatmentBillLines
+    {
+        get
         {
-            0 => "From Treatments tab",
-            1 => "1 treatment added",
-            var n => $"{n} treatments added"
-        };
+            var sym = ScaledMath.CurrencySymbol(CurrencyCode);
+            if (SelectedTreatments.Count == 0)
+                return TreatmentChargeOverride > 0m && !WaiveTreatmentCharge
+                    ? [new BillLineVm("Treatments (override)", $"{sym}{TreatmentChargeOverride:N2}")]
+                    : [];
+            if (IsTreatmentChargeOverridden)
+                return [new BillLineVm("Treatments (override)", $"{sym}{TreatmentChargeOverride:N2}")];
+            return SelectedTreatments
+                .Select(t => WaiveTreatmentCharge
+                    ? new BillLineVm($"{t.Name} (waived)", $"{sym}0.00", IsMuted: true)
+                    : new BillLineVm(t.Name, $"{sym}{t.Fee:N2}"))
+                .ToList();
+        }
+    }
+
+    public IReadOnlyList<BillLineVm> MedicineBillLines
+    {
+        get
+        {
+            var sym = ScaledMath.CurrencySymbol(CurrencyCode);
+            if (WaiveMedicineCharge)
+                return [new BillLineVm("Medicines (waived)", $"{sym}0.00", IsMuted: true)];
+
+            var clinicLines = Items.Where(i => i.IsInClinic && i.LineTotalMinor > 0L).ToList();
+            var isManualOverride = MedicineCharge > 0m && Math.Abs(MedicineCharge - MedicinesEstimatedTotal) > 0.009m;
+            if (isManualOverride)
+                return [new BillLineVm("Medicines (override)", $"{sym}{MedicineCharge:N2}")];
+
+            if (clinicLines.Count == 0)
+                return MedicineCharge > 0m
+                    ? [new BillLineVm("Medicines", $"{sym}{MedicineCharge:N2}")]
+                    : [];
+
+            return clinicLines
+                .Select(i => new BillLineVm(
+                    $"{i.MedicineName} × {ScaledMath.FormatQuantity(ScaledMath.ToMilliUnits(i.QuantityDispensed), i.Unit)}",
+                    $"{sym}{i.LineTotal:N2}"))
+                .ToList();
+        }
+    }
+    public string TreatmentsHintText => !HasSelectedTreatments
+        ? "No treatments added"
+        : WaiveTreatmentCharge
+            ? (TreatmentsTotal > 0m ? $"Waived ({TreatmentsTotalText} value kept on visit)" : "Waived (kept on visit)")
+            : IsTreatmentChargeOverridden
+                ? $"Overrides {TreatmentsTotalText} (0 = auto)"
+                : TreatmentsTotal > 0m
+                    ? $"Auto: {TreatmentsTotalText} (0 = auto)"
+                    : "0 = auto-calculated";
     public string SubtotalText => $"{ScaledMath.CurrencySymbol(CurrencyCode)}{GrossSubtotal:N2}";
     public string DiscountLabel => DiscountPercent > 0 ? $"Discount ({DiscountPercent}%)" : "Discount";
     public string DiscountAmountText => DiscountAmount > 0m ? $"-{ScaledMath.CurrencySymbol(CurrencyCode)}{DiscountAmount:N2}" : $"{ScaledMath.CurrencySymbol(CurrencyCode)}0.00";
@@ -191,7 +257,7 @@ public partial class ConsultationViewModel : ViewModelBase
 
     public event Func<Task>? BackRequested;
     public event Func<PdfPreviewRequest, Task>? PreviewRequested;
-    public event Func<string, PrescriptionLineVm, bool, Task<PrescriptionLineVm?>>? MedicineEntryRequested;
+    public event Func<string, PrescriptionLineVm, bool, IReadOnlyList<MedicinePickerOption>, IReadOnlyList<string>, string, Task<PrescriptionLineVm?>>? MedicineEntryRequested;
 
     public ConsultationViewModel(IConsultationService consultations, IInventoryService inventory, IReportPdfService reports, IPatientService patients, IFileDialogService dialogs, ISettingsService settings, ITreatmentService treatments)
     {
@@ -376,9 +442,7 @@ public partial class ConsultationViewModel : ViewModelBase
             var consultTotal = ConsultationFee + EffectiveTreatmentsTotal;
             var med = WaiveMedicineCharge ? 0m : MedicineCharge;
             var disc = DiscountAmount;
-            var treatmentDrafts = SelectedTreatments
-                .Select(t => new ConsultationTreatmentDraft(t.Id, t.Name, WaiveTreatmentCharge ? 0m : t.Fee))
-                .ToList();
+            var treatmentDrafts = BuildEffectiveTreatmentDrafts();
             _hasPendingPaymentSave = false;
 
             var res = await _consultations.UpdatePaymentAsync(id, status, mode, consultTotal, med, disc, ct, treatmentDrafts);
@@ -448,13 +512,49 @@ public partial class ConsultationViewModel : ViewModelBase
         RecalculateDiscountFromPercent();
         NotifyBillingTotals();
     }
+    partial void OnTreatmentChargeOverrideChanged(decimal value)
+    {
+        RecalculateDiscountFromPercent();
+        NotifyBillingTotals();
+    }
     partial void OnMedicineChargeChanged(decimal value)
     {
         RecalculateDiscountFromPercent();
         NotifyBillingTotals();
     }
+    partial void OnWaiveConsultationFeeChanged(bool value)
+    {
+        if (!_suppressAutoSave)
+        {
+            if (value)
+            {
+                if (ConsultationFee > 0m)
+                    _previousConsultationFee = ConsultationFee;
+                ConsultationFee = 0m;
+            }
+            else if (ConsultationFee <= 0m && _previousConsultationFee > 0m)
+            {
+                ConsultationFee = _previousConsultationFee;
+            }
+        }
+        RecalculateDiscountFromPercent();
+        NotifyBillingTotals();
+    }
     partial void OnWaiveTreatmentChargeChanged(bool value)
     {
+        if (!_suppressAutoSave)
+        {
+            if (value)
+            {
+                if (TreatmentChargeOverride > 0m)
+                    _previousTreatmentChargeOverride = TreatmentChargeOverride;
+                TreatmentChargeOverride = 0m;
+            }
+            else if (TreatmentChargeOverride <= 0m && _previousTreatmentChargeOverride > 0m)
+            {
+                TreatmentChargeOverride = _previousTreatmentChargeOverride;
+            }
+        }
         RecalculateDiscountFromPercent();
         NotifyBillingTotals();
     }
@@ -504,12 +604,20 @@ public partial class ConsultationViewModel : ViewModelBase
     private void NotifyBillingTotals()
     {
         OnPropertyChanged(nameof(TreatmentsTotal));
+        OnPropertyChanged(nameof(EffectiveConsultationFee));
+        OnPropertyChanged(nameof(IsConsultationFeeEditable));
         OnPropertyChanged(nameof(EffectiveTreatmentsTotal));
+        OnPropertyChanged(nameof(IsTreatmentChargeEditable));
+        OnPropertyChanged(nameof(IsTreatmentChargeOverridden));
         OnPropertyChanged(nameof(EffectiveMedicineCharge));
         OnPropertyChanged(nameof(IsMedicineChargeEditable));
         OnPropertyChanged(nameof(GrossSubtotal));
         OnPropertyChanged(nameof(GrandTotal));
         OnPropertyChanged(nameof(ConsultationFeeText));
+        OnPropertyChanged(nameof(ConsultationFeeBillLabel));
+        OnPropertyChanged(nameof(ConsultationFeeLabelColor));
+        OnPropertyChanged(nameof(ConsultationFeeAmountColor));
+        OnPropertyChanged(nameof(ConsultationFeeHintText));
         OnPropertyChanged(nameof(MedicineChargeText));
         OnPropertyChanged(nameof(MedicineChargeLabel));
         OnPropertyChanged(nameof(MedicineChargeHintText));
@@ -525,9 +633,12 @@ public partial class ConsultationViewModel : ViewModelBase
         OnPropertyChanged(nameof(GrandTotalLabel));
         OnPropertyChanged(nameof(GrandTotalText));
         OnPropertyChanged(nameof(HasSelectedTreatments));
+        OnPropertyChanged(nameof(HasClinicMedicines));
         OnPropertyChanged(nameof(MedicinesEstimatedTotal));
         OnPropertyChanged(nameof(MedicinesEstimatedTotalText));
         OnPropertyChanged(nameof(HasMedicinesTotal));
+        OnPropertyChanged(nameof(TreatmentBillLines));
+        OnPropertyChanged(nameof(MedicineBillLines));
     }
 
     private void OnMedicinesPricingUpdated()
@@ -588,9 +699,72 @@ public partial class ConsultationViewModel : ViewModelBase
                 st));
         }
 
+        var hidden = await LoadHiddenExternalMedicinesAsync();
+        IsEmailConfigured = await DesktopShell.IsSmtpConfiguredAsync(_settings);
+        var catalogNames = CatalogMedicines
+            .Select(m => m.GenericName)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         ExternalMedicineOptions.Clear();
         foreach (var ext in await _consultations.GetExternalMedicineNamesAsync())
-            ExternalMedicineOptions.Add(ext);
+        {
+            if (!hidden.Contains(ext) && !catalogNames.Contains(ext))
+                ExternalMedicineOptions.Add(ext);
+        }
+    }
+
+    private async Task<HashSet<string>> LoadHiddenExternalMedicinesAsync()
+    {
+        var raw = await _settings.GetAsync(SettingsKeys.HiddenExternalMedicines, "");
+        if (string.IsNullOrWhiteSpace(raw))
+            return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            var list = System.Text.Json.JsonSerializer.Deserialize<List<string>>(raw);
+            return list is null
+                ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                : new HashSet<string>(list.Where(s => !string.IsNullOrWhiteSpace(s)), StringComparer.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        }
+    }
+
+    public async Task RememberExternalMedicineAsync(string name)
+    {
+        var trimmed = name.Trim();
+        if (trimmed.Length == 0) return;
+
+        if (!ExternalMedicineOptions.Any(x => string.Equals(x, trimmed, StringComparison.OrdinalIgnoreCase)))
+            ExternalMedicineOptions.Add(trimmed);
+
+        var hidden = await LoadHiddenExternalMedicinesAsync();
+        if (hidden.Remove(trimmed))
+        {
+            await _settings.SaveAsync(new Dictionary<string, string>
+            {
+                [SettingsKeys.HiddenExternalMedicines] = System.Text.Json.JsonSerializer.Serialize(hidden.OrderBy(s => s, StringComparer.OrdinalIgnoreCase).ToList())
+            });
+        }
+    }
+
+    public async Task HideExternalMedicineAsync(string name)
+    {
+        var trimmed = name.Trim();
+        if (trimmed.Length == 0) return;
+
+        var existing = ExternalMedicineOptions.FirstOrDefault(x => string.Equals(x, trimmed, StringComparison.OrdinalIgnoreCase));
+        if (existing is not null)
+            ExternalMedicineOptions.Remove(existing);
+
+        var hidden = await LoadHiddenExternalMedicinesAsync();
+        if (hidden.Add(trimmed))
+        {
+            await _settings.SaveAsync(new Dictionary<string, string>
+            {
+                [SettingsKeys.HiddenExternalMedicines] = System.Text.Json.JsonSerializer.Serialize(hidden.OrderBy(s => s, StringComparer.OrdinalIgnoreCase).ToList())
+            });
+        }
     }
 
     private async Task PopulateFromConsultationAsync(Consultation c)
@@ -600,6 +774,8 @@ public partial class ConsultationViewModel : ViewModelBase
         _hasPendingAutoSave = false;
         _hasPendingPaymentSave = false;
         _previousMedicineCharge = 0m;
+        _previousTreatmentChargeOverride = 0m;
+        _previousConsultationFee = 0m;
         try
         {
         ConsultationId = c.Id;
@@ -647,6 +823,9 @@ public partial class ConsultationViewModel : ViewModelBase
 
         SelectedTreatments.Clear();
         WaiveTreatmentCharge = false;
+        WaiveConsultationFee = false;
+        WaiveTreatmentCharge = false;
+        TreatmentChargeOverride = 0m;
         if (c.Treatments.Count > 0)
         {
             var orderedTreatments = c.Treatments.OrderBy(x => x.CreatedAt).ToList();
@@ -817,7 +996,37 @@ public partial class ConsultationViewModel : ViewModelBase
             i.QuantityPrescribed,
             i.DispensingSource == "EXTERNAL_PHARMACY" ? 0 : i.QuantityDispensed)).ToList(),
         TreatmentsJson: null,
-        Treatments: SelectedTreatments.Select(t => new ConsultationTreatmentDraft(t.Id, t.Name, WaiveTreatmentCharge ? 0m : t.Fee)).ToList());
+        Treatments: BuildEffectiveTreatmentDrafts());
+
+    private List<ConsultationTreatmentDraft> BuildEffectiveTreatmentDrafts()
+    {
+        if (SelectedTreatments.Count == 0)
+            return [];
+        if (WaiveTreatmentCharge)
+            return SelectedTreatments.Select(t => new ConsultationTreatmentDraft(t.Id, t.Name, 0m)).ToList();
+        if (!IsTreatmentChargeOverridden)
+            return SelectedTreatments.Select(t => new ConsultationTreatmentDraft(t.Id, t.Name, t.Fee)).ToList();
+
+        // Distribute the overridden total proportionally so sum(fees) == EffectiveTreatmentsTotal exactly.
+        var target = Math.Max(0m, Math.Round(TreatmentChargeOverride, 2));
+        var origSum = SelectedTreatments.Sum(t => t.Fee);
+        var drafts = new List<ConsultationTreatmentDraft>(SelectedTreatments.Count);
+        var allocated = 0m;
+        for (var i = 0; i < SelectedTreatments.Count; i++)
+        {
+            var t = SelectedTreatments[i];
+            decimal fee;
+            if (i == SelectedTreatments.Count - 1)
+                fee = Math.Max(0m, Math.Round(target - allocated, 2));
+            else if (origSum > 0m)
+                fee = Math.Round(target * (t.Fee / origSum), 2);
+            else
+                fee = Math.Round(target / SelectedTreatments.Count, 2);
+            allocated += fee;
+            drafts.Add(new ConsultationTreatmentDraft(t.Id, t.Name, fee));
+        }
+        return drafts;
+    }
 
     [RelayCommand]
     public async Task DiscardDraftAsync()

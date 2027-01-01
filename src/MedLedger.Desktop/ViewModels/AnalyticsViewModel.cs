@@ -14,12 +14,14 @@ public partial class AnalyticsViewModel : ViewModelBase
 {
     private readonly IAnalyticsService _analytics;
     private readonly IFileDialogService _dialogs;
+    private readonly ISettingsService _settings;
 
     [ObservableProperty] private DateTime? _startDate = new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
     [ObservableProperty] private DateTime? _endDate = DateTime.Today;
     [ObservableProperty] private string _currencyCode = "INR";
     [ObservableProperty] private int _selectedTabIndex;
     [ObservableProperty] private string _exportEmail = "";
+    [ObservableProperty] private bool _isEmailConfigured;
 
     // Stock KPIs
     [ObservableProperty] private int _activeMeds;
@@ -54,10 +56,11 @@ public partial class AnalyticsViewModel : ViewModelBase
     public ObservableCollection<BarItemVm> TopDiagnoses { get; } = [];
     public ObservableCollection<BarItemVm> PeakDays { get; } = [];
 
-    public AnalyticsViewModel(IAnalyticsService analytics, IFileDialogService dialogs)
+    public AnalyticsViewModel(IAnalyticsService analytics, IFileDialogService dialogs, ISettingsService settings)
     {
         _analytics = analytics;
         _dialogs = dialogs;
+        _settings = settings;
     }
 
     // Tab order: 0 = Earnings / Revenue, 1 = Patients & Appointments, 2 = Stock
@@ -95,6 +98,7 @@ public partial class AnalyticsViewModel : ViewModelBase
     {
         try
         {
+            IsEmailConfigured = await DesktopShell.IsSmtpConfiguredAsync(_settings);
             var start = DateOnly.FromDateTime(StartDate ?? DateTime.Today);
             var end = DateOnly.FromDateTime(EndDate ?? DateTime.Today);
             if (end < start) { SetError("End date must be on or after start date."); return; }

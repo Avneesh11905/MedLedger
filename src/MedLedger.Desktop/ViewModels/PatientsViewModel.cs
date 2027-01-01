@@ -15,6 +15,7 @@ public sealed record PatientRow(Guid Id, string PatientCode, string FullName, st
 public sealed record PatientPrescriptionSummary(string MedicineName, string DosageLine, string SourceBadge, string QuantityText, string Instructions)
 {
     public bool IsExternal => string.Equals(SourceBadge, "EXTERNAL", StringComparison.OrdinalIgnoreCase);
+    public string SourceDisplayLabel => IsExternal ? "Buy outside" : "Given at clinic";
     public string SourceBg => IsExternal ? "#DBEAFE" : "#CCFBF1";
     public string SourceFg => IsExternal ? "#1D4ED8" : "#0F766E";
     public string DetailsLine => string.Join("  •  ", new[]
@@ -39,6 +40,17 @@ public sealed record PatientConsultationDetailVm(
     Guid? ConsultationId = null,
     string? TreatmentsSummary = null)
 {
+    private static bool HasValue(string? s) => !string.IsNullOrWhiteSpace(s) && s.Trim() != "—";
+
+    public string DisplayTitle => HasValue(Diagnosis) ? Diagnosis : "General Visit";
+    public bool HasChiefComplaint => HasValue(ChiefComplaint);
+    public bool HasVitals => HasValue(VitalsText);
+    public bool HasClinicalNotes => HasValue(ClinicalNotes);
+    public bool HasFollowUp => HasValue(FollowUpDate);
+    public bool HasAnyMetadata => HasChiefComplaint || HasVitals || HasClinicalNotes || HasFollowUp;
+    public string FollowUpDateDisplay => DateOnly.TryParse(FollowUpDate, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d)
+        ? d.ToString("dd MMM yyyy", System.Globalization.CultureInfo.InvariantCulture)
+        : FollowUpDate;
     public bool CanOpen => AppointmentId.HasValue;
     public bool CanPrintInvoice => ConsultationId.HasValue;
     public bool HasTreatments => !string.IsNullOrWhiteSpace(TreatmentsSummary);
