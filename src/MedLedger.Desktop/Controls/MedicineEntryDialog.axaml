@@ -168,6 +168,18 @@
           </Grid>
         </Border>
 
+        <!-- Live Stock Warning with 1-click switch to Outside Pharmacy -->
+        <Border IsVisible="{Binding ShowStockWarning}"
+                Background="{DynamicResource MlBtnWarningBg}" BorderBrush="{DynamicResource MlBtnWarningBorder}" BorderThickness="1" CornerRadius="6" Padding="10,8">
+          <DockPanel LastChildFill="True">
+            <Button DockPanel.Dock="Right" Classes="secondary" Content="Buy Outside"
+                    Padding="10,4" FontSize="11.5" Margin="10,0,0,0" VerticalAlignment="Center"
+                    IsVisible="{Binding CanSwitchToOutsidePharmacy}"
+                    Command="{Binding SwitchToOutsidePharmacyCommand}"/>
+            <TextBlock Text="{Binding StockWarningText}" Foreground="{DynamicResource MlBtnWarningFg}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
+          </DockPanel>
+        </Border>
+
         <!-- Inline Error -->
         <Border IsVisible="{Binding InlineError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                 Background="{DynamicResource MlAllergyBg}" BorderBrush="{DynamicResource MlStatusRedBorder}" BorderThickness="1" CornerRadius="6" Padding="10,7">
@@ -179,6 +191,7 @@
           <Button Classes="secondary" Content="Cancel" Height="34" Padding="16,0"
                   VerticalContentAlignment="Center" Command="{Binding CancelCommand}" IsCancel="True"/>
           <Button Classes="primary" Content="{Binding SaveButtonLabel}" Height="34" Padding="18,0"
+                  ToolTip.Tip="Save (Ctrl+S)"
                   VerticalContentAlignment="Center" Command="{Binding SaveCommand}"/>
         </StackPanel>
       </StackPanel>

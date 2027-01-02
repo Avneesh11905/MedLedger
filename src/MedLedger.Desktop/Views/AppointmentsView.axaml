@@ -66,6 +66,11 @@
                             </StackPanel>
                             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                               <Border CornerRadius="999" Padding="9,3"
+                                      IsVisible="{Binding HasUnpaidDue}"
+                                      Background="{DynamicResource MlStatusOrangeBg}">
+                                <TextBlock Text="{Binding UnpaidDueLabel}" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlStatusOrangeFg}"/>
+                              </Border>
+                              <Border CornerRadius="999" Padding="9,3"
                                       IsVisible="{Binding IsFollowUp}"
                                       conv:StatusBadge.Bg="CONFIRMED">
                                 <TextBlock Text="Follow-Up" FontSize="11.5" FontWeight="Bold" conv:StatusBadge.Fg="CONFIRMED"/>
@@ -141,7 +146,7 @@
               </Canvas>
             </Border>
             <TextBlock Text="No appointments scheduled" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}" HorizontalAlignment="Center"/>
-            <TextBlock Text="No bookings on this date yet. Click + Book Appointment or + Walk-In above."
+            <TextBlock Text="No bookings on this date yet. Use + Book Appointment or + Walk-In above."
                        FontSize="12.5" Foreground="{DynamicResource MlMuted}" TextAlignment="Center" TextWrapping="Wrap"/>
           </StackPanel>
         </Grid>

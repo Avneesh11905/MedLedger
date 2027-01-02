@@ -129,7 +129,7 @@ public partial class InventoryViewModel : ViewModelBase
     [ObservableProperty] private decimal _adjustQty = 1;
     [ObservableProperty] private string _adjustReason = "";
 
-    public string[] StatusFilters { get; } = ["ALL", "IN_STOCK", "LOW_STOCK", "CRITICAL", "OUT_OF_STOCK"];
+    public string[] StatusFilters { get; } = ["ALL", "IN_STOCK", "LOW_OR_CRITICAL", "LOW_STOCK", "CRITICAL", "OUT_OF_STOCK"];
     public string[] UnitOptions { get; } = DomainConstants.ValidUnits;
     public string[] PackUnitOptions { get; } = ["", .. DomainConstants.ValidUnits];
     public string[] AdjustTypes { get; } = ["MANUAL_ADJUSTMENT_IN", "MANUAL_ADJUSTMENT_OUT", "EXPIRED_WRITE_OFF"];
@@ -354,6 +354,12 @@ public partial class InventoryViewModel : ViewModelBase
                 tx.SupplierPhone,
                 supplierLine));
         }
+    }
+
+    [RelayCommand]
+    public void FilterByStatus(string status)
+    {
+        StatusFilter = string.IsNullOrWhiteSpace(status) ? "ALL" : status;
     }
 
     [RelayCommand]

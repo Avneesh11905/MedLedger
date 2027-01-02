@@ -115,6 +115,28 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty] private string _updateGitHubToken = "";
     [ObservableProperty] private bool _isUpdateBusy;
     [ObservableProperty] private bool _isUpdateReadyToRestart;
+    [ObservableProperty] private string _textSizePercentText = "100%";
+
+    public event Func<double, Task>? TextSizeDeltaRequested;
+    public event Func<Task>? TextSizeResetRequested;
+
+    [RelayCommand]
+    public async Task DecreaseTextSizeAsync()
+    {
+        if (TextSizeDeltaRequested != null) await TextSizeDeltaRequested(-MainWindowViewModel.ZoomStep);
+    }
+
+    [RelayCommand]
+    public async Task IncreaseTextSizeAsync()
+    {
+        if (TextSizeDeltaRequested != null) await TextSizeDeltaRequested(MainWindowViewModel.ZoomStep);
+    }
+
+    [RelayCommand]
+    public async Task ResetTextSizeAsync()
+    {
+        if (TextSizeResetRequested != null) await TextSizeResetRequested();
+    }
 
     public SettingOption[] EmailModes { get; } =
     [
@@ -209,7 +231,7 @@ public partial class SettingsViewModel : ViewModelBase
     {
         base.OnPropertyChanged(e);
         if (_suppressSnapshot || _savedSnapshot is null) return;
-        if (e.PropertyName is nameof(HasUnsavedChanges) or nameof(AutoSaveStatus)
+        if (e.PropertyName is nameof(HasUnsavedChanges) or nameof(AutoSaveStatus) or nameof(TextSizePercentText)
             or nameof(SelectedEmailPreset) or nameof(EmailPresetHint)
             or nameof(TestEmailTo) or nameof(TestWaTo) or nameof(BackupPath) or nameof(RestorePath)
             or nameof(AppVersionText) or nameof(UpdateStatusText) or nameof(IsUpdateBusy) or nameof(IsUpdateReadyToRestart)

@@ -114,6 +114,13 @@ public partial class MainWindowViewModel : ViewModelBase
         Dashboard.OpenMedicineRequested += async medId => await OpenMedicineInInventoryAsync(medId);
         Dashboard.PendingRemindersChanged += count => PendingRemindersCount = count;
         Dashboard.WalkInRequested += async () => await WalkInDialog.OpenAsync();
+        Dashboard.BookAppointmentRequested += async () => await BookAppointmentDialog.OpenForNewAsync(DateTime.Today);
+        Dashboard.OpenAppointmentsRequested += async () =>
+        {
+            Appointments.SelectedDate = DateTime.Today;
+            await NavigateAsync("Appointments");
+        };
+        Dashboard.OpenInventoryFilterRequested += async filter => await OpenInventoryFilterAsync(filter);
         Appointments.Reminders.CollectionChanged += (_, _) =>
         {
             if (ActiveSection == "Appointments")
@@ -136,6 +143,10 @@ public partial class MainWindowViewModel : ViewModelBase
             {
                 await Patients.RefreshSelectedDetailsAsync();
             }
+            else if (ActiveSection == "Dashboard")
+            {
+                await Dashboard.LoadAsync();
+            }
         };
         WalkInDialog.OpenConsultationRequested += async apptId => await OpenConsultationAsync(apptId);
         SetupWizard.Completed += async () =>
@@ -150,6 +161,8 @@ public partial class MainWindowViewModel : ViewModelBase
         MedicineEntryDialog.ExternalMedicineAdded = name => _ = Consultation.RememberExternalMedicineAsync(name);
         MedicineEntryDialog.ExternalMedicineRemoved = name => _ = Consultation.HideExternalMedicineAsync(name);
         Settings.SettingsChanged += async () => await RefreshHeaderAsync(syncShortcuts: true);
+        Settings.TextSizeDeltaRequested += AdjustZoomAsync;
+        Settings.TextSizeResetRequested += ResetZoomAsync;
         Toasts.SaveSupportBundleHandler = Settings.ExportSupportBundleAsync;
         Patients.SampleCsvPreviewHandler = SampleCsvDialog.Show;
         Inventory.SampleCsvPreviewHandler = SampleCsvDialog.Show;
@@ -169,6 +182,7 @@ public partial class MainWindowViewModel : ViewModelBase
         var savedZoom = await _settings.GetAsync(UiZoomSettingKey, "1.0");
         if (double.TryParse(savedZoom, System.Globalization.CultureInfo.InvariantCulture, out var z))
             ZoomScale = Math.Clamp(Math.Round(z, 1), MinZoom, MaxZoom);
+        Settings.TextSizePercentText = $"{Math.Round(ZoomScale * 100):0}%";
 
         var savedTheme = ThemeManager.Normalize(await _settings.GetAsync(ThemeManager.SettingKey, ThemeManager.Light));
         IsDarkTheme = savedTheme == ThemeManager.Dark;
@@ -247,6 +261,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private async Task ApplyZoomAsync(double scale)
     {
         ZoomScale = scale;
+        Settings.TextSizePercentText = $"{Math.Round(scale * 100):0}%";
         await _settings.SaveAsync(new Dictionary<string, string>
         {
             [UiZoomSettingKey] = scale.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)
@@ -402,6 +417,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public async Task OpenMedicineInInventoryAsync(Guid medicineId)
     {
+        Inventory.StatusFilter = "ALL";
         await NavigateAsync("Inventory");
         var match = Inventory.Medicines.FirstOrDefault(m => m.Id == medicineId);
         if (match is not null)
@@ -409,5 +425,11 @@ public partial class MainWindowViewModel : ViewModelBase
             Inventory.SelectedMedicine = match;
             await Inventory.OpenRestockAsync();
         }
+    }
+
+    public async Task OpenInventoryFilterAsync(string statusFilter)
+    {
+        Inventory.StatusFilter = statusFilter;
+        await NavigateAsync("Inventory");
     }
 }

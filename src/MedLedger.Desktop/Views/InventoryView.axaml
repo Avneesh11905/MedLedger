@@ -16,32 +16,36 @@
       </StackPanel>
     </DockPanel>
 
-    <!-- Summary KPI Strip -->
+    <!-- Summary Clickable KPI Strip -->
     <Grid Grid.Row="1" ColumnDefinitions="*,*,*,*" ColumnSpacing="12">
-      <Border Grid.Column="0" Classes="kpi">
+      <Button Grid.Column="0" Classes="kpi-card" ToolTip.Tip="Show all medicines"
+              Command="{Binding FilterByStatusCommand}" CommandParameter="ALL">
         <StackPanel Spacing="2">
           <TextBlock Classes="muted" Text="Medicines" FontSize="11.5"/>
           <TextBlock Classes="kpi-value" Text="{Binding TotalMedicines}"/>
         </StackPanel>
-      </Border>
-      <Border Grid.Column="1" Classes="kpi">
+      </Button>
+      <Button Grid.Column="1" Classes="kpi-card" ToolTip.Tip="Filter to in-stock medicines"
+              Command="{Binding FilterByStatusCommand}" CommandParameter="IN_STOCK">
         <StackPanel Spacing="2">
           <TextBlock Classes="muted" Text="In Stock" FontSize="11.5"/>
           <TextBlock Classes="kpi-value" Text="{Binding InStockCount}" Foreground="{DynamicResource MlStatusGreenFg}"/>
         </StackPanel>
-      </Border>
-      <Border Grid.Column="2" Classes="kpi">
+      </Button>
+      <Button Grid.Column="2" Classes="kpi-card" ToolTip.Tip="Filter to low &amp; critical medicines"
+              Command="{Binding FilterByStatusCommand}" CommandParameter="LOW_OR_CRITICAL">
         <StackPanel Spacing="2">
           <TextBlock Classes="muted" Text="Low / Critical" FontSize="11.5"/>
           <TextBlock Classes="kpi-value" Text="{Binding LowOrCriticalCount}" Foreground="{Binding LowSummaryColor}"/>
         </StackPanel>
-      </Border>
-      <Border Grid.Column="3" Classes="kpi">
+      </Button>
+      <Button Grid.Column="3" Classes="kpi-card" ToolTip.Tip="Filter to out-of-stock medicines"
+              Command="{Binding FilterByStatusCommand}" CommandParameter="OUT_OF_STOCK">
         <StackPanel Spacing="2">
           <TextBlock Classes="muted" Text="Out of Stock" FontSize="11.5"/>
           <TextBlock Classes="kpi-value" Text="{Binding OutOfStockCount}" Foreground="{Binding OutSummaryColor}"/>
         </StackPanel>
-      </Border>
+      </Button>
     </Grid>
 
     <DockPanel Grid.Row="2" LastChildFill="True">
@@ -57,8 +61,8 @@
         </Button.Flyout>
       </Button>
       <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-        <TextBox Width="240" Margin="0,0,8,0" Watermark="Search code or medicine..." Text="{Binding SearchQuery}"/>
-        <ComboBox Width="130" Margin="0,0,8,0" ItemsSource="{Binding StatusFilters}" SelectedItem="{Binding StatusFilter}"/>
+        <TextBox Width="240" Margin="0,0,8,0" Watermark="Search code or medicine... (Ctrl+F)" Text="{Binding SearchQuery}"/>
+        <ComboBox Width="160" Margin="0,0,8,0" ItemsSource="{Binding StatusFilters}" SelectedItem="{Binding StatusFilter}"/>
         <ComboBox Width="128" Margin="0,0,10,0" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SortMode}" ToolTip.Tip="Sort order"/>
         <CheckBox Content="Include archived" IsChecked="{Binding IncludeInactive}" VerticalAlignment="Center"/>
       </WrapPanel>

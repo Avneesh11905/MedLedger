@@ -95,6 +95,7 @@ public static class SettingsKeys
     public const string UpdateGitHubToken = "update_github_token";
     public const string OnboardingCompleted = "onboarding_completed";
     public const string HiddenExternalMedicines = "hidden_external_medicines";
+    public const string PrescriptionTemplatesJson = "prescription_templates_json";
     public const string StartupDataRepairsVersion = "startup_data_repairs_version";
 
     public static readonly HashSet<string> EncryptedKeys = new(StringComparer.Ordinal)

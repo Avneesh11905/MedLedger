@@ -140,6 +140,7 @@
           <Button Classes="secondary" Content="Cancel" Height="34" Padding="16,0"
                   VerticalContentAlignment="Center" Command="{Binding CancelCommand}" IsCancel="True"/>
           <Button Classes="primary" Content="{Binding SaveButtonLabel}" Height="34" Padding="18,0"
+                  ToolTip.Tip="Save (Ctrl+S)"
                   VerticalContentAlignment="Center" Command="{Binding SaveCommand}"/>
         </StackPanel>
       </StackPanel>

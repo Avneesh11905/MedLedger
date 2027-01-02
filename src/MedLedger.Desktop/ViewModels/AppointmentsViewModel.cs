@@ -18,7 +18,8 @@ public sealed partial class AppointmentRow(
     string? overdueLabel = null,
     string? internalNotes = null,
     string visitType = "FIRST_VISIT",
-    Guid? followUpOfConsultationId = null) : ObservableObject
+    Guid? followUpOfConsultationId = null,
+    string? unpaidDueLabel = null) : ObservableObject
 {
     public Guid Id { get; } = id;
     public Guid PatientId { get; } = patientId;
@@ -31,6 +32,8 @@ public sealed partial class AppointmentRow(
     public string? InternalNotes { get; } = internalNotes;
     public string VisitType { get; } = visitType;
     public Guid? FollowUpOfConsultationId { get; } = followUpOfConsultationId;
+    public string? UnpaidDueLabel { get; } = unpaidDueLabel;
+    public bool HasUnpaidDue => !string.IsNullOrWhiteSpace(UnpaidDueLabel);
     public bool IsFollowUp => string.Equals(VisitType, "FOLLOW_UP", StringComparison.OrdinalIgnoreCase);
 
     [ObservableProperty] private bool _isExpanded;
@@ -104,6 +107,7 @@ public partial class AppointmentsViewModel : ViewModelBase
             var date = DateOnly.FromDateTime(SelectedDate ?? DateTime.Today);
             var patientPage = await _patients.SearchAsync(null, 1, 500, false);
             var pMap = patientPage.Items.ToDictionary(p => p.Id);
+            var unpaidBalances = await _patients.GetUnpaidBalancesByPatientAsync();
 
             var appts = await _appointments.GetScheduleAsync(date);
             var nowUtc = DateTimeOffset.UtcNow;
@@ -125,7 +129,10 @@ public partial class AppointmentsViewModel : ViewModelBase
                     AppointmentTiming.GetOverdueLabel(a.Status, a.ScheduledEndUtc, nowUtc),
                     a.InternalNotes,
                     a.Consultation?.VisitType ?? a.VisitType,
-                    a.Consultation?.FollowUpOfConsultationId ?? a.FollowUpOfConsultationId));
+                    a.Consultation?.FollowUpOfConsultationId ?? a.FollowUpOfConsultationId,
+                    unpaidBalances.TryGetValue(a.PatientId, out var bal)
+                        ? $"{ScaledMath.FormatMoney(bal.AmountMinor, bal.CurrencyCode)} due"
+                        : null));
             }
 
             var rems = await _appointments.GetTodaysRemindersAsync();

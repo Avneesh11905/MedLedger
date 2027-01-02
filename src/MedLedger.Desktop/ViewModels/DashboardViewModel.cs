@@ -7,10 +7,20 @@ using MedLedger.SharedKernel;
 
 namespace MedLedger.Desktop.ViewModels;
 
-public sealed record DashboardQueueRow(Guid AppointmentId, string TimeLabel, string PatientName, string Status, string ChiefComplaint, string? OverdueLabel = null, string VisitType = "FIRST_VISIT")
+public sealed record DashboardQueueRow(
+    Guid AppointmentId,
+    string TimeLabel,
+    string PatientName,
+    string Status,
+    string ChiefComplaint,
+    string? OverdueLabel = null,
+    string VisitType = "FIRST_VISIT",
+    bool IsNextUp = false,
+    string? WaitingLabel = null)
 {
     public bool IsFollowUp => string.Equals(VisitType, "FOLLOW_UP", StringComparison.OrdinalIgnoreCase);
     public bool IsOverdue => !string.IsNullOrEmpty(OverdueLabel);
+    public bool HasWaitingLabel => !string.IsNullOrEmpty(WaitingLabel);
     public bool CanCheckIn => Status is "SCHEDULED" or "CONFIRMED";
     public bool CanNoShow => Status is "SCHEDULED" or "CONFIRMED";
     public bool CanOpenConsult => Status is not ("CANCELLED" or "NO_SHOW");
@@ -41,6 +51,9 @@ public partial class DashboardViewModel : ViewModelBase
     public event Func<Guid, Task>? OpenConsultationRequested;
     public event Func<Guid, Task>? OpenMedicineRequested;
     public event Func<Task>? WalkInRequested;
+    public event Func<Task>? BookAppointmentRequested;
+    public event Func<Task>? OpenAppointmentsRequested;
+    public event Func<string, Task>? OpenInventoryFilterRequested;
     public event Action<int>? PendingRemindersChanged;
 
     partial void OnPendingRemindersCountChanged(int value) => PendingRemindersChanged?.Invoke(value);
@@ -62,29 +75,42 @@ public partial class DashboardViewModel : ViewModelBase
             var appts = await _appointments.GetScheduleAsync(today);
             var reminders = await _appointments.GetTodaysRemindersAsync();
             var meds = await _inventory.SearchMedicinesAsync(null, null, false);
-            var patientPage = await _patients.SearchAsync(null, 1, 500, true);
-            var patientMap = patientPage.Items.ToDictionary(p => p.Id);
 
             TodaysApptCount = appts.Count(a => a.Status is not ("CANCELLED" or "NO_SHOW"));
             CheckedInCount = appts.Count(a => a.Status == "CHECKED_IN" && a.Consultation?.Status != "FINALIZED");
             PendingRemindersCount = reminders.Count;
 
             var nowUtc = DateTimeOffset.UtcNow;
-            Queue.Clear();
-            foreach (var a in appts
+            var ordered = appts
                 .Where(x => x.Status is not ("CANCELLED" or "NO_SHOW") && x.Consultation?.Status != "FINALIZED")
-                .OrderByDescending(x => x.ScheduledStartUtc))
+                .OrderBy(x => x.Status == "CHECKED_IN" ? 0 : 1)
+                .ThenBy(x => x.ScheduledStartUtc)
+                .ToList();
+
+            Queue.Clear();
+            for (var i = 0; i < ordered.Count; i++)
             {
-                patientMap.TryGetValue(a.PatientId, out var p);
+                var a = ordered[i];
                 var startLocal = TimeZoneInfo.ConvertTime(UtcTime.ParseUtc(a.ScheduledStartUtc), TimeZoneInfo.Local);
+                string? waitingLabel = null;
+                if (a.Status == "CHECKED_IN" && !string.IsNullOrWhiteSpace(a.UpdatedAt))
+                {
+                    var checkedInUtc = UtcTime.ParseUtc(a.UpdatedAt);
+                    var mins = (int)(nowUtc - checkedInUtc).TotalMinutes;
+                    if (mins >= 1 && mins < 720)
+                        waitingLabel = $"Waiting {mins}m";
+                }
+
                 Queue.Add(new DashboardQueueRow(
                     a.Id,
                     startLocal.ToString("HH:mm"),
-                    p?.FullName ?? "Unknown",
+                    a.Patient?.FullName ?? "Unknown",
                     a.Status,
                     string.IsNullOrWhiteSpace(a.ChiefComplaint) ? "General visit" : a.ChiefComplaint,
                     AppointmentTiming.GetOverdueLabel(a.Status, a.ScheduledEndUtc, nowUtc),
-                    a.Consultation?.VisitType ?? a.VisitType));
+                    a.Consultation?.VisitType ?? a.VisitType,
+                    IsNextUp: i == 0,
+                    WaitingLabel: waitingLabel));
             }
 
             LowStockCount = 0;
@@ -151,6 +177,27 @@ public partial class DashboardViewModel : ViewModelBase
     {
         if (WalkInRequested != null)
             await WalkInRequested();
+    }
+
+    [RelayCommand]
+    public async Task BookAppointmentAsync()
+    {
+        if (BookAppointmentRequested != null)
+            await BookAppointmentRequested();
+    }
+
+    [RelayCommand]
+    public async Task OpenAppointmentsAsync()
+    {
+        if (OpenAppointmentsRequested != null)
+            await OpenAppointmentsRequested();
+    }
+
+    [RelayCommand]
+    public async Task OpenInventoryFilterAsync(string statusFilter)
+    {
+        if (OpenInventoryFilterRequested != null)
+            await OpenInventoryFilterRequested(statusFilter);
     }
 
     [RelayCommand]

@@ -76,6 +76,24 @@
                   <NumericUpDown Value="{Binding FollowUpWindowDays, Converter={x:Static conv:SafeIntConverter.Instance}, ConverterParameter=7}" Minimum="0" Maximum="365" FormatString="0"/>
                 </StackPanel>
               </Grid>
+              <Separator Margin="0,6"/>
+              <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
+                            ToolTip.Tip="Shortcut: Ctrl + / Ctrl − / Ctrl 0">
+                  <Button Classes="secondary" Content="A−" Padding="10,4" FontSize="12" Command="{Binding DecreaseTextSizeCommand}"/>
+                  <Border Background="{DynamicResource MlSurfaceAlt}" BorderBrush="{DynamicResource MlBorderStrong}" BorderThickness="1"
+                          CornerRadius="6" Padding="10,4" VerticalAlignment="Center" MinWidth="54">
+                    <TextBlock Text="{Binding TextSizePercentText}" FontSize="12" FontWeight="SemiBold"
+                               Foreground="{DynamicResource MlForeground}" HorizontalAlignment="Center"/>
+                  </Border>
+                  <Button Classes="secondary" Content="A+" Padding="10,4" FontSize="12" Command="{Binding IncreaseTextSizeCommand}"/>
+                  <Button Classes="secondary" Content="Reset" Padding="10,4" FontSize="12" Command="{Binding ResetTextSizeCommand}"/>
+                </StackPanel>
+                <StackPanel VerticalAlignment="Center" Spacing="2">
+                  <TextBlock Classes="label" Text="Display &amp; Text Size" Margin="0"/>
+                  <TextBlock Classes="muted" Text="Make text larger or smaller across the entire app (also Ctrl + / Ctrl − / Ctrl 0)." FontSize="11.5"/>
+                </StackPanel>
+              </DockPanel>
             </StackPanel>
           </Border>
         </TabItem>

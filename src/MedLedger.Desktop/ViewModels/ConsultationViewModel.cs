@@ -171,7 +171,7 @@ public partial class ConsultationViewModel : ViewModelBase
     public string MedicineChargeHintText => !HasClinicMedicines
         ? "No clinic medicines added"
         : WaiveMedicineCharge
-            ? (HasMedicinesTotal ? $"Waived ({MedicinesEstimatedTotalText} value kept on Rx)" : "Waived (kept on Rx)")
+            ? (HasMedicinesTotal ? $"Waived ({MedicinesEstimatedTotalText} value kept on visit)" : "Waived (kept on visit)")
             : (IsDraft && MedicineCharge <= 0m && HasMedicinesTotal
                 ? $"Auto: {MedicinesEstimatedTotalText} (0 = auto)"
                 : "0 = auto-calculated");
@@ -273,15 +273,84 @@ public partial class ConsultationViewModel : ViewModelBase
     [ObservableProperty] private string _patientChronicConditions = "";
     [ObservableProperty] private string _patientMedicalNotes = "";
 
+    public bool HasPatientAllergies => !string.IsNullOrWhiteSpace(PatientAllergies);
+    public bool HasPatientChronicConditions => !string.IsNullOrWhiteSpace(PatientChronicConditions);
+    public string PatientAllergyBadgeText => $"Allergy: {PatientAllergies.Trim()}";
+    public string PatientChronicBadgeText => $"Chronic: {PatientChronicConditions.Trim()}";
+
+    partial void OnPatientAllergiesChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasPatientAllergies));
+        OnPropertyChanged(nameof(PatientAllergyBadgeText));
+    }
+
+    partial void OnPatientChronicConditionsChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasPatientChronicConditions));
+        OnPropertyChanged(nameof(PatientChronicBadgeText));
+    }
+
+    partial void OnSelectedTabIndexChanged(int value)
+    {
+        NotifyFooterNavigation();
+        if (value == 1 && IsDraft && string.IsNullOrWhiteSpace(ChiefComplaint))
+            FocusChiefComplaintRequested?.Invoke();
+    }
+
+    partial void OnIsDraftChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowHeaderFinishButton));
+        OnPropertyChanged(nameof(ShowFooterFinishButtons));
+        OnPropertyChanged(nameof(CanRepeatLastRx));
+    }
+
+    public bool ShowHeaderFinishButton => IsDraft && SelectedTabIndex != 3;
+    public bool ShowFooterBar => SelectedTabIndex is >= 0 and <= 3;
+    public bool CanGoPrevTab => SelectedTabIndex is >= 1 and <= 3;
+    public bool CanGoNextTab => SelectedTabIndex is >= 0 and <= 2;
+    public bool ShowFooterFinishButtons => SelectedTabIndex == 3 && IsDraft;
+    public string PrevTabLabel => SelectedTabIndex switch
+    {
+        1 => "← History",
+        2 => "← Checkup",
+        3 => "← Medicines & Treatments",
+        _ => ""
+    };
+    public string NextTabLabel => SelectedTabIndex switch
+    {
+        0 => "Next: Checkup →",
+        1 => "Next: Medicines & Treatments →",
+        2 => "Next: Payment →",
+        _ => ""
+    };
+
+    private void NotifyFooterNavigation()
+    {
+        OnPropertyChanged(nameof(ShowHeaderFinishButton));
+        OnPropertyChanged(nameof(ShowFooterBar));
+        OnPropertyChanged(nameof(CanGoPrevTab));
+        OnPropertyChanged(nameof(CanGoNextTab));
+        OnPropertyChanged(nameof(ShowFooterFinishButtons));
+        OnPropertyChanged(nameof(PrevTabLabel));
+        OnPropertyChanged(nameof(NextTabLabel));
+    }
+
     public ObservableCollection<MedicinePickerOption> CatalogMedicines { get; } = [];
     public ObservableCollection<string> ExternalMedicineOptions { get; } = [];
     public ObservableCollection<PrescriptionLineVm> Items { get; } = [];
     public ObservableCollection<ConsultationAddendum> Addendums { get; } = [];
     public ObservableCollection<ClinicalReport> Reports { get; } = [];
     public ObservableCollection<PatientConsultationDetailVm> PatientHistory { get; } = [];
+    public ObservableCollection<PrescriptionTemplate> PrescriptionTemplates { get; } = [];
+
+    private PatientConsultationDetailVm? LastPrescriptionVisit =>
+        PatientHistory.FirstOrDefault(v => v.Prescriptions.Count > 0);
+    public bool CanRepeatLastRx => IsDraft && LastPrescriptionVisit is not null;
+    public bool HasPrescriptionTemplates => PrescriptionTemplates.Count > 0;
 
     public event Func<Task>? BackRequested;
     public event Func<PdfPreviewRequest, Task>? PreviewRequested;
+    public event Action? FocusChiefComplaintRequested;
     public string FollowUpNotesTabHeader => Addendums.Count > 0 ? $"Follow-up Notes ({Addendums.Count})" : "Follow-up Notes";
 
     public event Func<string, PrescriptionLineVm, bool, IReadOnlyList<MedicinePickerOption>, IReadOnlyList<string>, string, Task<PrescriptionLineVm?>>? MedicineEntryRequested;
@@ -705,6 +774,8 @@ public partial class ConsultationViewModel : ViewModelBase
             var res = await _consultations.GetOrCreateDraftAsync(appointmentId);
             if (!res.IsSuccess) { SetError(res.Error!.Message); return; }
             await PopulateFromConsultationAsync(res.Value!);
+            if (IsDraft && SelectedTabIndex == 1 && string.IsNullOrWhiteSpace(ChiefComplaint))
+                FocusChiefComplaintRequested?.Invoke();
         }
         catch (Exception ex)
         {
@@ -724,8 +795,11 @@ public partial class ConsultationViewModel : ViewModelBase
             CatalogMedicines.Add(new MedicinePickerOption(
                 m.Id, label, m.GenericName, m.BaseUnit,
                 m.UnitPriceMinor.HasValue ? ScaledMath.FromMinorUnits(m.UnitPriceMinor.Value) : 0m,
-                st));
+                st,
+                ScaledMath.FromMilliUnits(m.CurrentQuantityMilli)));
         }
+
+        await LoadPrescriptionTemplatesAsync();
 
         var hidden = await LoadHiddenExternalMedicinesAsync();
         IsEmailConfigured = await DesktopShell.IsSmtpConfiguredAsync(_settings);
@@ -819,7 +893,14 @@ public partial class ConsultationViewModel : ViewModelBase
         if (patientRes.IsSuccess)
         {
             patient = patientRes.Value!;
-            PatientHeader = $"{patient.PatientCode} — {patient.FullName} ({patient.Sex})";
+            var ageText = PatientsViewModel.FormatAgeAtDate(patient.DateOfBirth, patient.IsDobEstimated, DateOnly.FromDateTime(DateTime.Now));
+            var sexLabel = string.IsNullOrWhiteSpace(patient.Sex)
+                ? ""
+                : char.ToUpperInvariant(patient.Sex[0]) + patient.Sex[1..].ToLowerInvariant();
+            var meta = string.Join(", ", new[] { ageText, sexLabel }.Where(s => !string.IsNullOrWhiteSpace(s)));
+            PatientHeader = string.IsNullOrWhiteSpace(meta)
+                ? $"{patient.PatientCode} — {patient.FullName}"
+                : $"{patient.PatientCode} — {patient.FullName} • {meta}";
             PatientAllergies = patient.Allergies ?? "";
             PatientChronicConditions = patient.ChronicConditions ?? "";
             PatientMedicalNotes = patient.MedicalNotes ?? "";
@@ -1036,6 +1117,149 @@ public partial class ConsultationViewModel : ViewModelBase
     public void ViewAllHistory() => SelectedTabIndex = 0;
 
     [RelayCommand]
+    public void GoToTab(string indexText)
+    {
+        if (int.TryParse(indexText, out var idx) && idx is >= 0 and <= 4)
+            SelectedTabIndex = idx;
+    }
+
+    [RelayCommand]
+    public void GoPrevTab()
+    {
+        if (CanGoPrevTab)
+            SelectedTabIndex -= 1;
+    }
+
+    [RelayCommand]
+    public void GoNextTab()
+    {
+        if (CanGoNextTab)
+            SelectedTabIndex += 1;
+    }
+
+    [RelayCommand]
+    public void RepeatLastRx()
+    {
+        if (!IsDraft) return;
+        if (LastPrescriptionVisit is { } last)
+            CopyMedicinesFromVisit(last);
+    }
+
+    private async Task LoadPrescriptionTemplatesAsync()
+    {
+        PrescriptionTemplates.Clear();
+        var raw = await _settings.GetAsync(SettingsKeys.PrescriptionTemplatesJson, "");
+        if (!string.IsNullOrWhiteSpace(raw))
+        {
+            try
+            {
+                var list = JsonSerializer.Deserialize<List<PrescriptionTemplate>>(raw);
+                if (list is not null)
+                {
+                    foreach (var t in list.Where(x => !string.IsNullOrWhiteSpace(x.Name)))
+                        PrescriptionTemplates.Add(t);
+                }
+            }
+            catch { }
+        }
+        OnPropertyChanged(nameof(HasPrescriptionTemplates));
+    }
+
+    private Task PersistPrescriptionTemplatesAsync()
+        => _settings.SaveAsync(new Dictionary<string, string>
+        {
+            [SettingsKeys.PrescriptionTemplatesJson] = JsonSerializer.Serialize(PrescriptionTemplates.ToList())
+        });
+
+    public void ApplyPrescriptionTemplate(PrescriptionTemplate template)
+    {
+        if (IsFinalized || template is null) return;
+
+        if (string.IsNullOrWhiteSpace(DiagnosisSummary) && !string.IsNullOrWhiteSpace(template.Diagnosis))
+            DiagnosisSummary = template.Diagnosis;
+
+        var added = 0;
+        foreach (var src in template.Medicines)
+        {
+            if (Items.Any(i => string.Equals(i.MedicineName, src.MedicineName, StringComparison.OrdinalIgnoreCase)))
+                continue;
+
+            var catalogMatch = CatalogMedicines.FirstOrDefault(m =>
+                string.Equals(m.GenericName, src.MedicineName, StringComparison.OrdinalIgnoreCase));
+            var isClinic = src.DispensingSource != "EXTERNAL_PHARMACY"
+                           && catalogMatch is not null
+                           && catalogMatch.AvailableQuantity > 0m;
+
+            var vm = new PrescriptionLineVm
+            {
+                SuppressAutoQty = true,
+                MedicineId = isClinic ? catalogMatch!.Id : null,
+                MedicineName = isClinic ? catalogMatch!.GenericName : src.MedicineName,
+                Unit = isClinic ? catalogMatch!.BaseUnit : src.Unit,
+                DispensingSource = isClinic ? "IN_CLINIC" : "EXTERNAL_PHARMACY",
+                Dosage = src.Dosage ?? "",
+                Frequency = src.Frequency ?? "",
+                Route = src.Route ?? "",
+                Duration = src.Duration ?? "",
+                Instructions = src.Instructions ?? "",
+                QuantityPrescribed = Math.Max(1m, src.QuantityPrescribed),
+                QuantityDispensed = isClinic ? Math.Min(Math.Max(1m, src.QuantityPrescribed), catalogMatch!.AvailableQuantity) : 0m,
+                UnitPrice = isClinic ? catalogMatch!.UnitPrice : 0m,
+                CurrencySymbol = ScaledMath.CurrencySymbol(CurrencyCode),
+                StockBadge = isClinic ? $"{StockStatus.ToDisplayLabel(catalogMatch!.StockStatus)} • {catalogMatch.BaseUnit}" : "Pharmacy"
+            };
+            vm.SuppressAutoQty = false;
+            Items.Add(vm);
+            added++;
+        }
+
+        SetInfo(added > 0
+            ? $"Applied '{template.Name}' ({added} medicine{(added == 1 ? "" : "s")} added)."
+            : $"All medicines from '{template.Name}' are already added.");
+    }
+
+    public async Task SaveCurrentAsTemplateAsync()
+    {
+        var name = DiagnosisSummary.Trim();
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            SetError("Type a diagnosis on 2. Checkup first to name this template.");
+            return;
+        }
+        if (Items.Count == 0)
+        {
+            SetError("Add at least one medicine before saving a template.");
+            return;
+        }
+
+        var existing = PrescriptionTemplates.FirstOrDefault(t => string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase));
+        if (existing is not null)
+            PrescriptionTemplates.Remove(existing);
+
+        var tpl = new PrescriptionTemplate(
+            name,
+            name,
+            Items.Select(i => new PrescriptionTemplateMedicine(
+                i.MedicineName, i.Unit, i.DispensingSource,
+                i.Dosage, i.Frequency, i.Route, i.Duration, i.Instructions,
+                Math.Max(1m, i.QuantityPrescribed))).ToList());
+        PrescriptionTemplates.Add(tpl);
+        OnPropertyChanged(nameof(HasPrescriptionTemplates));
+        await PersistPrescriptionTemplatesAsync();
+        SetInfo($"Saved template '{name}' ({tpl.Medicines.Count} medicine{(tpl.Medicines.Count == 1 ? "" : "s")}).");
+    }
+
+    public async Task DeletePrescriptionTemplateAsync(PrescriptionTemplate template)
+    {
+        if (PrescriptionTemplates.Remove(template))
+        {
+            OnPropertyChanged(nameof(HasPrescriptionTemplates));
+            await PersistPrescriptionTemplatesAsync();
+            SetInfo($"Removed template '{template.Name}'.");
+        }
+    }
+
+    [RelayCommand]
     public void CopyMedicinesFromVisit(PatientConsultationDetailVm? visit)
     {
         if (IsFinalized || visit is null || visit.Prescriptions.Count == 0) return;
@@ -1176,6 +1400,8 @@ public partial class ConsultationViewModel : ViewModelBase
             PatientHistory.Add(BuildHistoryDetailVm(prev, patient));
         }
 
+        OnPropertyChanged(nameof(CanRepeatLastRx));
+
         // Populate root First Visit options (newest first), falling back to any prior visit if legacy rows aren't tagged.
         var rootCandidates = _patientRawHistory
             .Where(x => !string.Equals(x.VisitType, "FOLLOW_UP", StringComparison.OrdinalIgnoreCase))
@@ -1269,7 +1495,12 @@ public partial class ConsultationViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    public async Task FinalizeAsync()
+    public Task FinalizeAsync() => FinalizeCoreAsync(openPreview: false);
+
+    [RelayCommand]
+    public Task FinalizeAndPrintAsync() => FinalizeCoreAsync(openPreview: true);
+
+    private async Task FinalizeCoreAsync(bool openPreview)
     {
         if (!ConsultationId.HasValue || IsFinalized) return;
         await CancelAndDrainAutoSaveAsync();
@@ -1279,5 +1510,7 @@ public partial class ConsultationViewModel : ViewModelBase
         await LoadCatalogAsync();
         await PopulateFromConsultationAsync(res.Value!.Consultation);
         SetInfo($"Consultation finalized! {res.Value.StockDeltas.Count} stock item(s) updated.");
+        if (openPreview)
+            await PreviewReportAsync();
     }
 }

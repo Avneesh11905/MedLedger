@@ -39,6 +39,7 @@ public partial class SearchableComboBox : UserControl
         AvaloniaProperty.Register<SearchableComboBox, IDataTemplate?>(nameof(ItemTemplate));
 
     public event Action<string>? CustomTextCommitted;
+    public event Action<object>? ItemCommittedViaEnter;
 
     private INotifyCollectionChanged? _subscribedCollection;
     private bool _suppressSelectionCommit;
@@ -248,12 +249,12 @@ public partial class SearchableComboBox : UserControl
         {
             if (OptionsList.SelectedItem is not null && !string.IsNullOrWhiteSpace(SearchTextBox.Text))
             {
-                CommitItem(OptionsList.SelectedItem);
+                CommitItem(OptionsList.SelectedItem, viaEnter: true);
             }
             else if (OptionsList.ItemCount > 0 && !string.IsNullOrWhiteSpace(SearchTextBox.Text))
             {
                 var first = OptionsList.Items[0];
-                if (first is not null) CommitItem(first);
+                if (first is not null) CommitItem(first, viaEnter: true);
             }
             else if (AllowCustomText && !string.IsNullOrWhiteSpace(SearchTextBox.Text))
             {
@@ -261,7 +262,7 @@ public partial class SearchableComboBox : UserControl
             }
             else if (OptionsList.SelectedItem is not null)
             {
-                CommitItem(OptionsList.SelectedItem);
+                CommitItem(OptionsList.SelectedItem, viaEnter: true);
             }
             e.Handled = true;
         }
@@ -289,7 +290,7 @@ public partial class SearchableComboBox : UserControl
             CommitCustomText(query);
     }
 
-    private void CommitItem(object item)
+    private void CommitItem(object item, bool viaEnter = false)
     {
         _suppressSelectionCommit = true;
         try
@@ -305,6 +306,8 @@ public partial class SearchableComboBox : UserControl
         UpdateDisplay();
         DropDownPopup.IsOpen = false;
         TriggerButton.Focus();
+        if (viaEnter)
+            ItemCommittedViaEnter?.Invoke(item);
     }
 
     private void CommitCustomText(string value)

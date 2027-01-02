@@ -336,7 +336,30 @@ public sealed record BillLineVm(string Label, string AmountText, bool IsMuted = 
     public string AmountColor => IsMuted ? ThemeManager.Pick("#94A3B8", "#64748B") : ThemeManager.Pick("#0F172A", "#E2E8F0");
 }
 
-public sealed record MedicinePickerOption(Guid Id, string Display, string GenericName, string BaseUnit, decimal UnitPrice, string StockStatus)
+public sealed record MedicinePickerOption(
+    Guid Id,
+    string Display,
+    string GenericName,
+    string BaseUnit,
+    decimal UnitPrice,
+    string StockStatus,
+    decimal AvailableQuantity = 0m)
 {
     public override string ToString() => Display;
 }
+
+public sealed record PrescriptionTemplateMedicine(
+    string MedicineName,
+    string Unit,
+    string DispensingSource,
+    string? Dosage,
+    string? Frequency,
+    string? Route,
+    string? Duration,
+    string? Instructions,
+    decimal QuantityPrescribed);
+
+public sealed record PrescriptionTemplate(
+    string Name,
+    string? Diagnosis,
+    IReadOnlyList<PrescriptionTemplateMedicine> Medicines);

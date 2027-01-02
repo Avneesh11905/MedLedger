@@ -20,43 +20,75 @@
       <Setter Property="Background" Value="{DynamicResource MlPrimarySoftBg}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource MlBorderFocus}"/>
     </Style>
+    <Style Selector="Button.queue-row">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="Padding" Value="6,6"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.queue-row:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource MlPrimarySoftBg}"/>
+    </Style>
+    <Style Selector="Button.link-btn">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Padding" Value="6,3"/>
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="Foreground" Value="{DynamicResource MlLink}"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.link-btn:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource MlPrimarySoftBg}"/>
+    </Style>
   </UserControl.Styles>
   <ScrollViewer>
     <StackPanel Spacing="14">
       <DockPanel LastChildFill="True">
-        <Button DockPanel.Dock="Right" Classes="primary" Content="+ Walk-In" VerticalAlignment="Center" Command="{Binding StartWalkInCommand}"/>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Classes="secondary" Content="+ Book Appointment" Command="{Binding BookAppointmentCommand}"/>
+          <Button Classes="primary" Content="+ Walk-In" Command="{Binding StartWalkInCommand}"/>
+        </StackPanel>
         <StackPanel VerticalAlignment="Center" Spacing="2">
           <TextBlock Classes="h1" Text="Dashboard"/>
           <TextBlock Classes="muted" Text="{Binding TodayLabel}"/>
         </StackPanel>
       </DockPanel>
 
-      <!-- Uniform 4-Card KPI Strip -->
+      <!-- Uniform 4-Card Clickable KPI Strip -->
       <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="12">
-        <Border Grid.Column="0" Classes="kpi">
+        <Button Grid.Column="0" Classes="kpi-card" ToolTip.Tip="View today's appointments"
+                Command="{Binding OpenAppointmentsCommand}">
           <StackPanel Spacing="2">
             <TextBlock Classes="muted" Text="Today's Appts" FontSize="11.5"/>
             <TextBlock Classes="kpi-value" Text="{Binding TodaysApptCount}"/>
           </StackPanel>
-        </Border>
-        <Border Grid.Column="1" Classes="kpi">
+        </Button>
+        <Button Grid.Column="1" Classes="kpi-card" ToolTip.Tip="View checked-in patients in Appointments"
+                Command="{Binding OpenAppointmentsCommand}">
           <StackPanel Spacing="2">
             <TextBlock Classes="muted" Text="Checked In" FontSize="11.5"/>
             <TextBlock Classes="kpi-value" Text="{Binding CheckedInCount}" Foreground="{DynamicResource MlStatusGreenFg}"/>
           </StackPanel>
-        </Border>
-        <Border Grid.Column="2" Classes="kpi">
+        </Button>
+        <Button Grid.Column="2" Classes="kpi-card" ToolTip.Tip="View low &amp; critical medicines"
+                Command="{Binding OpenInventoryFilterCommand}" CommandParameter="LOW_OR_CRITICAL">
           <StackPanel Spacing="2">
             <TextBlock Classes="muted" Text="Low / Critical" FontSize="11.5"/>
             <TextBlock Classes="kpi-value" Text="{Binding LowOrCriticalCount}" Foreground="{DynamicResource MlStatusOrangeFg}"/>
           </StackPanel>
-        </Border>
-        <Border Grid.Column="3" Classes="kpi">
+        </Button>
+        <Button Grid.Column="3" Classes="kpi-card" ToolTip.Tip="View out-of-stock medicines"
+                Command="{Binding OpenInventoryFilterCommand}" CommandParameter="OUT_OF_STOCK">
           <StackPanel Spacing="2">
             <TextBlock Classes="muted" Text="Out of Stock" FontSize="11.5"/>
             <TextBlock Classes="kpi-value" Text="{Binding OutOfStockCount}" Foreground="{DynamicResource MlStatusRedFg}"/>
           </StackPanel>
-        </Border>
+        </Button>
       </Grid>
 
       <!-- Two Column Main Panels -->
@@ -65,39 +97,60 @@
         <Border Grid.Column="0" Classes="card">
           <StackPanel Spacing="12">
             <DockPanel>
-              <TextBlock DockPanel.Dock="Right" Classes="muted" VerticalAlignment="Center"
-                         Text="{Binding PendingRemindersCount, StringFormat='Reminders to send: {0}'}"/>
-              <TextBlock Classes="h2" Text="Today's Queue"/>
+              <Button DockPanel.Dock="Right" Classes="link-btn" VerticalAlignment="Center"
+                      ToolTip.Tip="Open WhatsApp reminders in Appointments"
+                      Content="{Binding PendingRemindersCount, StringFormat='Reminders to send: {0} →'}"
+                      Command="{Binding OpenAppointmentsCommand}"/>
+              <TextBlock Classes="h2" Text="Today's Queue" VerticalAlignment="Center"/>
             </DockPanel>
 
             <ItemsControl ItemsSource="{Binding Queue}" IsVisible="{Binding Queue.Count}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:DashboardQueueRow">
-                  <Border BorderBrush="{DynamicResource MlBorder}" BorderThickness="0,0,0,1" Padding="0,10">
-                    <Grid ColumnDefinitions="64,*,Auto,Auto">
-                      <TextBlock Grid.Column="0" Text="{Binding TimeLabel}" FontWeight="SemiBold" Foreground="{DynamicResource MlForegroundSecondary}" VerticalAlignment="Center"/>
-                      <StackPanel Grid.Column="1" Spacing="2">
-                        <TextBlock Text="{Binding PatientName}" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}"/>
-                        <TextBlock Text="{Binding ChiefComplaint}" FontSize="12" Foreground="{DynamicResource MlMuted}"/>
-                      </StackPanel>
-                      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="8,0" VerticalAlignment="Center">
-                        <Border CornerRadius="999" Padding="8,3"
-                                IsVisible="{Binding IsFollowUp}"
-                                conv:StatusBadge.Bg="CONFIRMED">
-                          <TextBlock Text="Follow-Up" FontSize="11.5" FontWeight="Bold" conv:StatusBadge.Fg="CONFIRMED"/>
-                        </Border>
-                        <Border CornerRadius="999" Padding="8,3"
-                                IsVisible="{Binding IsOverdue}"
-                                Background="{DynamicResource MlStatusOrangeBg}" BorderBrush="{DynamicResource MlStatusOrangeBorder}" BorderThickness="1">
-                          <TextBlock Text="{Binding OverdueLabel}" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlStatusOrangeFg}"/>
-                        </Border>
-                        <Border CornerRadius="999" Padding="9,3"
-                                conv:StatusBadge.Bg="{Binding Status}">
-                          <TextBlock Text="{Binding Status, Converter={x:Static conv:DisplayLabelConverter.Instance}}" FontSize="11.5" FontWeight="SemiBold"
-                                     conv:StatusBadge.Fg="{Binding Status}"/>
-                        </Border>
-                      </StackPanel>
-                      <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Border BorderBrush="{DynamicResource MlBorder}" BorderThickness="0,0,0,1" Padding="0,6">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                      <Button Grid.Column="0" Classes="queue-row"
+                              ToolTip.Tip="Click to open consultation"
+                              Command="{Binding $parent[UserControl].((vm:DashboardViewModel)DataContext).OpenConsultationCommand}"
+                              CommandParameter="{Binding}">
+                        <Grid ColumnDefinitions="56,*,Auto" ColumnSpacing="8">
+                          <TextBlock Grid.Column="0" Text="{Binding TimeLabel}" FontWeight="SemiBold" Foreground="{DynamicResource MlForegroundSecondary}" VerticalAlignment="Center"/>
+                          <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                              <TextBlock Text="{Binding PatientName}" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}" VerticalAlignment="Center"/>
+                              <Border CornerRadius="999" Padding="7,1" VerticalAlignment="Center"
+                                      IsVisible="{Binding IsNextUp}"
+                                      Background="{DynamicResource MlPrimaryTintBg}" BorderBrush="{DynamicResource MlPrimarySoftBorder}" BorderThickness="1">
+                                <TextBlock Text="Next" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlPrimaryTintFg}"/>
+                              </Border>
+                            </StackPanel>
+                            <TextBlock Text="{Binding ChiefComplaint}" FontSize="12" Foreground="{DynamicResource MlMuted}" TextTrimming="CharacterEllipsis"/>
+                          </StackPanel>
+                          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                            <Border CornerRadius="999" Padding="8,3"
+                                    IsVisible="{Binding HasWaitingLabel}"
+                                    Background="{DynamicResource MlSurfaceAlt}" BorderBrush="{DynamicResource MlBorderStrong}" BorderThickness="1">
+                              <TextBlock Text="{Binding WaitingLabel}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource MlForegroundSecondary}"/>
+                            </Border>
+                            <Border CornerRadius="999" Padding="8,3"
+                                    IsVisible="{Binding IsFollowUp}"
+                                    conv:StatusBadge.Bg="CONFIRMED">
+                              <TextBlock Text="Follow-Up" FontSize="11.5" FontWeight="Bold" conv:StatusBadge.Fg="CONFIRMED"/>
+                            </Border>
+                            <Border CornerRadius="999" Padding="8,3"
+                                    IsVisible="{Binding IsOverdue}"
+                                    Background="{DynamicResource MlStatusOrangeBg}" BorderBrush="{DynamicResource MlStatusOrangeBorder}" BorderThickness="1">
+                              <TextBlock Text="{Binding OverdueLabel}" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource MlStatusOrangeFg}"/>
+                            </Border>
+                            <Border CornerRadius="999" Padding="9,3"
+                                    conv:StatusBadge.Bg="{Binding Status}">
+                              <TextBlock Text="{Binding Status, Converter={x:Static conv:DisplayLabelConverter.Instance}}" FontSize="11.5" FontWeight="SemiBold"
+                                         conv:StatusBadge.Fg="{Binding Status}"/>
+                            </Border>
+                          </StackPanel>
+                        </Grid>
+                      </Button>
+                      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                         <Button Classes="secondary" Content="Check In" Padding="10,4" FontSize="12"
                                 IsVisible="{Binding CanCheckIn}"
                                 Command="{Binding $parent[UserControl].((vm:DashboardViewModel)DataContext).CheckInCommand}"
@@ -119,7 +172,7 @@
 
             <!-- Centered Empty State -->
             <StackPanel IsVisible="{Binding !Queue.Count}"
-                        VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" MaxWidth="320" Margin="0,24">
+                        VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10" MaxWidth="340" Margin="0,24">
               <Border Width="52" Height="52" CornerRadius="26" Background="{DynamicResource MlPrimarySoftBg}" BorderBrush="{DynamicResource MlPrimarySoftBorder}" BorderThickness="1"
                       HorizontalAlignment="Center">
                 <Canvas Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -130,7 +183,7 @@
                 </Canvas>
               </Border>
               <TextBlock Text="All caught up" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource MlForeground}" HorizontalAlignment="Center"/>
-              <TextBlock Text="No pending appointments in today's queue. Use + Walk-In to start a visit right away."
+              <TextBlock Text="No pending appointments in today's queue. Use + Book Appointment or + Walk-In above."
                          FontSize="12.5" Foreground="{DynamicResource MlMuted}" TextAlignment="Center" TextWrapping="Wrap"/>
             </StackPanel>
           </StackPanel>

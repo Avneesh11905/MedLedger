@@ -68,6 +68,43 @@ public sealed partial class MedicineEntryDialogViewModel : ObservableObject
     public bool CanChangeSource => SelectedMedicineChoice?.IsCatalog == true && SelectedMedicineChoice.CatalogOption?.StockStatus != StockStatus.OutOfStock;
     public string MedicineSubtitle => string.IsNullOrWhiteSpace(Draft?.MedicineName) ? "Choose or add a medicine below" : Draft.MedicineName;
 
+    public string? StockWarningText
+    {
+        get
+        {
+            if (Draft is null || !Draft.IsInClinic || SelectedMedicineChoice?.CatalogOption is not { } m)
+                return null;
+            var unit = m.BaseUnit.ToLowerInvariant();
+            if (m.StockStatus == StockStatus.OutOfStock || m.AvailableQuantity <= 0m)
+                return "Out of stock in clinic — switch to Outside Pharmacy or pick another medicine.";
+            if (Draft.QuantityDispensed > m.AvailableQuantity)
+                return $"Only {m.AvailableQuantity:0.##} {unit} left in clinic — {Draft.QuantityDispensed:0.##} requested.";
+            if (m.StockStatus is StockStatus.LowStock or StockStatus.Critical)
+                return $"Low clinic stock: {m.AvailableQuantity:0.##} {unit} left.";
+            return null;
+        }
+    }
+    public bool ShowStockWarning => !string.IsNullOrWhiteSpace(StockWarningText);
+    public bool CanSwitchToOutsidePharmacy => ShowStockWarning && Draft?.IsInClinic == true;
+
+    private void NotifyStockWarning()
+    {
+        OnPropertyChanged(nameof(StockWarningText));
+        OnPropertyChanged(nameof(ShowStockWarning));
+        OnPropertyChanged(nameof(CanSwitchToOutsidePharmacy));
+    }
+
+    [RelayCommand]
+    public void SwitchToOutsidePharmacy()
+    {
+        if (Draft is null) return;
+        Draft.DispensingSource = "EXTERNAL_PHARMACY";
+        Draft.QuantityDispensed = 0;
+        InlineError = null;
+        OnPropertyChanged(nameof(IsGivenNowEditable));
+        NotifyStockWarning();
+    }
+
     partial void OnDraftChanged(PrescriptionLineVm? value)
     {
         OnPropertyChanged(nameof(HasDraft));
@@ -161,6 +198,7 @@ public sealed partial class MedicineEntryDialogViewModel : ObservableObject
         }
 
         OnPropertyChanged(nameof(CanChangeSource));
+        NotifyStockWarning();
         Draft.PropertyChanged += OnDraftPropertyChanged;
         IsOpen = true;
 
@@ -271,6 +309,7 @@ public sealed partial class MedicineEntryDialogViewModel : ObservableObject
         OnPropertyChanged(nameof(IsGivenNowEditable));
         OnPropertyChanged(nameof(CanChangeSource));
         OnPropertyChanged(nameof(MedicineSubtitle));
+        NotifyStockWarning();
     }
 
     private void OnDraftPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -293,6 +332,10 @@ public sealed partial class MedicineEntryDialogViewModel : ObservableObject
 
         if (e.PropertyName is nameof(PrescriptionLineVm.QuantityDispensed) or nameof(PrescriptionLineVm.QuantityPrescribed))
             InlineError = null;
+
+        if (e.PropertyName is nameof(PrescriptionLineVm.QuantityDispensed) or nameof(PrescriptionLineVm.QuantityPrescribed)
+            or nameof(PrescriptionLineVm.IsInClinic) or nameof(PrescriptionLineVm.DispensingSource))
+            NotifyStockWarning();
     }
 
     [RelayCommand]

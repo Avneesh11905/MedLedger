@@ -10,7 +10,10 @@ using MedLedger.SharedKernel;
 
 namespace MedLedger.Desktop.ViewModels;
 
-public sealed record PatientRow(Guid Id, string PatientCode, string FullName, string Phone, bool IsActive, string StatusLabel, bool HasUnpaid = false);
+public sealed record PatientRow(Guid Id, string PatientCode, string FullName, string Phone, bool IsActive, string StatusLabel, bool HasUnpaid = false, string? UnpaidBadgeText = null)
+{
+    public string UnpaidLabel => string.IsNullOrWhiteSpace(UnpaidBadgeText) ? "Unpaid" : UnpaidBadgeText;
+}
 
 public sealed record PatientPrescriptionSummary(string MedicineName, string DosageLine, string SourceBadge, string QuantityText, string Instructions)
 {
@@ -218,7 +221,7 @@ public partial class PatientsViewModel : ViewModelBase
         {
             var prevId = SelectedPatient?.Id;
             var page = await _patients.SearchAsync(SearchQuery, 1, 200, IncludeInactive);
-            var unpaidIds = await _patients.GetPatientsWithUnpaidConsultationsAsync();
+            var unpaidBalances = await _patients.GetUnpaidBalancesByPatientAsync();
             if (version != _loadVersion)
                 return;
 
@@ -232,14 +235,15 @@ public partial class PatientsViewModel : ViewModelBase
             var archived = 0;
             foreach (var p in orderedPatients)
             {
-                var hasUnpaid = unpaidIds.Contains(p.Id);
+                var hasUnpaid = unpaidBalances.TryGetValue(p.Id, out var bal);
+                var unpaidBadge = hasUnpaid ? $"{ScaledMath.FormatMoney(bal.AmountMinor, bal.CurrencyCode)} due" : null;
                 if (OnlyUnpaid && !hasUnpaid) continue;
                 if (p.IsActive) active++;
                 else archived++;
                 if (hasUnpaid) unpaid++;
                 Patients.Add(new PatientRow(
                     p.Id, p.PatientCode, p.FullName, p.PhoneE164,
-                    p.IsActive, p.IsActive ? "Active" : "Archived", hasUnpaid));
+                    p.IsActive, p.IsActive ? "Active" : "Archived", hasUnpaid, unpaidBadge));
             }
 
             TotalPatients = Patients.Count;
@@ -373,7 +377,7 @@ public partial class PatientsViewModel : ViewModelBase
         return ageText is not null ? $"{formatted} • {ageText}" : formatted;
     }
 
-    private static string? FormatAgeAtDate(string? dobIso, bool isDobEstimated, DateOnly atDate)
+    internal static string? FormatAgeAtDate(string? dobIso, bool isDobEstimated, DateOnly atDate)
     {
         if (string.IsNullOrWhiteSpace(dobIso) || !DateOnly.TryParse(dobIso, out var dob) || dob > atDate)
             return null;
@@ -630,7 +634,7 @@ public partial class PatientsViewModel : ViewModelBase
     public async Task OpenConsultationAsync(PatientConsultationDetailVm visit)
     {
         if (visit.AppointmentId.HasValue && OpenConsultationRequested != null)
-            await OpenConsultationRequested(visit.AppointmentId.Value, visit.IsUnpaid ? 4 : 0);
+            await OpenConsultationRequested(visit.AppointmentId.Value, visit.IsUnpaid ? 3 : 0);
     }
 
     [RelayCommand]

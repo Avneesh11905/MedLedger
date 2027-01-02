@@ -32,6 +32,7 @@ public interface IPatientService
     Task<Result> SetActiveAsync(Guid id, bool isActive, CancellationToken ct = default);
     Task<Result<IReadOnlyList<Consultation>>> GetHistoryAsync(Guid patientId, CancellationToken ct = default);
     Task<IReadOnlySet<Guid>> GetPatientsWithUnpaidConsultationsAsync(CancellationToken ct = default);
+    Task<IReadOnlyDictionary<Guid, (long AmountMinor, string CurrencyCode)>> GetUnpaidBalancesByPatientAsync(CancellationToken ct = default);
     Task<Result<int>> ExportPatientsCsvAsync(string filePath, bool includeInactive = true, CancellationToken ct = default);
     Task<Result<CsvImportResult>> ImportPatientsCsvAsync(string filePath, CancellationToken ct = default);
     Task<Result> DeleteAsync(Guid id, CancellationToken ct = default);

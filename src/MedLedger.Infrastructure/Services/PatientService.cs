@@ -169,6 +169,31 @@ public sealed class PatientService(MedLedgerDbContext db) : IPatientService
         return ids.ToHashSet();
     }
 
+    public async Task<IReadOnlyDictionary<Guid, (long AmountMinor, string CurrencyCode)>> GetUnpaidBalancesByPatientAsync(CancellationToken ct = default)
+    {
+        var rows = await db.Consultations.AsNoTracking()
+            .Where(c => c.Status == "FINALIZED" && c.PaymentStatus == "UNPAID")
+            .Select(c => new
+            {
+                c.PatientId,
+                c.CurrencyCode,
+                NetMinor = (c.ConsultationFeeMinor ?? 0L) + (c.MedicineChargeMinor ?? 0L) - c.DiscountAmountMinor
+            })
+            .ToListAsync(ct);
+
+        var result = new Dictionary<Guid, (long AmountMinor, string CurrencyCode)>();
+        foreach (var r in rows)
+        {
+            if (r.NetMinor <= 0) continue;
+            var cur = string.IsNullOrWhiteSpace(r.CurrencyCode) ? DomainConstants.DefaultCurrency : r.CurrencyCode;
+            if (result.TryGetValue(r.PatientId, out var existing))
+                result[r.PatientId] = (existing.AmountMinor + r.NetMinor, existing.CurrencyCode);
+            else
+                result[r.PatientId] = (r.NetMinor, cur);
+        }
+        return result;
+    }
+
     public async Task<Result<int>> ExportPatientsCsvAsync(string filePath, bool includeInactive = true, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(filePath))
