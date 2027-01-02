@@ -44,7 +44,7 @@ public partial class ConsultationViewModel : ViewModelBase
 
     private static readonly HashSet<string> AutoSaveDraftProperties = new(StringComparer.Ordinal)
     {
-        nameof(VitalBp), nameof(VitalTemp), nameof(VitalPulse), nameof(VitalSpo2), nameof(VitalWeight),
+        nameof(VitalBp), nameof(VitalTemp), nameof(VitalTempUnit), nameof(VitalPulse), nameof(VitalSpo2), nameof(VitalWeight),
         nameof(ChiefComplaint), nameof(DiagnosisSummary), nameof(ClinicalNotes),
         nameof(FollowUpMode), nameof(FollowUpAmount), nameof(FollowUpDateValue),
         nameof(ConsultationFee), nameof(TreatmentChargeOverride), nameof(MedicineCharge), nameof(DiscountAmount), nameof(DiscountPercent),
@@ -76,6 +76,17 @@ public partial class ConsultationViewModel : ViewModelBase
     // Clinical fields — structured vitals + flexible follow-up + quick diagnosis chips
     [ObservableProperty] private string _vitalBp = "";
     [ObservableProperty] private string _vitalTemp = "";
+    [ObservableProperty] private string _vitalTempUnit = "F";
+    public bool IsTempFahrenheit => !string.Equals(VitalTempUnit, "C", StringComparison.OrdinalIgnoreCase);
+    public bool IsTempCelsius => string.Equals(VitalTempUnit, "C", StringComparison.OrdinalIgnoreCase);
+    public string TempWatermark => IsTempCelsius ? "37.0" : "98.6";
+
+    partial void OnVitalTempUnitChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsTempFahrenheit));
+        OnPropertyChanged(nameof(IsTempCelsius));
+        OnPropertyChanged(nameof(TempWatermark));
+    }
     [ObservableProperty] private string _vitalPulse = "";
     [ObservableProperty] private string _vitalSpo2 = "";
     [ObservableProperty] private string _vitalWeight = "";

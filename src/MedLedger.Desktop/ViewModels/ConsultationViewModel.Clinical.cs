@@ -100,9 +100,29 @@ public partial class ConsultationViewModel
         var s => s
     };
 
+    [RelayCommand]
+    public void SetTempUnit(string unit)
+    {
+        if (IsFinalized) return;
+        var next = string.Equals(unit, "C", StringComparison.OrdinalIgnoreCase) ? "C" : "F";
+        if (string.Equals(VitalTempUnit, next, StringComparison.OrdinalIgnoreCase)) return;
+
+        // Convert an entered numeric reading automatically when toggling °F <-> °C.
+        if (decimal.TryParse(VitalTemp.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var val))
+        {
+            var converted = next == "C"
+                ? (val - 32m) * 5m / 9m
+                : (val * 9m / 5m) + 32m;
+            VitalTemp = Math.Round(converted, 1).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        VitalTempUnit = next;
+    }
+
     private void ParseVitals(string? raw)
     {
         VitalBp = VitalTemp = VitalPulse = VitalSpo2 = VitalWeight = "";
+        VitalTempUnit = "F";
         if (string.IsNullOrWhiteSpace(raw)) return;
         try
         {
@@ -110,6 +130,7 @@ public partial class ConsultationViewModel
             if (dict == null) return;
             VitalBp = dict.GetValueOrDefault("bp", "");
             VitalTemp = dict.GetValueOrDefault("temp", "");
+            VitalTempUnit = string.Equals(dict.GetValueOrDefault("tempUnit", "F"), "C", StringComparison.OrdinalIgnoreCase) ? "C" : "F";
             VitalPulse = dict.GetValueOrDefault("pulse", "");
             VitalSpo2 = dict.GetValueOrDefault("spo2", "");
             VitalWeight = dict.GetValueOrDefault("weight", "");
@@ -124,7 +145,11 @@ public partial class ConsultationViewModel
     {
         var dict = new Dictionary<string, string>();
         if (!string.IsNullOrWhiteSpace(VitalBp)) dict["bp"] = VitalBp.Trim();
-        if (!string.IsNullOrWhiteSpace(VitalTemp)) dict["temp"] = VitalTemp.Trim();
+        if (!string.IsNullOrWhiteSpace(VitalTemp))
+        {
+            dict["temp"] = VitalTemp.Trim();
+            dict["tempUnit"] = IsTempCelsius ? "C" : "F";
+        }
         if (!string.IsNullOrWhiteSpace(VitalPulse)) dict["pulse"] = VitalPulse.Trim();
         if (!string.IsNullOrWhiteSpace(VitalSpo2)) dict["spo2"] = VitalSpo2.Trim();
         if (!string.IsNullOrWhiteSpace(VitalWeight)) dict["weight"] = VitalWeight.Trim();

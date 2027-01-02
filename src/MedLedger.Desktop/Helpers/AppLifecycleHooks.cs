@@ -13,7 +13,11 @@ public static class AppLifecycleHooks
     {
         var velopackApp = VelopackApp.Build();
         if (OperatingSystem.IsWindows())
-            velopackApp.OnBeforeUninstallFastCallback(_ => LaunchUninstallDataPrompt());
+        {
+            velopackApp
+                .OnAfterUpdateFastCallback(_ => ClinicIconHelper.SyncFromCachedMetaIfAvailable())
+                .OnBeforeUninstallFastCallback(_ => LaunchUninstallDataPrompt());
+        }
         velopackApp.Run();
     }
 

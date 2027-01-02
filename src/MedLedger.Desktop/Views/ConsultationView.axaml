@@ -372,8 +372,23 @@
                         <TextBox Text="{Binding VitalBp}" Watermark="120/80" IsEnabled="{Binding IsDraft}"/>
                       </StackPanel>
                       <StackPanel Grid.Row="0" Grid.Column="1">
-                        <TextBlock Classes="label" Text="Temp (°F)"/>
-                        <TextBox Text="{Binding VitalTemp}" Watermark="98.6" IsEnabled="{Binding IsDraft}"/>
+                        <DockPanel>
+                          <Border DockPanel.Dock="Right" Background="{DynamicResource MlSurfaceAlt}" BorderBrush="{DynamicResource MlBorderStrong}" BorderThickness="1"
+                                  CornerRadius="6" Padding="1" VerticalAlignment="Center" Margin="0,0,0,3">
+                            <StackPanel Orientation="Horizontal" Spacing="1">
+                              <Button Classes="visit-toggle" Classes.active="{Binding IsTempFahrenheit}" Content="°F"
+                                      Padding="6,1" FontSize="11.5" MinHeight="0"
+                                      IsEnabled="{Binding IsDraft}"
+                                      Command="{Binding SetTempUnitCommand}" CommandParameter="F"/>
+                              <Button Classes="visit-toggle" Classes.active="{Binding IsTempCelsius}" Content="°C"
+                                      Padding="6,1" FontSize="11.5" MinHeight="0"
+                                      IsEnabled="{Binding IsDraft}"
+                                      Command="{Binding SetTempUnitCommand}" CommandParameter="C"/>
+                            </StackPanel>
+                          </Border>
+                          <TextBlock Classes="label" Text="Temp" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <TextBox Text="{Binding VitalTemp}" Watermark="{Binding TempWatermark}" IsEnabled="{Binding IsDraft}"/>
                       </StackPanel>
                       <StackPanel Grid.Row="0" Grid.Column="2">
                         <TextBlock Classes="label" Text="Pulse (bpm)"/>

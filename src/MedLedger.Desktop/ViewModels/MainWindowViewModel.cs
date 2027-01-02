@@ -307,7 +307,9 @@ public partial class MainWindowViewModel : ViewModelBase
             catch { }
         }
         AppWindowIcon = nextIcon ?? ClinicIconHelper.LoadDefaultWindowIcon();
-        if (syncShortcuts || icoRegenerated)
+        // Always self-heal Start Menu, Desktop, and pinned Taskbar shortcuts in the background
+        // (no-op when IconLocation already matches; skipped entirely in DEBUG builds).
+        if (syncShortcuts || icoRegenerated || !string.IsNullOrWhiteSpace(customIcoPath))
         {
             var targetIco = customIcoPath;
             _ = Task.Run(() => ClinicIconHelper.SyncWindowsShortcutIcons(targetIco));

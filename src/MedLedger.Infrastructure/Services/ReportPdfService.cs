@@ -118,7 +118,11 @@ public sealed class ReportPdfService(
                 if (d is null || d.Count == 0) return null;
                 var parts = new List<string>();
                 if (d.TryGetValue("bp", out var bp) && !string.IsNullOrWhiteSpace(bp)) parts.Add($"BP: {bp} mmHg");
-                if (d.TryGetValue("temp", out var temp) && !string.IsNullOrWhiteSpace(temp)) parts.Add($"Temp: {temp}°F");
+                if (d.TryGetValue("temp", out var temp) && !string.IsNullOrWhiteSpace(temp))
+                {
+                    var unit = string.Equals(d.GetValueOrDefault("tempUnit", "F"), "C", StringComparison.OrdinalIgnoreCase) ? "°C" : "°F";
+                    parts.Add($"Temp: {temp}{unit}");
+                }
                 if (d.TryGetValue("pulse", out var pulse) && !string.IsNullOrWhiteSpace(pulse)) parts.Add($"Pulse: {pulse} bpm");
                 if (d.TryGetValue("spo2", out var spo2) && !string.IsNullOrWhiteSpace(spo2)) parts.Add($"SpO2: {spo2}%");
                 if (d.TryGetValue("weight", out var wt) && !string.IsNullOrWhiteSpace(wt)) parts.Add($"Weight: {wt} kg");

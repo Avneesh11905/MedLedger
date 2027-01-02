@@ -395,7 +395,11 @@ public partial class PatientsViewModel : ViewModelBase
             if (dict == null || dict.Count == 0) return raw;
             var parts = new List<string>();
             if (dict.TryGetValue("bp", out var bp)) parts.Add($"BP {bp}");
-            if (dict.TryGetValue("temp", out var temp)) parts.Add($"Temp {temp}°F");
+            if (dict.TryGetValue("temp", out var temp))
+            {
+                var unit = string.Equals(dict.GetValueOrDefault("tempUnit", "F"), "C", StringComparison.OrdinalIgnoreCase) ? "°C" : "°F";
+                parts.Add($"Temp {temp}{unit}");
+            }
             if (dict.TryGetValue("pulse", out var pulse)) parts.Add($"Pulse {pulse} bpm");
             if (dict.TryGetValue("spo2", out var spo2)) parts.Add($"SpO2 {spo2}%");
             if (dict.TryGetValue("weight", out var wt)) parts.Add($"Wt {wt} kg");

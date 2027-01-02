@@ -383,6 +383,44 @@ public static class ClinicIconHelper
             bw.Write(bytes);
     }
 
+    public static void SyncFromCachedMetaIfAvailable()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        try
+        {
+            var assetsDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "MedLedger", "assets");
+            var metaPath = Path.Combine(assetsDir, IconMetaFileName);
+            if (File.Exists(metaPath))
+            {
+                var parts = File.ReadAllText(metaPath).Trim().Split('|');
+                if (parts.Length == 4 && !string.IsNullOrWhiteSpace(parts[3]))
+                {
+                    var icoPath = Path.Combine(assetsDir, parts[3]);
+                    if (File.Exists(icoPath))
+                    {
+                        SyncWindowsShortcutIcons(icoPath);
+                        return;
+                    }
+                }
+            }
+
+            // Fallback: pick any existing hashed clinic-logo-*.ico in prod assets
+            if (Directory.Exists(assetsDir))
+            {
+                var fallback = Directory.GetFiles(assetsDir, "clinic-logo-*.ico")
+                    .OrderByDescending(File.GetLastWriteTimeUtc)
+                    .FirstOrDefault();
+                if (fallback is not null)
+                    SyncWindowsShortcutIcons(fallback);
+            }
+        }
+        catch { }
+    }
+
     public static void SyncWindowsShortcutIcons(string? customIcoPath)
     {
         if (!OperatingSystem.IsWindows())
@@ -414,14 +452,26 @@ public static class ClinicIconHelper
         dynamic? shell = Activator.CreateInstance(shellType);
         if (shell is null) return false;
 
-        var candidates = new[]
+        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        var candidates = new List<string>
         {
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "MedLedger.lnk"),
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "MedLedger.lnk")
         };
 
+        // Also cover pinned Taskbar shortcuts (Windows stores them separately from Start Menu).
+        var taskbarDir = Path.Combine(appData, "Microsoft", "Internet Explorer", "Quick Launch", "User Pinned", "TaskBar");
+        if (Directory.Exists(taskbarDir))
+        {
+            try
+            {
+                candidates.AddRange(Directory.GetFiles(taskbarDir, "MedLedger*.lnk"));
+            }
+            catch { }
+        }
+
         var anyChanged = false;
-        foreach (var lnkPath in candidates)
+        foreach (var lnkPath in candidates.Distinct(StringComparer.OrdinalIgnoreCase))
         {
             if (!File.Exists(lnkPath)) continue;
 
